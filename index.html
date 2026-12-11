@@ -7,31 +7,34 @@
     <meta name="theme-color" content="#060b16" />
     <meta
       name="description"
-      content="서버 전송 없이 브라우저에서 무료로 쓰는 GIS·백엔드 개발자 도구 허브: 한국 좌표계 변환기(EPSG:4326·5179·5186·3857), 2D/3D 디지털 트윈(Three.js·OpenLayers), HikariCP×PgBouncer 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터."
+      content="서버 전송 없이 브라우저에서 무료로 즉시 변환하는 한국 좌표계 변환기(EPSG:4326·5179 UTM-K·5186 중부원점·3857), 2D/3D 디지털 트윈(Three.js·OpenLayers), HikariCP×PgBouncer 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="duduri97 GIS & Backend Dev Tools — 무료 한국 좌표계 변환기 · 3D 트윈 · HikariCP 풀 계산기" />
+    <meta property="og:title" content="한국 좌표계 변환기 (EPSG:5179·5186) & GIS·백엔드 무료 개발자 도구 — duduri97" />
     <meta
       property="og:description"
-      content="설치·로그인·서버 전송 없이 100% 브라우저 로컬에서 동작하는 한국 좌표계 일괄 변환기, 2D/3D 디지털 트윈, HikariCP 풀 계산기, AES-256-GCM 암호화 인스펙터."
+      content="설치·로그인·서버 전송 없이 100% 브라우저 로컬에서 즉시 실행하는 한국 좌표계 변환기, 2D/3D 디지털 트윈, HikariCP 풀 계산기, AES-256-GCM 인스펙터."
     />
     <meta property="og:url" content="https://duduri97.github.io/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/" />
-    <title>GIS &amp; 백엔드 무료 개발자 도구 허브 — EPSG:5179·5186 변환기 · 3D 디지털 트윈 · HikariCP 풀 계산기</title>
+    <title>한국 좌표계 변환기 (EPSG:5179·5186) &amp; GIS·백엔드 무료 개발자 도구 — duduri97</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "duduri97 GIS & Backend Dev Tools",
+        "@type": "WebApplication",
+        "name": "Korean CRS Converter & GIS/Backend Dev Tools",
         "url": "https://duduri97.github.io/",
-        "description": "Browser-local Korean CRS converter (EPSG:4326/5179/5186/3857), 2D/3D geospatial digital twin, HikariCP x PgBouncer pool sizing calculator, and Web Crypto AES-256-GCM inspector."
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "Zero-upload browser-local Korean CRS converter (EPSG:4326/5179/5186/3857), 2D/3D geospatial digital twin, HikariCP x PgBouncer pool sizing calculator, and Web Crypto AES-256-GCM inspector."
       }
     </script>
     <style>
       :root {
         --bg: #060b16;
-        --card: rgba(15, 23, 42, 0.82);
+        --card: rgba(15, 23, 42, 0.84);
         --border: rgba(148, 163, 184, 0.22);
         --accent: #38bdf8;
         --accent-2: #10b981;
@@ -46,14 +49,8 @@
         color: var(--text);
         line-height: 1.6;
       }
-      .wrap {
-        max-width: 1080px;
-        margin: 0 auto;
-        padding: 40px 20px 64px;
-      }
-      header {
-        margin-bottom: 32px;
-      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 34px 20px 64px; }
+      header { margin-bottom: 22px; }
       .pill {
         display: inline-block;
         padding: 4px 12px;
@@ -65,22 +62,85 @@
         font-weight: 700;
         letter-spacing: 0.03em;
       }
-      h1 {
-        margin: 14px 0 8px;
-        font-size: clamp(26px, 4vw, 38px);
-        line-height: 1.2;
+      h1 { margin: 12px 0 6px; font-size: clamp(24px, 3.8vw, 36px); line-height: 1.22; }
+      .lead { margin: 0; color: var(--muted); max-width: 760px; font-size: 14.5px; }
+
+      /* 0-Click Inline CRS Converter Widget */
+      .widget {
+        margin-top: 20px;
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid rgba(56, 189, 248, 0.42);
+        border-radius: 16px;
+        padding: 20px;
       }
-      .lead {
-        margin: 0;
+      .widget-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .widget-head h2 { margin: 0; font-size: 17px; }
+      .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+      .preset-btn {
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid var(--border);
+        color: #cbd5e1;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .preset-btn:hover { border-color: var(--accent); color: #e0f2fe; }
+      .inputs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .inputs label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
         color: var(--muted);
-        max-width: 740px;
-        font-size: 15px;
       }
+      .inputs input, .inputs select {
+        background: rgba(2, 6, 23, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 13px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .out-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+      }
+      .out-box {
+        background: rgba(2, 6, 23, 0.72);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .out-box:hover { border-color: var(--accent); background: rgba(14, 165, 233, 0.12); }
+      .out-box small { display: block; font-size: 11px; color: var(--accent); font-weight: 700; }
+      .out-box code { font-size: 12.5px; color: #f8fafc; }
+      .copy-tag { font-size: 11px; color: var(--accent-2); font-weight: 700; white-space: nowrap; }
+
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
         gap: 16px;
-        margin-top: 28px;
+        margin-top: 24px;
       }
       .card {
         background: var(--card);
@@ -93,25 +153,10 @@
         gap: 14px;
         transition: border-color 0.16s ease, transform 0.16s ease;
       }
-      .card:hover {
-        border-color: var(--accent);
-        transform: translateY(-2px);
-      }
-      .tag {
-        font-size: 11px;
-        color: var(--accent-2);
-        font-weight: 700;
-        text-transform: uppercase;
-      }
-      .card h2 {
-        margin: 4px 0 6px;
-        font-size: 18px;
-      }
-      .card p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 13.5px;
-      }
+      .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+      .tag { font-size: 11px; color: var(--accent-2); font-weight: 700; text-transform: uppercase; }
+      .card h2 { margin: 4px 0 6px; font-size: 18px; }
+      .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
       .cta {
         display: inline-flex;
         align-items: center;
@@ -125,15 +170,12 @@
         font-weight: 700;
         font-size: 13px;
       }
-      .cta:hover {
-        background: #0ea5e9;
-        color: #082f49;
-      }
+      .cta:hover { background: #0ea5e9; color: #082f49; }
       .metrics {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
         gap: 12px;
-        margin: 34px 0 28px;
+        margin: 28px 0 24px;
       }
       .metric {
         background: rgba(15, 23, 42, 0.6);
@@ -147,50 +189,74 @@
         color: var(--accent);
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       }
-      .metric span {
-        font-size: 12px;
-        color: var(--muted);
-      }
+      .metric span { font-size: 12px; color: var(--muted); }
       .links {
         display: flex;
         flex-wrap: wrap;
         gap: 14px;
-        margin-top: 24px;
-        padding-top: 20px;
+        margin-top: 20px;
+        padding-top: 18px;
         border-top: 1px solid var(--border);
         font-size: 13px;
       }
-      .links a {
-        color: var(--accent);
-        text-decoration: none;
-      }
-      .links a:hover {
-        text-decoration: underline;
-      }
+      .links a { color: var(--accent); text-decoration: none; }
+      .links a:hover { text-decoration: underline; }
     </style>
   </head>
   <body>
     <main class="wrap">
       <header>
         <span class="pill">100% BROWSER-LOCAL · ZERO UPLOAD · OPEN SOURCE</span>
-        <h1>GIS &amp; 백엔드 무료 개발자 도구 허브</h1>
+        <h1>한국 좌표계 변환기 &amp; GIS · 백엔드 무료 도구 허브</h1>
         <p class="lead">
-          설치나 서버 전송 없이 브라우저에서 바로 실행되는 한국 좌표계 변환기, 2D·3D 디지털 트윈,
-          HikariCP 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터를 제공합니다.
+          서버 전송 없이 브라우저에서 바로 실행되는 <code>EPSG:4326 · 5179 · 5186 · 3857</code> 좌표 변환,
+          2D·3D 디지털 트윈, HikariCP 풀 계산기, Web Crypto AES-256-GCM 인스펙터를 제공합니다.
         </p>
       </header>
 
-      <section class="grid" aria-label="무료 브라우저 도구">
+      <section class="widget" aria-label="0클릭 즉시 한국 좌표계 변환기">
+        <div class="widget-head">
+          <h2>즉시 한국 좌표계 변환 (클릭 시 1클릭 복사)</h2>
+          <div class="presets">
+            <button type="button" class="preset-btn" data-x="126.9780" data-y="37.5665">서울시청</button>
+            <button type="button" class="preset-btn" data-x="127.1112" data-y="37.4019">판교테크노밸리</button>
+            <button type="button" class="preset-btn" data-x="127.3845" data-y="36.3504">대전시청</button>
+            <button type="button" class="preset-btn" data-x="129.0756" data-y="35.1796">부산시청</button>
+          </div>
+        </div>
+        <div class="inputs">
+          <label>
+            입력 좌표계 (Source CRS)
+            <select id="srcCrs">
+              <option value="EPSG:4326">EPSG:4326 (WGS84 경위도)</option>
+              <option value="EPSG:5179">EPSG:5179 (UTM-K 통합원점)</option>
+              <option value="EPSG:5186">EPSG:5186 (중부원점 2010)</option>
+              <option value="EPSG:3857">EPSG:3857 (Web Mercator)</option>
+            </select>
+          </label>
+          <label>
+            X (경도 / Easting)
+            <input id="inX" type="text" value="126.9780" />
+          </label>
+          <label>
+            Y (위도 / Northing)
+            <input id="inY" type="text" value="37.5665" />
+          </label>
+        </div>
+        <div class="out-grid" id="outGrid"></div>
+      </section>
+
+      <section class="grid" aria-label="전체 무료 브라우저 도구">
         <article class="card">
           <div>
             <div class="tag">GIS Utility · Zero Upload</div>
-            <h2>한국 좌표계 변환기 &amp; PostGIS QA</h2>
+            <h2>지도 클릭 4종 좌표 · CSV 일괄 변환 &amp; PostGIS QA</h2>
             <p>
-              지도 클릭 한 번으로 <code>EPSG:4326 · 5179(UTM-K) · 5186(중부원점) · 3857</code> 4종 좌표를 동시 복사하고,
-              CSV 일괄 변환(Formula Injection 자동 중화), WKT→GeoJSON, WFS-T XML 생성 및 <code>ST_MakeValid</code> 보정을 수행합니다.
+              OpenLayers 지도 클릭 한 번으로 4종 좌표를 동시 복사하고, CSV 일괄 변환(Formula Injection 자동 중화),
+              WKT→GeoJSON, WFS-T XML 생성 및 <code>ST_MakeValid</code> 위상 보정을 실행합니다.
             </p>
           </div>
-          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">좌표 변환기 열기 →</a>
+          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">전체 좌표·QA 도구 열기 →</a>
         </article>
 
         <article class="card">
@@ -231,22 +297,10 @@
       </section>
 
       <section class="metrics" aria-label="오픈소스 백엔드 실측 지표">
-        <div class="metric">
-          <strong>11,182 TPS</strong>
-          <span>MVT v2.1 벡터 타일 (p95 11.55ms, -96.5% BW)</span>
-        </div>
-        <div class="metric">
-          <strong>88.3% Line</strong>
-          <span>spatial-openapi-sdk JaCoCo 커버리지 게이트</span>
-        </div>
-        <div class="metric">
-          <strong>10m → 5s</strong>
-          <span>폭주 로그 적응형 재귀 이분할 아카이버</span>
-        </div>
-        <div class="metric">
-          <strong>10,000 Nodes</strong>
-          <span>Three.js InstancedMesh 1 Draw Call + RTC</span>
-        </div>
+        <div class="metric"><strong>11,182 TPS</strong><span>MVT v2.1 벡터 타일 (p95 11.55ms, -96.5% BW)</span></div>
+        <div class="metric"><strong>88.3% Line</strong><span>spatial-openapi-sdk JaCoCo 커버리지 게이트</span></div>
+        <div class="metric"><strong>10m → 5s</strong><span>폭주 로그 적응형 재귀 이분할 아카이버</span></div>
+        <div class="metric"><strong>10,000 Nodes</strong><span>Three.js InstancedMesh 1 Draw Call + RTC</span></div>
       </section>
 
       <footer class="links">
@@ -259,5 +313,98 @@
         <a href="https://dudurian.tistory.com/">기술 블로그 (Tistory)</a>
       </footer>
     </main>
+
+    <script>
+      (function () {
+        const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2);
+        const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+        const TM = {
+          'EPSG:5179': { lat0: 38.0, lon0: 127.5, k0: 0.9996, x0: 1000000, y0: 2000000 },
+          'EPSG:5186': { lat0: 38.0, lon0: 127.0, k0: 1.0, x0: 200000, y0: 600000 },
+        };
+        function mArc(p) {
+          const e4 = E2 * E2, e6 = e4 * E2;
+          return A * ((1 - E2/4 - 3*e4/64 - 5*e6/256)*p - (3*E2/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*p)
+            + (15*e4/256 + 45*e6/1024)*Math.sin(4*p) - (35*e6/3072)*Math.sin(6*p));
+        }
+        function toTm(lon, lat, p) {
+          const phi = lat*D2R, lam = lon*D2R, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+          const N = A/Math.sqrt(1 - E2*s*s), T = t*t, C = EP2*c*c, al = c*(lam - p.lon0*D2R);
+          const M = mArc(phi), M0 = mArc(p.lat0*D2R);
+          const x = p.x0 + p.k0*N*(al + (1-T+C)*al**3/6 + (5-18*T+T*T+72*C-58*EP2)*al**5/120);
+          const y = p.y0 + p.k0*(M - M0 + N*t*(al*al/2 + (5-T+9*C+4*C*C)*al**4/24 + (61-58*T+T*T+600*C-330*EP2)*al**6/720));
+          return [x, y];
+        }
+        function fromTm(x, y, p) {
+          const e4 = E2*E2, e6 = e4*E2, e1 = (1 - Math.sqrt(1-E2))/(1 + Math.sqrt(1-E2));
+          const mu = (mArc(p.lat0*D2R) + (y - p.y0)/p.k0) / (A*(1 - E2/4 - 3*e4/64 - 5*e6/256));
+          const p1 = mu + (3*e1/2 - 27*e1**3/32)*Math.sin(2*mu) + (21*e1*e1/16 - 55*e1**4/32)*Math.sin(4*mu)
+            + (151*e1**3/96)*Math.sin(6*mu) + (1097*e1**4/512)*Math.sin(8*mu);
+          const s1 = Math.sin(p1), c1 = Math.cos(p1), t1 = Math.tan(p1);
+          const C1 = EP2*c1*c1, T1 = t1*t1, N1 = A/Math.sqrt(1-E2*s1*s1), R1 = A*(1-E2)/Math.pow(1-E2*s1*s1, 1.5);
+          const D = (x - p.x0)/(N1*p.k0);
+          const lat = p1 - (N1*t1/R1)*(D*D/2 - (5+3*T1+10*C1-4*C1*C1-9*EP2)*D**4/24 + (61+90*T1+298*C1+45*T1*T1-252*EP2-3*C1*C1)*D**6/720);
+          const lon = p.lon0*D2R + (D - (1+2*T1+C1)*D**3/6 + (5-2*C1+28*T1-3*C1*C1+8*EP2+24*T1*T1)*D**5/120)/c1;
+          return [lon*R2D, lat*R2D];
+        }
+        function xform(x, y, from, to) {
+          if (from === to) return [x, y];
+          let lon = x, lat = y;
+          if (from === 'EPSG:3857') { lon = (x/A)*R2D; lat = (2*Math.atan(Math.exp(y/A)) - Math.PI/2)*R2D; }
+          else if (TM[from]) { [lon, lat] = fromTm(x, y, TM[from]); }
+          if (to === 'EPSG:4326') return [lon, lat];
+          if (to === 'EPSG:3857') {
+            const cl = Math.max(-85.0511, Math.min(85.0511, lat));
+            return [A*lon*D2R, A*Math.log(Math.tan(Math.PI/4 + cl*D2R/2))];
+          }
+          return toTm(lon, lat, TM[to]);
+        }
+
+        const srcEl = document.getElementById('srcCrs');
+        const xEl = document.getElementById('inX');
+        const yEl = document.getElementById('inY');
+        const outEl = document.getElementById('outGrid');
+        const targets = [
+          ['EPSG:4326', 'WGS84 경위도', 6],
+          ['EPSG:5179', 'UTM-K 통합원점', 3],
+          ['EPSG:5186', '중부원점 2010', 3],
+          ['EPSG:3857', 'Web Mercator', 2],
+        ];
+
+        function render() {
+          const x = Number(xEl.value), y = Number(yEl.value), from = srcEl.value;
+          if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            outEl.innerHTML = '<div class="out-box"><span>유효한 숫자 좌표를 입력해 주세요.</span></div>';
+            return;
+          }
+          outEl.innerHTML = '';
+          targets.forEach(([code, label, dec]) => {
+            const [dx, dy] = xform(x, y, from, code);
+            const val = `${dx.toFixed(dec)}, ${dy.toFixed(dec)}`;
+            const box = document.createElement('button');
+            box.type = 'button';
+            box.className = 'out-box';
+            box.innerHTML = `<div><small>${code} · ${label}</small><code>${val}</code></div><span class="copy-tag">복사</span>`;
+            box.onclick = () => {
+              navigator.clipboard?.writeText(val);
+              const tag = box.querySelector('.copy-tag');
+              if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
+            };
+            outEl.appendChild(box);
+          });
+        }
+
+        [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', render));
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            srcEl.value = 'EPSG:4326';
+            xEl.value = btn.getAttribute('data-x');
+            yEl.value = btn.getAttribute('data-y');
+            render();
+          });
+        });
+        render();
+      })();
+    </script>
   </body>
 </html>
