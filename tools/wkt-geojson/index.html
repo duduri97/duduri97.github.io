@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>WKT ↔ GeoJSON 변환기 &amp; PostGIS ST_GeomFromText 미리보기 — 무료 온라인 뷰어</title>
+    <meta
+      name="description"
+      content="서버 전송 없이 브라우저에서 WKT(Well-Known Text)와 GeoJSON을 양방향 변환하고 실시간 도형 미리보기, EPSG:5186 실면적·둘레·BBox 계산, PostGIS ST_GeomFromText·ST_MakeValid SQL을 즉시 생성합니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="WKT ↔ GeoJSON 양방향 변환기 &amp; PostGIS 도형 미리보기" />
+    <meta property="og:description" content="POINT·LINESTRING·POLYGON·MULTIPOLYGON WKT와 GeoJSON을 즉시 변환하고 EPSG:5186 실면적·둘레와 PostGIS SQL을 복사하세요." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/wkt-geojson/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/wkt-geojson/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <style>
+      .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+      .svg-stage {
+        width: 100%;
+        height: 260px;
+        background: radial-gradient(circle at 50% 45%, rgba(14, 165, 233, 0.12), rgba(2, 6, 23, 0.92));
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        display: block;
+      }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "WKT ↔ GeoJSON 양방향 변환기 & PostGIS 미리보기",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/wkt-geojson/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "WKT와 GeoJSON을 브라우저 로컬에서 양방향 변환하고 실시간 도형 시각화, EPSG:5186 실면적·둘레·BBox 계산 및 PostGIS SQL을 제공하는 무료 개발자 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "PostGIS WKT 폴리곤을 GeoJSON으로 변환할 때 주의할 점은 무엇인가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "WKT POLYGON의 각 링은 첫 좌표와 마지막 좌표가 같아야 닫힌 폴리곤으로 유효합니다. 또한 경위도(EPSG:4326) 순서는 (경도 X, 위도 Y)이며, 면적이나 길이를 미터 단위로 계산하려면 EPSG:5186(한국 중부원점) 등 평면직각좌표계로 투영해야 왜곡이 없습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "입력한 WKT나 GeoJSON 도형 데이터가 서버로 전송되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "아니요. 파싱, 양방향 변환, SVG 렌더링, GRS80 EPSG:5186 면적·길이 계산 모두 100% 브라우저 메모리 내에서만 실행됩니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a href="../crs-converter/">🧭 좌표변환</a>
+          <a class="active" href="./">📐 WKT↔GeoJSON</a>
+          <a href="../explain-analyzer/">📈 EXPLAIN 진단</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP</a>
+          <a href="../geojson-qa/">📊 GeoJSON QA</a>
+          <a href="../crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">100% 브라우저 로컬 · WKT ↔ GeoJSON ↔ PostGIS SQL</span>
+        <h1>WKT ↔ GeoJSON <em>양방향 변환기 &amp; 도형 미리보기</em></h1>
+        <p class="lead">
+          <code>POINT</code>, <code>LINESTRING</code>, <code>POLYGON</code>, <code>MULTIPOLYGON</code> 형식의 WKT와 GeoJSON을 실시간으로 상호 변환하고,
+          도형 SVG 미리보기·<code>EPSG:5186</code> 기준 실면적(m²)·둘레/길이(m)·PostGIS <code>ST_GeomFromText</code> SQL을 즉시 생성합니다.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 샘플 프리셋 &amp; 양방향 변환</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary sample-btn" data-sample="polygon">서울시청 광장 POLYGON</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="bowtie">자기교차 폴리곤 (검출 테스트)</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="linestring">지하관로 LINESTRING</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="point">기준점 POINT</button>
+          <button type="button" class="btn" id="wktToGeoBtn">WKT → GeoJSON 변환</button>
+          <button type="button" class="btn" id="geoToWktBtn">GeoJSON → WKT 변환</button>
+        </div>
+        <div class="status ok" id="convStatus">샘플 POLYGON이 로드되었습니다. WKT 또는 GeoJSON을 수정해 보세요.</div>
+        <div class="split-grid">
+          <div>
+            <h3>WKT (Well-Known Text)</h3>
+            <textarea id="wktBox" aria-label="WKT 입력"></textarea>
+          </div>
+          <div>
+            <h3>GeoJSON (Feature / Geometry)</h3>
+            <textarea id="geoBox" aria-label="GeoJSON 입력"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>② 실시간 도형 미리보기 &amp; EPSG:5186 실측 지표</h2>
+        <svg id="svgStage" class="svg-stage" viewBox="0 0 600 260" role="img" aria-label="지오메트리 미리보기"></svg>
+        <div class="out-grid" id="statGrid" style="margin-top:12px;"></div>
+        <h3>PostGIS SQL 자동 생성 (클릭 복사)</h3>
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="copySqlBtn">PostGIS SQL 복사</button>
+        </div>
+        <pre class="code-block" id="sqlOut"></pre>
+      </section>
+
+      <section class="card faq-list">
+        <h2>WKT · GeoJSON · PostGIS FAQ</h2>
+        <details open>
+          <summary>왜 EPSG:3857 대신 EPSG:5186으로 면적과 길이를 계산하나요?</summary>
+          <p>Web Mercator(<code>EPSG:3857</code>)는 한국 위도(약 37.5°N)에서 거리는 약 <code>+26%</code>, 면적은 약 <code>+59%</code> 과장됩니다. 본 도구는 경위도 좌표를 한국 중부원점(<code>EPSG:5186</code>) GRS80 TM으로 자동 투영해 실제 미터(m)·제곱미터(m²) 값을 계산합니다.</p>
+        </details>
+        <details>
+          <summary>자기교차(Self-Intersection) 폴리곤은 어떻게 복구하나요?</summary>
+          <p>PostGIS의 <code>ST_MakeValid(geom)</code> 함수로 나비넥타이(Bow-tie) 형태를 유효한 <code>MULTIPOLYGON</code>으로 자동 분리할 수 있습니다. <a href="../../spatial-data-qa/?from=portfolio" style="color:#7dd3fc;">공간데이터 QA 라이브 앱</a>에서 지도 위 보정 전/후 비교를 바로 체험할 수 있습니다.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 GIS · 백엔드 도구</h2>
+        <div class="related-grid">
+          <a class="related-link" href="../crs-converter/">
+            <strong>🧭 한국 좌표계 변환기 (EPSG:5179·5186)</strong>
+            <span>단건·CSV 일괄 좌표 변환 및 수식 주입 중화</span>
+          </a>
+          <a class="related-link" href="../geojson-qa/">
+            <strong>📊 GeoJSON · CSV 100점 품질 검사기</strong>
+            <span>결측·중복·한국 좌표 이탈·CWE-1236 위험 자동 진단</span>
+          </a>
+          <a class="related-link" href="../../spatial-data-qa/?from=portfolio">
+            <strong>🗺️ PostGIS 위상 검수 콘솔</strong>
+            <span>ST_IsValidDetail 지도 표시 및 ST_MakeValid 원클릭 보정</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        // Minimal GRS80 -> EPSG:5186 projector for accurate metric area/length
+        const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2), D2R = Math.PI / 180;
+        const P5186 = { lat0: 38.0, lon0: 127.0, k0: 1.0, x0: 200000, y0: 600000 };
+        function mArc(p) {
+          const e4 = E2 * E2, e6 = e4 * E2;
+          return A * ((1 - E2/4 - 3*e4/64 - 5*e6/256)*p - (3*E2/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*p)
+            + (15*e4/256 + 45*e6/1024)*Math.sin(4*p) - (35*e6/3072)*Math.sin(6*p));
+        }
+        function to5186(x, y) {
+          if (Math.abs(x) > 180 || Math.abs(y) > 90) return [x, y]; // already planar
+          const phi = y * D2R, lam = x * D2R, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+          const N = A / Math.sqrt(1 - E2 * s * s), T = t * t, C = EP2 * c * c, al = c * (lam - P5186.lon0 * D2R);
+          const M = mArc(phi), M0 = mArc(P5186.lat0 * D2R);
+          return [
+            P5186.x0 + P5186.k0 * N * (al + (1 - T + C) * al ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * EP2) * al ** 5 / 120),
+            P5186.y0 + P5186.k0 * (M - M0 + N * t * (al * al / 2 + (5 - T + 9 * C + 4 * C * C) * al ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * EP2) * al ** 6 / 720))
+          ];
+        }
+
+        // WKT Parser (POINT, LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING, MULTIPOLYGON)
+        function parsePair(str) {
+          const parts = str.trim().split(/\s+/).map(Number);
+          if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) throw new Error('좌표 숫자 파싱 실패: ' + str);
+          return [parts[0], parts[1]];
+        }
+        function parseCoordList(inner) {
+          return inner.split(',').map((s) => parsePair(s));
+        }
+        function splitTopLevelGroups(str) {
+          const out = [];
+          let depth = 0, start = -1;
+          for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            if (ch === '(') { if (depth === 0) start = i + 1; depth += 1; }
+            else if (ch === ')') { depth -= 1; if (depth === 0 && start >= 0) { out.push(str.slice(start, i)); start = -1; } }
+          }
+          return out;
+        }
+        function parseWkt(raw) {
+          const cleaned = raw.trim().replace(/^SRID=\d+;/i, '').trim();
+          const m = cleaned.match(/^(MULTI\s*POINT|MULTI\s*LINESTRING|MULTI\s*POLYGON|POINT|LINESTRING|POLYGON)\s*\(([\s\S]+)\)$/i);
+          if (!m) throw new Error('지원 WKT 형식(POINT/LINESTRING/POLYGON/MULTI*)이 아닙니다.');
+          const typeRaw = m[1].replace(/\s+/g, '').toUpperCase();
+          const body = m[2].trim();
+          if (typeRaw === 'POINT') return { type: 'Point', coordinates: parsePair(body) };
+          if (typeRaw === 'LINESTRING') return { type: 'LineString', coordinates: parseCoordList(body) };
+          if (typeRaw === 'POLYGON') {
+            const rings = splitTopLevelGroups(body).map(parseCoordList);
+            if (!rings.length) throw new Error('POLYGON 링이 비어 있습니다.');
+            return { type: 'Polygon', coordinates: rings };
+          }
+          if (typeRaw === 'MULTIPOINT') {
+            const pts = body.includes('(') ? splitTopLevelGroups(body).map(parsePair) : parseCoordList(body);
+            return { type: 'MultiPoint', coordinates: pts };
+          }
+          if (typeRaw === 'MULTILINESTRING') {
+            return { type: 'MultiLineString', coordinates: splitTopLevelGroups(body).map(parseCoordList) };
+          }
+          if (typeRaw === 'MULTIPOLYGON') {
+            const polys = splitTopLevelGroups(body).map((pg) => splitTopLevelGroups(pg).map(parseCoordList));
+            return { type: 'MultiPolygon', coordinates: polys };
+          }
+          throw new Error('지원하지 않는 타입: ' + typeRaw);
+        }
+
+        function toWkt(geom) {
+          const g = geom.type === 'Feature' ? geom.geometry : (geom.type === 'FeatureCollection' ? geom.features[0]?.geometry : geom);
+          if (!g || !g.type) throw new Error('유효한 GeoJSON Geometry가 없습니다.');
+          const fmtPt = (c) => `${c[0]} ${c[1]}`;
+          const fmtRing = (r) => `(${r.map(fmtPt).join(', ')})`;
+          switch (g.type) {
+            case 'Point': return `POINT (${fmtPt(g.coordinates)})`;
+            case 'LineString': return `LINESTRING ${fmtRing(g.coordinates)}`;
+            case 'Polygon': return `POLYGON (${g.coordinates.map(fmtRing).join(', ')})`;
+            case 'MultiPoint': return `MULTIPOINT (${g.coordinates.map((c) => `(${fmtPt(c)})`).join(', ')})`;
+            case 'MultiLineString': return `MULTILINESTRING (${g.coordinates.map(fmtRing).join(', ')})`;
+            case 'MultiPolygon': return `MULTIPOLYGON (${g.coordinates.map((p) => `(${p.map(fmtRing).join(', ')})`).join(', ')})`;
+            default: throw new Error('지원하지 않는 GeoJSON 타입: ' + g.type);
+          }
+        }
+
+        // Geometry metrics & self-intersection check
+        function collectPoints(g) {
+          const pts = [];
+          const walk = (arr) => {
+            if (!Array.isArray(arr)) return;
+            if (typeof arr[0] === 'number' && typeof arr[1] === 'number') { pts.push([arr[0], arr[1]]); return; }
+            arr.forEach(walk);
+          };
+          walk(g.coordinates);
+          return pts;
+        }
+        function ringAreaM2(ring) {
+          const proj = ring.map(([x, y]) => to5186(x, y));
+          let s = 0;
+          for (let i = 0; i < proj.length - 1; i++) s += proj[i][0] * proj[i + 1][1] - proj[i + 1][0] * proj[i][1];
+          return Math.abs(s) / 2;
+        }
+        function lineLenM(coords) {
+          const proj = coords.map(([x, y]) => to5186(x, y));
+          let d = 0;
+          for (let i = 0; i < proj.length - 1; i++) d += Math.hypot(proj[i + 1][0] - proj[i][0], proj[i + 1][1] - proj[i][1]);
+          return d;
+        }
+        function segCross(a, b, c, d) {
+          const ccw = (p1, p2, p3) => (p3[1] - p1[1]) * (p2[0] - p1[0]) > (p2[1] - p1[1]) * (p3[0] - p1[0]);
+          return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+        }
+        function hasSelfCross(ring) {
+          const n = ring.length - 1;
+          for (let i = 0; i < n; i++) {
+            for (let j = i + 2; j < n; j++) {
+              if (i === 0 && j === n - 1) continue;
+              if (segCross(ring[i], ring[i + 1], ring[j], ring[j + 1])) return true;
+            }
+          }
+          return false;
+        }
+
+        function renderPreview(g, wktStr) {
+          const pts = collectPoints(g);
+          const svg = document.getElementById('svgStage');
+          if (!pts.length) { svg.innerHTML = ''; return; }
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          pts.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
+          const spanX = Math.max(maxX - minX, 0.0005), spanY = Math.max(maxY - minY, 0.0005);
+          const pad = 28, W = 600, H = 260;
+          const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+          const ox = (W - spanX * scale) / 2, oy = (H - spanY * scale) / 2;
+          const mapPt = ([x, y]) => [ox + (x - minX) * scale, H - (oy + (y - minY) * scale)];
+
+          let shapes = '';
+          let selfCross = false;
+          let areaM2 = 0, lenM = 0;
+
+          if (g.type === 'Point') {
+            const [cx, cy] = mapPt(g.coordinates);
+            shapes = `<circle cx="${cx}" cy="${cy}" r="8" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/>`;
+          } else if (g.type === 'MultiPoint') {
+            shapes = g.coordinates.map((c) => { const [cx, cy] = mapPt(c); return `<circle cx="${cx}" cy="${cy}" r="6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>`; }).join('');
+          } else if (g.type === 'LineString') {
+            lenM = lineLenM(g.coordinates);
+            const pStr = g.coordinates.map((c) => mapPt(c).join(',')).join(' ');
+            shapes = `<polyline points="${pStr}" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+          } else if (g.type === 'MultiLineString') {
+            g.coordinates.forEach((line) => {
+              lenM += lineLenM(line);
+              const pStr = line.map((c) => mapPt(c).join(',')).join(' ');
+              shapes += `<polyline points="${pStr}" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>`;
+            });
+          } else if (g.type === 'Polygon') {
+            areaM2 = ringAreaM2(g.coordinates[0]);
+            lenM = lineLenM(g.coordinates[0]);
+            selfCross = hasSelfCross(g.coordinates[0]);
+            const col = selfCross ? '#f43f5e' : '#10b981';
+            g.coordinates.forEach((ring, idx) => {
+              const pStr = ring.map((c) => mapPt(c).join(',')).join(' ');
+              shapes += `<polygon points="${pStr}" fill="${idx === 0 ? (selfCross ? 'rgba(244,63,94,0.22)' : 'rgba(16,185,129,0.22)') : 'rgba(6,11,22,0.85)'}" stroke="${col}" stroke-width="2.5"/>`;
+            });
+          } else if (g.type === 'MultiPolygon') {
+            g.coordinates.forEach((poly) => {
+              areaM2 += ringAreaM2(poly[0]);
+              lenM += lineLenM(poly[0]);
+              if (hasSelfCross(poly[0])) selfCross = true;
+              const pStr = poly[0].map((c) => mapPt(c).join(',')).join(' ');
+              shapes += `<polygon points="${pStr}" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="2.5"/>`;
+            });
+          }
+
+          const vertexDots = pts.slice(0, 60).map((c) => { const [vx, vy] = mapPt(c); return `<circle cx="${vx}" cy="${vy}" r="3.2" fill="#f8fafc"/>`; }).join('');
+          svg.innerHTML = `<rect x="0" y="0" width="600" height="260" fill="none"/>${shapes}${vertexDots}`;
+
+          const statGrid = document.getElementById('statGrid');
+          statGrid.innerHTML = [
+            ['지오메트리 유형 / 정점 수', `${g.type} (${pts.length} vertices)`],
+            ['BBox (minX, minY, maxX, maxY)', `${minX.toFixed(5)}, ${minY.toFixed(5)}, ${maxX.toFixed(5)}, ${maxY.toFixed(5)}`],
+            ['EPSG:5186 실측 면적', areaM2 > 0 ? `${areaM2.toLocaleString('ko-KR', { maximumFractionDigits: 1 })} m²` : '-'],
+            ['EPSG:5186 길이 / 둘레 · 위상', `${lenM > 0 ? lenM.toFixed(1) + ' m' : '-'} · ${selfCross ? '⚠ 자기교차 의심' : '✓ 정상'}`],
+          ].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
+
+          const srid = Math.abs(pts[0][0]) <= 180 ? 4326 : 5186;
+          document.getElementById('sqlOut').textContent =
+`-- PostGIS WKT 적재 · 유효성 검사 · EPSG:5186 면적 산출
+WITH g AS (
+  SELECT ST_GeomFromText('${wktStr}', ${srid}) AS geom
+)
+SELECT
+  ST_IsValid(geom) AS is_valid,
+  ST_IsValidReason(geom) AS reason,
+  ROUND(ST_Area(ST_Transform(ST_MakeValid(geom), 5186))::numeric, 2) AS area_5186_m2,
+  ST_AsGeoJSON(ST_MakeValid(geom)) AS fixed_geojson
+FROM g;`;
+        }
+
+        const SAMPLES = {
+          polygon: 'POLYGON ((126.9770 37.5658, 126.9791 37.5658, 126.9791 37.5672, 126.9770 37.5672, 126.9770 37.5658))',
+          bowtie: 'POLYGON ((126.9765 37.5655, 126.9795 37.5675, 126.9795 37.5655, 126.9765 37.5675, 126.9765 37.5655))',
+          linestring: 'LINESTRING (126.9760 37.5660, 126.9782 37.5666, 126.9804 37.5662, 126.9821 37.5674)',
+          point: 'POINT (126.9780 37.5665)',
+        };
+
+        const wktBox = document.getElementById('wktBox');
+        const geoBox = document.getElementById('geoBox');
+        const st = document.getElementById('convStatus');
+
+        function convertWktToGeo() {
+          try {
+            const g = parseWkt(wktBox.value);
+            geoBox.value = JSON.stringify({ type: 'Feature', properties: { source: 'wkt-converter' }, geometry: g }, null, 2);
+            renderPreview(g, wktBox.value.trim());
+            st.className = 'status ok';
+            st.textContent = `✓ WKT → GeoJSON 변환 완료 (${g.type})`;
+          } catch (e) {
+            st.className = 'status warn';
+            st.textContent = '⚠ WKT 파싱 오류: ' + e.message;
+          }
+        }
+        function convertGeoToWkt() {
+          try {
+            const parsed = JSON.parse(geoBox.value);
+            const g = parsed.type === 'Feature' ? parsed.geometry : (parsed.type === 'FeatureCollection' ? parsed.features[0]?.geometry : parsed);
+            const wkt = toWkt(parsed);
+            wktBox.value = wkt;
+            renderPreview(g, wkt);
+            st.className = 'status ok';
+            st.textContent = `✓ GeoJSON → WKT 변환 완료 (${g.type})`;
+          } catch (e) {
+            st.className = 'status warn';
+            st.textContent = '⚠ GeoJSON 파싱 오류: ' + e.message;
+          }
+        }
+
+        document.getElementById('wktToGeoBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); convertWktToGeo(); });
+        document.getElementById('geoToWktBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); convertGeoToWkt(); });
+        document.querySelectorAll('.sample-btn').forEach((b) => b.addEventListener('click', () => {
+          wktBox.value = SAMPLES[b.dataset.sample];
+          window.portalBeacon?.trackAction();
+          convertWktToGeo();
+        }));
+        document.getElementById('copySqlBtn').addEventListener('click', () => {
+          navigator.clipboard?.writeText(document.getElementById('sqlOut').textContent);
+          window.portalBeacon?.trackAction();
+          window.portalBeacon?.trackCopy();
+        });
+
+        wktBox.value = SAMPLES.polygon;
+        convertWktToGeo();
+      })();
+    </script>
+  </body>
+</html>

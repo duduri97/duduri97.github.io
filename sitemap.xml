@@ -11,6 +11,16 @@
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://duduri97.github.io/tools/wkt-geojson/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://duduri97.github.io/tools/explain-analyzer/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <priority>0.95</priority>
+  </url>
+  <url>
     <loc>https://duduri97.github.io/tools/hikaricp-calculator/</loc>
     <lastmod>2026-12-11</lastmod>
     <priority>0.95</priority>

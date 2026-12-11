@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>PostgreSQL EXPLAIN ANALYZE 실행계획 진단기 — Seq Scan · 디스크 정렬 · 인덱스 추천</title>
+    <meta
+      name="description"
+      content="서버 전송 없이 브라우저에서 PostgreSQL EXPLAIN ANALYZE 텍스트·JSON 실행계획을 파싱해 Seq Scan 병목, Rows Removed by Filter, Disk Spill, Deep OFFSET을 자동 진단하고 인덱스·Keyset 튜닝 SQL을 추천합니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PostgreSQL EXPLAIN ANALYZE 실행계획 진단기 (무료 · 서버 미전송)" />
+    <meta property="og:description" content="실행계획을 붙여넣으면 병목 노드와 행 필터링 손실, 디스크 정렬을 탐지하고 복합 인덱스·BRIN·Keyset 튜닝 SQL을 즉시 제안합니다." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/explain-analyzer/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/explain-analyzer/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <style>
+      .bar-track { width: 100%; height: 8px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+      .bar-fill { height: 100%; background: #38bdf8; }
+      .bar-fill.hot { background: #f43f5e; }
+      .bar-fill.warm { background: #f59e0b; }
+      .finding { border-left: 3px solid #f43f5e; padding: 8px 12px; margin-bottom: 8px; background: rgba(244, 63, 94, 0.1); border-radius: 0 8px 8px 0; font-size: 13px; }
+      .finding.warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+      .finding.ok { border-left-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "PostgreSQL EXPLAIN ANALYZE 실행계획 진단기",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/explain-analyzer/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "PostgreSQL EXPLAIN ANALYZE 텍스트 및 JSON 실행계획을 브라우저 로컬에서 분석해 Seq Scan·디스크 정렬·Deep OFFSET 병목과 인덱스 튜닝 SQL을 추천하는 무료 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "EXPLAIN ANALYZE 결과에서 가장 먼저 확인해야 할 병목 신호는 무엇인가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "① 대용량 테이블의 Seq Scan과 높은 Rows Removed by Filter 비율, ② Sort Method: external merge Disk(work_mem 부족으로 디스크 스필 발생), ③ 실제 행 수(actual rows)와 예상 행 수(estimated rows)의 10배 이상 괴리(ANALYZE 통계 오래됨), ④ Index Only Scan에서 높은 Heap Fetches입니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "운영 DB 실행계획 텍스트가 외부 서버로 전송되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "아니요. 텍스트 및 JSON 실행계획 파싱과 인덱스 추천 로직은 100% 브라우저 메모리 내에서만 실행됩니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a href="../crs-converter/">🧭 좌표변환</a>
+          <a href="../wkt-geojson/">📐 WKT↔GeoJSON</a>
+          <a class="active" href="./">📈 EXPLAIN 진단</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP</a>
+          <a href="../geojson-qa/">📊 GeoJSON QA</a>
+          <a href="../crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">100% 브라우저 로컬 · PostgreSQL 16 실행계획 튜닝 진단</span>
+        <h1>PostgreSQL <em>EXPLAIN ANALYZE 실행계획 진단기</em></h1>
+        <p class="lead">
+          <code>EXPLAIN (ANALYZE, BUFFERS)</code> 텍스트 또는 <code>FORMAT JSON</code> 결과를 붙여넣으면
+          <strong>Seq Scan 병목 · Rows Removed by Filter · Disk Sort Spill · 행 추정 오차 · Deep OFFSET</strong>을 자동 탐지하고
+          실무 복합 인덱스·<code>BRIN</code>·Keyset 커서 개선 SQL을 즉시 추천합니다.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 실행계획 붙여넣기 (텍스트 또는 FORMAT JSON)</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary sample-btn" data-sample="seq">샘플 1: Seq Scan + Disk Sort (18.6s 패턴)</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="json">샘플 2: FORMAT JSON (통계 왜곡 + Filter 손실)</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="good">샘플 3: 튜닝 완료 (Index Only Scan 0.4ms)</button>
+          <button type="button" class="btn" id="analyzeBtn">실행계획 진단 실행</button>
+        </div>
+        <textarea id="planInput" aria-label="EXPLAIN ANALYZE 입력"></textarea>
+      </section>
+
+      <section class="card">
+        <h2>② 병목 노드 분석 &amp; 튜닝 권고안</h2>
+        <div class="out-grid" id="summaryGrid" style="margin-bottom:14px;"></div>
+        <div id="findingsBox"></div>
+        <h3>노드별 실행 시간 분포</h3>
+        <table class="data-table">
+          <thead>
+            <tr><th>노드 / 대상 테이블</th><th>실행 시간 (ms)</th><th>비중</th><th>예상 / 실제 행</th><th>필터 제거 / 버퍼</th></tr>
+          </thead>
+          <tbody id="nodeBody"></tbody>
+        </table>
+        <h3>권장 튜닝 SQL 초안</h3>
+        <pre class="code-block" id="tuningSql"></pre>
+      </section>
+
+      <section class="card faq-list">
+        <h2>SQL 튜닝 실무 FAQ</h2>
+        <details open>
+          <summary>시계열 대용량 로그 테이블에 B-Tree 대신 BRIN 인덱스를 쓰면 얼마나 줄어드나요?</summary>
+          <p><code>created_at</code> 순으로 적재되는 append-only 테이블에서 <code>BRIN</code>은 페이지 블록 범위의 min/max만 저장하므로 일반 B-Tree 대비 인덱스 크기를 <strong>90~99%</strong> 절감할 수 있습니다. (실측 결과는 <code>sql-tuning-lab</code> PG16 CI에서 확인 가능)</p>
+        </details>
+        <details>
+          <summary>Deep OFFSET 페이징이 뒤 페이지로 갈수록 느려지는 이유는?</summary>
+          <p><code>OFFSET 100000 LIMIT 20</code>은 앞의 10만 행을 모두 읽고 버립니다. 직전 페이지 마지막 키를 조건으로 넘기는 Keyset 커서(<code>WHERE (sent_at, id) &lt; (:lastSentAt, :lastId)</code>)로 바꾸면 어느 페이지든 <code>O(log N)</code> 일정 속도를 유지합니다.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 PostgreSQL · 백엔드 도구</h2>
+        <div class="related-grid">
+          <a class="related-link" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">
+            <strong>⚡ sql-tuning-lab (PG16 CI 14/14)</strong>
+            <span>BRIN vs B-Tree, PARTITION DETACH, Keyset 커서, 폭주 로그 10m→5s 이분할 실측 랩</span>
+          </a>
+          <a class="related-link" href="../hikaricp-calculator/">
+            <strong>⚙️ HikariCP × PgBouncer 풀 계산기</strong>
+            <span>쿼리 응답시간 단축이 커넥션 풀 포화에 미치는 영향 즉시 계산</span>
+          </a>
+          <a class="related-link" href="../wkt-geojson/">
+            <strong>📐 WKT ↔ GeoJSON · PostGIS SQL</strong>
+            <span>PostGIS 공간 인덱스·유효성 검사 SQL 자동 생성</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const SAMPLES = {
+          seq: `Limit  (cost=184520.11..184520.16 rows=20 width=96) (actual time=1842.310..1842.345 rows=20 loops=1)
+  Buffers: shared hit=1204 read=48210, temp read=6120 written=6125
+  ->  Sort  (cost=184020.11..184520.11 rows=200000 width=96) (actual time=1820.110..1842.290 rows=100020 loops=1)
+        Sort Key: sent_at DESC, id DESC
+        Sort Method: external merge  Disk: 18432kB
+        ->  Seq Scan on notice_send_hist  (cost=0.00..158210.00 rows=200000 width=96) (actual time=0.214..1495.880 rows=200000 loops=1)
+              Filter: ((account_no = 'A-10029'::text) AND (status = 'SENT'::text))
+              Rows Removed by Filter: 1800000
+Planning Time: 0.412 ms
+Execution Time: 1845.120 ms`,
+          json: JSON.stringify([{
+            Plan: {
+              'Node Type': 'Limit',
+              'Plan Rows': 20,
+              'Actual Rows': 20,
+              'Actual Total Time': 642.8,
+              Plans: [{
+                'Node Type': 'Seq Scan',
+                'Relation Name': 'spatial_audit_log',
+                'Plan Rows': 500,
+                'Actual Rows': 18400,
+                'Actual Total Time': 638.4,
+                'Rows Removed by Filter': 981600,
+                'Filter': "(api_key_prefix = 'sk_live') AND (created_at >= now() - interval '1 day')"
+              }]
+            },
+            'Execution Time': 644.2
+          }], null, 2),
+          good: `Limit  (cost=0.43..1.85 rows=20 width=64) (actual time=0.042..0.185 rows=20 loops=1)
+  Buffers: shared hit=5
+  ->  Index Only Scan using idx_notice_acct_status_sent_id on notice_send_hist  (cost=0.43..142.10 rows=2000 width=64) (actual time=0.040..0.172 rows=20 loops=1)
+        Index Cond: ((account_no = 'A-10029'::text) AND (status = 'SENT'::text))
+        Heap Fetches: 0
+Planning Time: 0.180 ms
+Execution Time: 0.240 ms`
+        };
+
+        const planInput = document.getElementById('planInput');
+        planInput.value = SAMPLES.seq;
+
+        function parseJsonPlan(raw) {
+          const parsed = JSON.parse(raw);
+          const root = Array.isArray(parsed) ? parsed[0] : parsed;
+          const nodes = [];
+          function walk(p, depth) {
+            if (!p) return;
+            nodes.push({
+              type: p['Node Type'] || 'Node',
+              table: p['Relation Name'] || p['Index Name'] || '',
+              depth,
+              estRows: Number(p['Plan Rows'] ?? 0),
+              actRows: Number(p['Actual Rows'] ?? 0),
+              timeMs: Number(p['Actual Total Time'] ?? 0),
+              removed: Number(p['Rows Removed by Filter'] ?? 0),
+              disk: (p['Sort Space Type'] === 'Disk') ? `${p['Sort Space Used'] || '?'}kB Disk` : '',
+              heapFetches: Number(p['Heap Fetches'] ?? 0),
+              filter: p['Filter'] || '',
+            });
+            (p.Plans || []).forEach((ch) => walk(ch, depth + 1));
+          }
+          walk(root.Plan || root, 0);
+          return { totalMs: Number(root['Execution Time'] || nodes[0]?.timeMs || 0), nodes, rawText: raw };
+        }
+
+        function parseTextPlan(raw) {
+          const lines = raw.split(/\r?\n/);
+          const nodes = [];
+          let totalMs = 0;
+          lines.forEach((line) => {
+            const execM = line.match(/Execution Time:\s*([\d.]+)\s*ms/i);
+            if (execM) totalMs = Number(execM[1]);
+
+            const nodeM = line.match(/^(\s*)(?:->\s*)?([A-Za-z ]+?)(?:\s+on\s+([a-zA-Z0-9_."]+)|\s+using\s+([a-zA-Z0-9_."]+)\s+on\s+([a-zA-Z0-9_."]+))?\s+\(cost=[\d.]+\.\.[\d.]+\s+rows=(\d+)[^\)]*\)(?:\s+\(actual time=[\d.]+\.\.([\d.]+)\s+rows=(\d+)\s+loops=(\d+)\))?/);
+            if (nodeM) {
+              const loops = Number(nodeM[9] || 1);
+              nodes.push({
+                type: nodeM[2].trim(),
+                table: nodeM[5] || nodeM[3] || nodeM[4] || '',
+                depth: Math.floor(nodeM[1].length / 4),
+                estRows: Number(nodeM[6] || 0),
+                actRows: Number(nodeM[8] || 0) * loops,
+                timeMs: Number(nodeM[7] || 0) * loops,
+                removed: 0,
+                disk: '',
+                heapFetches: 0,
+                filter: '',
+              });
+            } else if (nodes.length > 0) {
+              const last = nodes[nodes.length - 1];
+              const remM = line.match(/Rows Removed by Filter:\s*(\d+)/i);
+              if (remM) last.removed += Number(remM[1]);
+              const diskM = line.match(/Sort Method:\s*external[^\r\n]*Disk:\s*(\S+)/i);
+              if (diskM) last.disk = `Disk ${diskM[1]}`;
+              const heapM = line.match(/Heap Fetches:\s*(\d+)/i);
+              if (heapM) last.heapFetches = Number(heapM[1]);
+              const filtM = line.match(/Filter:\s*(.+)$/);
+              if (filtM) last.filter = filtM[1].trim();
+            }
+          });
+          if (!totalMs && nodes.length) totalMs = Math.max(...nodes.map((n) => n.timeMs));
+          return { totalMs, nodes, rawText: raw };
+        }
+
+        function analyze() {
+          const raw = planInput.value.trim();
+          let res;
+          try {
+            res = raw.startsWith('[') || raw.startsWith('{') ? parseJsonPlan(raw) : parseTextPlan(raw);
+          } catch (e) {
+            document.getElementById('findingsBox').innerHTML = `<div class="finding">파싱 오류: ${e.message}</div>`;
+            return;
+          }
+
+          const findings = [];
+          const sqlRecs = [];
+          let seqScans = 0, diskSpills = 0, filterWaste = 0;
+
+          res.nodes.forEach((n) => {
+            const isSeq = /Seq Scan/i.test(n.type);
+            if (isSeq && (n.actRows + n.removed >= 10000 || n.timeMs >= 50)) {
+              seqScans += 1;
+              findings.push({ level: 'hot', text: `🔴 <strong>대용량 Seq Scan (${n.table || 'table'})</strong>: ${n.timeMs.toFixed(1)}ms 소요, 필터로 ${n.removed.toLocaleString()}건 폐기. WHERE/ORDER BY 컬럼 기준 복합 인덱스 생성 필요.` });
+              if (n.table) {
+                sqlRecs.push(`-- ${n.table} Seq Scan 해소용 복합 인덱스 (동등 조건 선행 -> 범위/정렬 후행)\nCREATE INDEX CONCURRENTLY idx_${n.table.replace(/[^a-z0-9_]/gi,'')}_opt ON ${n.table} (/* eq_cols, range_or_sort_col DESC */);`);
+              }
+            }
+            if (n.removed > n.actRows * 5 && n.removed >= 5000) {
+              filterWaste += 1;
+              findings.push({ level: 'warn', text: `🟠 <strong>높은 Filter 폐기율 (${n.table || n.type})</strong>: 실제 반환 ${n.actRows.toLocaleString()}건 대비 ${n.removed.toLocaleString()}건이 스캔 후 버려졌습니다. 조건식(<code>${n.filter || 'Filter'}</code>)의 비-Sargable 함수/형변환 여부를 확인하세요.` });
+            }
+            if (n.disk) {
+              diskSpills += 1;
+              findings.push({ level: 'hot', text: `🔴 <strong>디스크 정렬 스필 (${n.disk})</strong>: 메모리(<code>work_mem</code>) 초과로 임시 디스크 I/O가 발생했습니다. 정렬 키와 일치하는 복합 인덱스로 Sort 노드를 제거하세요.` });
+              sqlRecs.push(`-- Sort 제거 & Deep OFFSET 방지용 Keyset 커서 패턴\nSELECT * FROM ${n.table || 'target_table'}\nWHERE (sort_col, id) < (:lastSortCol, :lastId)\nORDER BY sort_col DESC, id DESC LIMIT 20;`);
+            }
+            if (n.estRows > 0 && n.actRows > 0) {
+              const ratio = Math.max(n.actRows / n.estRows, n.estRows / n.actRows);
+              if (ratio >= 10 && Math.max(n.actRows, n.estRows) >= 1000) {
+                findings.push({ level: 'warn', text: `🟠 <strong>행 수 추정 ${ratio.toFixed(1)}배 괴리 (${n.type} ${n.table})</strong>: 예상 ${n.estRows.toLocaleString()} vs 실제 ${n.actRows.toLocaleString()}. 통계가 오래되었거나 컬럼 상관관계가 누락되었습니다.` });
+                if (n.table) sqlRecs.push(`ANALYZE ${n.table}; -- 통계 최신화 (필요 시 CREATE STATISTICS 고려)`);
+              }
+            }
+            if (/Index Only Scan/i.test(n.type) && n.heapFetches > 1000) {
+              findings.push({ level: 'warn', text: `🟠 <strong>Index Only Scan Heap Fetches 높음 (${n.heapFetches.toLocaleString()})</strong>: Visibility Map 갱신을 위해 <code>VACUUM ${n.table || 'table'}</code> 실행을 권장합니다.` });
+            }
+          });
+
+          if (findings.length === 0) {
+            findings.push({ level: 'ok', text: `✓ <strong>심각한 실행계획 병목이 발견되지 않았습니다.</strong> 총 실행 시간 ${res.totalMs.toFixed(2)}ms · 인덱스 스캔이 안정적으로 동작 중입니다.` });
+          }
+
+          document.getElementById('summaryGrid').innerHTML = [
+            ['총 실행 시간 (Execution Time)', `${res.totalMs.toFixed(2)} ms`],
+            ['파싱된 실행 노드 수', `${res.nodes.length} nodes`],
+            ['Seq Scan / Disk Spill 경고', `Seq ${seqScans}건 · Disk ${diskSpills}건`],
+            ['필터 과다 폐기 경고', `${filterWaste}건`],
+          ].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
+
+          document.getElementById('findingsBox').innerHTML = findings.map((f) =>
+            `<div class="finding ${f.level === 'hot' ? '' : f.level}">${f.text}</div>`
+          ).join('');
+
+          const maxTime = Math.max(res.totalMs, ...res.nodes.map((n) => n.timeMs), 0.01);
+          document.getElementById('nodeBody').innerHTML = res.nodes.map((n) => {
+            const pct = Math.min(100, (n.timeMs / maxTime) * 100);
+            const cls = pct >= 60 ? 'hot' : pct >= 25 ? 'warm' : '';
+            const pad = '&nbsp;'.repeat(n.depth * 3) + (n.depth ? '↳ ' : '');
+            const extra = [n.removed ? `Removed: ${n.removed.toLocaleString()}` : '', n.disk, n.heapFetches ? `Heap: ${n.heapFetches}` : ''].filter(Boolean).join(' · ') || '-';
+            return `<tr>
+              <td>${pad}<strong>${n.type}</strong> ${n.table ? `<code>${n.table}</code>` : ''}</td>
+              <td><code>${n.timeMs.toFixed(2)}</code></td>
+              <td style="min-width:110px;">${pct.toFixed(0)}%<div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div></td>
+              <td>${n.estRows.toLocaleString()} / <strong>${n.actRows.toLocaleString()}</strong></td>
+              <td>${extra}</td>
+            </tr>`;
+          }).join('');
+
+          document.getElementById('tuningSql').textContent = sqlRecs.length
+            ? sqlRecs.join('\n\n')
+            : '-- 현재 실행계획은 인덱스 효율이 양호합니다. 대용량 시계열 로그 테이블이라면 BRIN 인덱스 또는 RANGE 파티셔닝을 검토하세요.';
+        }
+
+        document.getElementById('analyzeBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); analyze(); });
+        document.querySelectorAll('.sample-btn').forEach((b) => b.addEventListener('click', () => {
+          planInput.value = SAMPLES[b.dataset.sample];
+          window.portalBeacon?.trackAction();
+          analyze();
+        }));
+        analyze();
+      })();
+    </script>
+  </body>
+</html>
