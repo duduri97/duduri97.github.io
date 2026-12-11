@@ -247,7 +247,21 @@
       </section>
 
       <section class="grid" aria-label="전체 무료 브라우저 도구">
-        <article class="card">
+        <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <input
+            id="toolSearch"
+            type="search"
+            placeholder="도구·키워드 통합검색 (예: EPSG, 버퍼, 3D, HikariCP, AES, MVT)..."
+            style="flex:1; min-width:240px; background:rgba(2,6,23,0.85); border:1px solid rgba(56,189,248,0.38); color:#f1f5f9; border-radius:10px; padding:10px 14px; font-size:13.5px;"
+          />
+          <button type="button" class="preset-btn cat-btn" data-q="">전체 (5)</button>
+          <button type="button" class="preset-btn cat-btn" data-q="좌표">GIS·좌표</button>
+          <button type="button" class="preset-btn cat-btn" data-q="3D">3D 트윈</button>
+          <button type="button" class="preset-btn cat-btn" data-q="HikariCP">DB·SRE</button>
+          <button type="button" class="preset-btn cat-btn" data-q="AES">보안·API</button>
+        </div>
+
+        <article class="card" data-keywords="좌표 EPSG 5179 5186 4326 CSV WKT PostGIS GIS">
           <div>
             <div class="tag">GIS Utility · Zero Upload</div>
             <h2>지도 클릭 4종 좌표 · CSV 일괄 변환 &amp; PostGIS QA</h2>
@@ -259,7 +273,7 @@
           <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">전체 좌표·QA 도구 열기 →</a>
         </article>
 
-        <article class="card">
+        <article class="card" data-keywords="3D 트윈 OpenLayers Three.js GLSL 셰이더 지하관로 GeoJSON">
           <div>
             <div class="tag">WebGL · OpenLayers + Three.js</div>
             <h2>2D ↔ 3D 디지털 트윈 &amp; GLSL 셰이더</h2>
@@ -271,7 +285,7 @@
           <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface">3D 디지털 트윈 열기 →</a>
         </article>
 
-        <article class="card">
+        <article class="card" data-keywords="HikariCP PgBouncer DB SRE PostgreSQL 풀 계산기 PII 마스킹">
           <div>
             <div class="tag">Spring Boot · PostgreSQL SRE</div>
             <h2>HikariCP × PgBouncer 풀 계산기 &amp; PII 마스킹</h2>
@@ -283,7 +297,7 @@
           <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">풀 계산기 열기 →</a>
         </article>
 
-        <article class="card">
+        <article class="card" data-keywords="AES GCM HMAC Blind Index SSO OTP 보안 암복호화 API">
           <div>
             <div class="tag">Web Crypto · Security</div>
             <h2>통합 인증 · AES-256-GCM &amp; Blind Index 콘솔</h2>
@@ -293,6 +307,18 @@
             </p>
           </div>
           <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=auth">암복호화 인스펙터 열기 →</a>
+        </article>
+
+        <article class="card" data-keywords="공간분석 버퍼 Buffer 거리 교차 MVT Playground OpenAPI GIS API">
+          <div>
+            <div class="tag">Spatial Engine · OpenAPI Playground</div>
+            <h2>브라우저 공간분석 (Buffer · 거리 · 교차) &amp; Playground</h2>
+            <p>
+              두 지점 간 거리·버퍼 반경 면적·교차 여부를 즉시 계산해 GeoJSON으로 복사하고,
+              SSRF를 차단하는 고정 화이트리스트 OpenAPI Playground(<code>MVT 11k TPS</code>, 6종 공간분석)를 체험합니다.
+            </p>
+          </div>
+          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">공간분석 · Playground 열기 →</a>
         </article>
       </section>
 
@@ -404,6 +430,24 @@
           });
         });
         render();
+
+        const searchEl = document.getElementById('toolSearch');
+        const cards = Array.from(document.querySelectorAll('article.card[data-keywords]'));
+        function filterCards(raw) {
+          const q = (raw || '').trim().toLowerCase();
+          cards.forEach((c) => {
+            const hay = ((c.getAttribute('data-keywords') || '') + ' ' + (c.textContent || '')).toLowerCase();
+            c.style.display = !q || hay.includes(q) ? 'flex' : 'none';
+          });
+        }
+        searchEl?.addEventListener('input', () => filterCards(searchEl.value));
+        document.querySelectorAll('.cat-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const q = btn.getAttribute('data-q') || '';
+            if (searchEl) searchEl.value = q;
+            filterCards(q);
+          });
+        });
       })();
     </script>
   </body>
