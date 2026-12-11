@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="theme-color" content="#060b16" />
+    <meta
+      name="description"
+      content="서버 전송 없이 브라우저에서 무료로 쓰는 GIS·백엔드 개발자 도구 허브: 한국 좌표계 변환기(EPSG:4326·5179·5186·3857), 2D/3D 디지털 트윈(Three.js·OpenLayers), HikariCP×PgBouncer 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="duduri97 GIS & Backend Dev Tools — 무료 한국 좌표계 변환기 · 3D 트윈 · HikariCP 풀 계산기" />
+    <meta
+      property="og:description"
+      content="설치·로그인·서버 전송 없이 100% 브라우저 로컬에서 동작하는 한국 좌표계 일괄 변환기, 2D/3D 디지털 트윈, HikariCP 풀 계산기, AES-256-GCM 암호화 인스펙터."
+    />
+    <meta property="og:url" content="https://duduri97.github.io/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/" />
+    <title>GIS &amp; 백엔드 무료 개발자 도구 허브 — EPSG:5179·5186 변환기 · 3D 디지털 트윈 · HikariCP 풀 계산기</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "duduri97 GIS & Backend Dev Tools",
+        "url": "https://duduri97.github.io/",
+        "description": "Browser-local Korean CRS converter (EPSG:4326/5179/5186/3857), 2D/3D geospatial digital twin, HikariCP x PgBouncer pool sizing calculator, and Web Crypto AES-256-GCM inspector."
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #060b16;
+        --card: rgba(15, 23, 42, 0.82);
+        --border: rgba(148, 163, 184, 0.22);
+        --accent: #38bdf8;
+        --accent-2: #10b981;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+        background: radial-gradient(circle at 20% 0%, #0f1f3d 0%, var(--bg) 52%);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+      header {
+        margin-bottom: 32px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        background: rgba(14, 165, 233, 0.14);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+      h1 {
+        margin: 14px 0 8px;
+        font-size: clamp(26px, 4vw, 38px);
+        line-height: 1.2;
+      }
+      .lead {
+        margin: 0;
+        color: var(--muted);
+        max-width: 740px;
+        font-size: 15px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 16px;
+        margin-top: 28px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        transition: border-color 0.16s ease, transform 0.16s ease;
+      }
+      .card:hover {
+        border-color: var(--accent);
+        transform: translateY(-2px);
+      }
+      .tag {
+        font-size: 11px;
+        color: var(--accent-2);
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .card h2 {
+        margin: 4px 0 6px;
+        font-size: 18px;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 14px;
+        border-radius: 8px;
+        background: rgba(14, 165, 233, 0.18);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #e0f2fe;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .cta:hover {
+        background: #0ea5e9;
+        color: #082f49;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        margin: 34px 0 28px;
+      }
+      .metric {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .metric strong {
+        display: block;
+        font-size: 22px;
+        color: var(--accent);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .metric span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+      }
+      .links a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .links a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <span class="pill">100% BROWSER-LOCAL · ZERO UPLOAD · OPEN SOURCE</span>
+        <h1>GIS &amp; 백엔드 무료 개발자 도구 허브</h1>
+        <p class="lead">
+          설치나 서버 전송 없이 브라우저에서 바로 실행되는 한국 좌표계 변환기, 2D·3D 디지털 트윈,
+          HikariCP 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터를 제공합니다.
+        </p>
+      </header>
+
+      <section class="grid" aria-label="무료 브라우저 도구">
+        <article class="card">
+          <div>
+            <div class="tag">GIS Utility · Zero Upload</div>
+            <h2>한국 좌표계 변환기 &amp; PostGIS QA</h2>
+            <p>
+              지도 클릭 한 번으로 <code>EPSG:4326 · 5179(UTM-K) · 5186(중부원점) · 3857</code> 4종 좌표를 동시 복사하고,
+              CSV 일괄 변환(Formula Injection 자동 중화), WKT→GeoJSON, WFS-T XML 생성 및 <code>ST_MakeValid</code> 보정을 수행합니다.
+            </p>
+          </div>
+          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">좌표 변환기 열기 →</a>
+        </article>
+
+        <article class="card">
+          <div>
+            <div class="tag">WebGL · OpenLayers + Three.js</div>
+            <h2>2D ↔ 3D 디지털 트윈 &amp; GLSL 셰이더</h2>
+            <p>
+              <code>10,000대</code> Web Worker + <code>InstancedMesh</code> 1 Draw Call, 화면 미분(<code>dFdx/dFdy</code>) 백색 입체 셰이더,
+              양방향 2D↔3D 동기화, 지하관로 단면, 그리고 내 GeoJSON/CSV 파일 3D 즉시 시각화 &amp; PNG 캡처를 지원합니다.
+            </p>
+          </div>
+          <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface">3D 디지털 트윈 열기 →</a>
+        </article>
+
+        <article class="card">
+          <div>
+            <div class="tag">Spring Boot · PostgreSQL SRE</div>
+            <h2>HikariCP × PgBouncer 풀 계산기 &amp; PII 마스킹</h2>
+            <p>
+              인스턴스 수 · 풀 크기 · 피크 RPS · 평균 쿼리 지연을 입력해 DB <code>max_connections</code> 포화 임계와 권장 풀 크기를 계산하고,
+              스택트레이스 내 이메일·IP·토큰을 자동 마스킹합니다.
+            </p>
+          </div>
+          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">풀 계산기 열기 →</a>
+        </article>
+
+        <article class="card">
+          <div>
+            <div class="tag">Web Crypto · Security</div>
+            <h2>통합 인증 · AES-256-GCM &amp; Blind Index 콘솔</h2>
+            <p>
+              브라우저 내장 <code>crypto.subtle</code>로 <code>AES-256-GCM</code> 랜덤 96-bit IV 재암호화 시 암호문 변경과
+              <code>HMAC-SHA256 Blind Index</code> 유지를 직접 테스트하고, SSO 리플레이 차단·Email OTP 흐름을 검증합니다.
+            </p>
+          </div>
+          <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=auth">암복호화 인스펙터 열기 →</a>
+        </article>
+      </section>
+
+      <section class="metrics" aria-label="오픈소스 백엔드 실측 지표">
+        <div class="metric">
+          <strong>11,182 TPS</strong>
+          <span>MVT v2.1 벡터 타일 (p95 11.55ms, -96.5% BW)</span>
+        </div>
+        <div class="metric">
+          <strong>88.3% Line</strong>
+          <span>spatial-openapi-sdk JaCoCo 커버리지 게이트</span>
+        </div>
+        <div class="metric">
+          <strong>10m → 5s</strong>
+          <span>폭주 로그 적응형 재귀 이분할 아카이버</span>
+        </div>
+        <div class="metric">
+          <strong>10,000 Nodes</strong>
+          <span>Three.js InstancedMesh 1 Draw Call + RTC</span>
+        </div>
+      </section>
+
+      <footer class="links">
+        <a href="https://github.com/duduri97">GitHub 프로필</a>
+        <a href="https://github.com/duduri97/spatial-openapi-sdk">spatial-openapi-sdk</a>
+        <a href="https://github.com/duduri97/sql-tuning-lab">sql-tuning-lab</a>
+        <a href="https://github.com/duduri97/realtime-3d-twin">realtime-3d-twin</a>
+        <a href="https://github.com/duduri97/spatial-data-qa">spatial-data-qa</a>
+        <a href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/LOAD_TEST_REPORT.md">HTTP 부하 리포트</a>
+        <a href="https://dudurian.tistory.com/">기술 블로그 (Tistory)</a>
+      </footer>
+    </main>
+  </body>
+</html>
