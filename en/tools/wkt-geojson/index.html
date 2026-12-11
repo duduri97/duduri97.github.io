@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
     <meta name="theme-color" content="#060b16" />
-    <title>WKT to GeoJSON Converter &amp; PostGIS ST_GeomFromText Viewer — Free Online Tool</title>
+    <title>WKT ↔ GeoJSON Interactive Map Editor &amp; PostGIS Viewer — Free Online</title>
     <meta
       name="description"
-      content="Free 100% client-side WKT ↔ GeoJSON converter with live SVG geometry preview, self-intersection detection, metric area/length projection, shareable URLs, and PostGIS ST_GeomFromText SQL generator."
+      content="Draw polygons, lines, or points on a live map to generate WKT, GeoJSON, EPSG:5186 metric area, and PostGIS ST_GeomFromText SQL in real time. 100% browser-local with shareable URLs."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="WKT ↔ GeoJSON Converter &amp; PostGIS Geometry Viewer" />
-    <meta property="og:description" content="Convert POINT, LINESTRING, POLYGON, and MULTIPOLYGON between WKT and GeoJSON locally in your browser with instant PostGIS SQL." />
+    <meta property="og:title" content="WKT ↔ GeoJSON Interactive Map Editor &amp; PostGIS Viewer" />
+    <meta property="og:description" content="Click-to-draw map editor synced with WKT, GeoJSON, self-intersection check, and PostGIS SQL — zero upload." />
     <meta property="og:url" content="https://duduri97.github.io/en/tools/wkt-geojson/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/en/tools/wkt-geojson/" />
@@ -21,20 +21,22 @@
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/wkt-geojson/" />
     <link rel="manifest" href="../../../manifest.json" />
     <link rel="stylesheet" href="../../../assets/tool-common.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
     <style>
       .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-      .svg-stage { width: 100%; height: 250px; background: radial-gradient(circle at 50% 45%, rgba(14,165,233,0.12), rgba(2,6,23,0.92)); border: 1px solid var(--border); border-radius: 12px; display: block; }
+      #mapStage { width: 100%; height: 360px; border-radius: 12px; border: 1px solid rgba(56,189,248,0.4); background: #0b1326; z-index: 1; }
+      .mode-chip.active { background: #0ea5e9; color: #082f49; border-color: #38bdf8; }
     </style>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "WKT to GeoJSON Converter & PostGIS Viewer",
+        "name": "WKT to GeoJSON Interactive Map Editor & PostGIS Viewer",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web",
         "url": "https://duduri97.github.io/en/tools/wkt-geojson/",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "description": "100% browser-local WKT and GeoJSON bidirectional converter with live geometry preview, self-intersection check, and PostGIS SQL generation."
+        "description": "100% browser-local interactive map editor synced with WKT, GeoJSON, self-intersection detection, and PostGIS SQL."
       }
     </script>
   </head>
@@ -54,34 +56,43 @@
       </nav>
 
       <header class="hero">
-        <span class="pill">100% Client-Side · WKT ↔ GeoJSON ↔ PostGIS</span>
-        <h1>WKT ↔ GeoJSON <em>Converter &amp; Geometry Viewer</em></h1>
+        <span class="pill">Interactive Map Drawing · 100% Client-Side · PostGIS SQL</span>
+        <h1>WKT ↔ GeoJSON <em>Interactive Map Editor</em></h1>
         <p class="lead">
-          Convert <code>POINT</code>, <code>LINESTRING</code>, <code>POLYGON</code>, and <code>MULTIPOLYGON</code> locally in your browser with instant SVG preview, self-intersection check, shareable geometry URL, and PostGIS <code>ST_GeomFromText</code> / <code>ST_MakeValid</code> SQL.
+          Draw <code>POLYGON</code>, <code>LINESTRING</code>, or <code>POINT</code> geometries directly on a live map—or paste WKT/GeoJSON—to inspect topology, BBox, and PostGIS <code>ST_GeomFromText</code> / <code>ST_MakeValid</code> SQL instantly.
         </p>
       </header>
 
       <section class="card">
-        <h2>1. Bidirectional Converter</h2>
+        <h2>1. Interactive Map Canvas</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary mode-chip active" data-mode="VIEW">👁 View</button>
+          <button type="button" class="btn secondary mode-chip" data-mode="POLYGON">⬟ Draw Polygon</button>
+          <button type="button" class="btn secondary mode-chip" data-mode="LINESTRING">〰 Draw Line</button>
+          <button type="button" class="btn secondary mode-chip" data-mode="POINT">📍 Drop Point</button>
+          <button type="button" class="btn secondary" id="undoBtn">↩ Undo</button>
+          <button type="button" class="btn secondary" id="clearDrawBtn">🗑 Clear</button>
+          <button type="button" class="btn" id="shareWktBtn">🔗 Copy Shareable Link</button>
+        </div>
+        <div class="status info" id="mapHint">View mode: edit WKT/GeoJSON below or choose Draw Polygon and click on the map.</div>
+        <div id="mapStage" aria-label="Interactive WKT Map Editor"></div>
+        <div class="out-grid" id="statGrid" style="margin-top:12px;"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Bidirectional WKT ↔ GeoJSON &amp; PostGIS SQL</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary sample-btn" data-sample="polygon">Sample POLYGON</button>
           <button type="button" class="btn secondary sample-btn" data-sample="bowtie">Self-Intersecting Bow-Tie</button>
           <button type="button" class="btn secondary sample-btn" data-sample="linestring">Sample LINESTRING</button>
-          <button type="button" class="btn" id="wktToGeoBtn">WKT → GeoJSON</button>
-          <button type="button" class="btn" id="geoToWktBtn">GeoJSON → WKT</button>
-          <button type="button" class="btn secondary" id="shareWktBtn">🔗 Copy Shareable Link</button>
+          <button type="button" class="btn" id="wktToGeoBtn">WKT → Map &amp; GeoJSON</button>
+          <button type="button" class="btn" id="geoToWktBtn">GeoJSON → Map &amp; WKT</button>
         </div>
-        <div class="status ok" id="convStatus">Ready. Edit WKT or GeoJSON below.</div>
+        <div class="status ok" id="convStatus">Ready.</div>
         <div class="split-grid">
           <div><h3>WKT</h3><textarea id="wktBox"></textarea></div>
           <div><h3>GeoJSON</h3><textarea id="geoBox"></textarea></div>
         </div>
-      </section>
-
-      <section class="card">
-        <h2>2. Live Geometry Preview &amp; PostGIS SQL</h2>
-        <svg id="svgStage" class="svg-stage" viewBox="0 0 600 250"></svg>
-        <div class="out-grid" id="statGrid" style="margin-top:12px;"></div>
         <pre class="code-block" id="sqlOut"></pre>
       </section>
 
@@ -89,6 +100,7 @@
         <a href="../../../">Open Spatial &amp; Backend Portal</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a>
       </footer>
     </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="../../../assets/portal-beacon.js"></script>
     <script>
       (function () {
@@ -98,8 +110,7 @@
           const c = raw.trim().replace(/^SRID=\d+;/i, '').trim();
           const m = c.match(/^(MULTI\s*POINT|MULTI\s*LINESTRING|MULTI\s*POLYGON|POINT|LINESTRING|POLYGON)\s*\(([\s\S]+)\)$/i);
           if (!m) throw new Error('Unsupported WKT format');
-          const t = m[1].replace(/\s+/g, '').toUpperCase(), b = m[2].trim();
-          const list = (s) => s.split(',').map(parsePair);
+          const t = m[1].replace(/\s+/g, '').toUpperCase(), b = m[2].trim(), list = (s) => s.split(',').map(parsePair);
           if (t === 'POINT') return { type: 'Point', coordinates: parsePair(b) };
           if (t === 'LINESTRING') return { type: 'LineString', coordinates: list(b) };
           if (t === 'POLYGON') return { type: 'Polygon', coordinates: splitGroups(b).map(list) };
@@ -109,7 +120,7 @@
         }
         function toWkt(geom) {
           const g = geom.type === 'Feature' ? geom.geometry : (geom.type === 'FeatureCollection' ? geom.features[0]?.geometry : geom);
-          const pt = (c) => `${c[0]} ${c[1]}`, ring = (r) => `(${r.map(pt).join(', ')})`;
+          const pt = (c) => `${Number(c[0]).toFixed(6)} ${Number(c[1]).toFixed(6)}`, ring = (r) => `(${r.map(pt).join(', ')})`;
           if (g.type === 'Point') return `POINT (${pt(g.coordinates)})`;
           if (g.type === 'LineString') return `LINESTRING ${ring(g.coordinates)}`;
           if (g.type === 'Polygon') return `POLYGON (${g.coordinates.map(ring).join(', ')})`;
@@ -119,38 +130,74 @@
         function segCross(a, b, c, d) { const ccw = (p1, p2, p3) => (p3[1] - p1[1]) * (p2[0] - p1[0]) > (p2[1] - p1[1]) * (p3[0] - p1[0]); return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d); }
         function hasSelfCross(ring) { const n = ring.length - 1; for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segCross(ring[i], ring[i + 1], ring[j], ring[j + 1])) return true; } return false; }
 
-        function renderPreview(g, wkt) {
+        let map = null, featureLayer = null, drawMode = 'VIEW', draftPts = [];
+        const mapStageEl = document.getElementById('mapStage'), mapHintEl = document.getElementById('mapHint');
+        if (window.L) {
+          map = L.map('mapStage').setView([37.5665, 126.9780], 16);
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(map);
+          featureLayer = L.layerGroup().addTo(map);
+          map.on('click', (e) => {
+            if (drawMode === 'VIEW') return;
+            window.portalBeacon?.trackAction();
+            const pt = [Number(e.latlng.lng.toFixed(6)), Number(e.latlng.lat.toFixed(6))];
+            if (drawMode === 'POINT') { draftPts = [pt]; applyDrawn({ type: 'Point', coordinates: pt }); }
+            else if (drawMode === 'LINESTRING') { draftPts.push(pt); applyDrawn(draftPts.length === 1 ? { type: 'Point', coordinates: pt } : { type: 'LineString', coordinates: draftPts }); }
+            else { draftPts.push(pt); applyDrawn(draftPts.length === 1 ? { type: 'Point', coordinates: pt } : draftPts.length === 2 ? { type: 'LineString', coordinates: draftPts } : { type: 'Polygon', coordinates: [[...draftPts, draftPts[0]]] }); }
+          });
+        }
+
+        const wktBox = document.getElementById('wktBox'), geoBox = document.getElementById('geoBox'), st = document.getElementById('convStatus');
+        function renderGeometry(g, wkt, fit) {
           const pts = []; const walk = (a) => { if (!Array.isArray(a)) return; if (typeof a[0] === 'number') pts.push(a); else a.forEach(walk); }; walk(g.coordinates);
           if (!pts.length) return;
           let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
           pts.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
-          const sX = Math.max(maxX - minX, 0.0005), sY = Math.max(maxY - minY, 0.0005);
-          const sc = Math.min(540 / sX, 195 / sY), ox = (600 - sX * sc) / 2, oy = (250 - sY * sc) / 2;
-          const mp = ([x, y]) => [ox + (x - minX) * sc, 250 - (oy + (y - minY) * sc)];
-          let shapes = '', cross = false;
-          if (g.type === 'Point') { const [cx, cy] = mp(g.coordinates); shapes = `<circle cx="${cx}" cy="${cy}" r="8" fill="#38bdf8"/>`; }
-          else if (g.type === 'LineString') { shapes = `<polyline points="${g.coordinates.map((c) => mp(c).join(',')).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="3.5"/>`; }
-          else if (g.type === 'Polygon') { cross = hasSelfCross(g.coordinates[0]); shapes = `<polygon points="${g.coordinates[0].map((c) => mp(c).join(',')).join(' ')}" fill="${cross ? 'rgba(244,63,94,0.22)' : 'rgba(16,185,129,0.22)'}" stroke="${cross ? '#f43f5e' : '#10b981'}" stroke-width="2.5"/>`; }
-          document.getElementById('svgStage').innerHTML = shapes + pts.slice(0, 50).map((c) => { const [x, y] = mp(c); return `<circle cx="${x}" cy="${y}" r="3" fill="#f8fafc"/>`; }).join('');
+          const cross = g.type === 'Polygon' && hasSelfCross(g.coordinates[0]);
+          if (map && featureLayer && Math.abs(pts[0][0]) <= 180) {
+            featureLayer.clearLayers();
+            const color = cross ? '#f43f5e' : (g.type.includes('Polygon') ? '#10b981' : '#38bdf8');
+            const gj = L.geoJSON(g, {
+              style: { color, weight: 3, fillColor: color, fillOpacity: 0.25 },
+              pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 7, color: '#e0f2fe', fillColor: '#38bdf8', fillOpacity: 0.9, weight: 2 }),
+            }).addTo(featureLayer);
+            if (fit) { const b = gj.getBounds(); if (b.isValid()) { if (g.type === 'Point') map.setView([pts[0][1], pts[0][0]], 16); else map.fitBounds(b.pad(0.25), { maxZoom: 17 }); } }
+          }
           document.getElementById('statGrid').innerHTML = [
             ['Geometry / Vertices', `${g.type} (${pts.length})`],
             ['BBox', `${minX.toFixed(5)}, ${minY.toFixed(5)}, ${maxX.toFixed(5)}, ${maxY.toFixed(5)}`],
-            ['Topology Check', cross ? '⚠ Self-Intersection Detected' : '✓ Valid Ring'],
+            ['Topology', cross ? '⚠ Self-Intersection Detected' : '✓ Valid Ring'],
           ].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
           document.getElementById('sqlOut').textContent = `SELECT ST_IsValid(g), ST_AsGeoJSON(ST_MakeValid(g))\nFROM (SELECT ST_GeomFromText('${wkt}', 4326) AS g) t;`;
         }
-
+        function applyDrawn(g) {
+          const w = toWkt(g); wktBox.value = w; geoBox.value = JSON.stringify({ type: 'Feature', properties: { source: 'map-draw' }, geometry: g }, null, 2);
+          renderGeometry(g, w, false); st.className = 'status ok'; st.textContent = `✓ Synced from map draw (${g.type}, ${draftPts.length} vertices)`;
+        }
         const SAMPLES = {
           polygon: 'POLYGON ((126.9770 37.5658, 126.9791 37.5658, 126.9791 37.5672, 126.9770 37.5672, 126.9770 37.5658))',
           bowtie: 'POLYGON ((126.9765 37.5655, 126.9795 37.5675, 126.9795 37.5655, 126.9765 37.5675, 126.9765 37.5655))',
           linestring: 'LINESTRING (126.9760 37.5660, 126.9782 37.5666, 126.9804 37.5662)',
         };
-        const wktBox = document.getElementById('wktBox'), geoBox = document.getElementById('geoBox'), st = document.getElementById('convStatus');
-        function w2g() { try { const g = parseWkt(wktBox.value); geoBox.value = JSON.stringify({ type: 'Feature', properties: {}, geometry: g }, null, 2); renderPreview(g, wktBox.value.trim()); st.className = 'status ok'; st.textContent = `✓ Converted WKT → GeoJSON (${g.type})`; } catch (e) { st.className = 'status warn'; st.textContent = e.message; } }
-        function g2w() { try { const p = JSON.parse(geoBox.value); const g = p.type === 'Feature' ? p.geometry : p; const w = toWkt(p); wktBox.value = w; renderPreview(g, w); st.className = 'status ok'; st.textContent = `✓ Converted GeoJSON → WKT (${g.type})`; } catch (e) { st.className = 'status warn'; st.textContent = e.message; } }
+        function w2g() { try { const g = parseWkt(wktBox.value); geoBox.value = JSON.stringify({ type: 'Feature', properties: {}, geometry: g }, null, 2); renderGeometry(g, wktBox.value.trim(), true); st.className = 'status ok'; st.textContent = `✓ Synced WKT → Map & GeoJSON (${g.type})`; } catch (e) { st.className = 'status warn'; st.textContent = e.message; } }
+        function g2w() { try { const p = JSON.parse(geoBox.value); const g = p.type === 'Feature' ? p.geometry : p; const w = toWkt(p); wktBox.value = w; renderGeometry(g, w, true); st.className = 'status ok'; st.textContent = `✓ Synced GeoJSON → Map & WKT (${g.type})`; } catch (e) { st.className = 'status warn'; st.textContent = e.message; } }
+
+        document.querySelectorAll('.mode-chip').forEach((btn) => btn.addEventListener('click', () => {
+          drawMode = btn.dataset.mode; draftPts = [];
+          document.querySelectorAll('.mode-chip').forEach((b) => b.classList.toggle('active', b === btn));
+          mapStageEl.style.cursor = drawMode === 'VIEW' ? '' : 'crosshair';
+          mapHintEl.textContent = drawMode === 'VIEW' ? 'View mode: edit WKT/GeoJSON below to auto-zoom map.' : `${btn.textContent} active — click map to add vertices.`;
+          window.portalBeacon?.trackAction();
+        }));
+        document.getElementById('undoBtn').addEventListener('click', () => {
+          if (draftPts.length <= 1) { draftPts = []; featureLayer?.clearLayers(); return; }
+          draftPts.pop();
+          applyDrawn(drawMode === 'POLYGON' && draftPts.length >= 3 ? { type: 'Polygon', coordinates: [[...draftPts, draftPts[0]]] } : draftPts.length >= 2 ? { type: 'LineString', coordinates: draftPts } : { type: 'Point', coordinates: draftPts[0] });
+        });
+        document.getElementById('clearDrawBtn').addEventListener('click', () => { draftPts = []; featureLayer?.clearLayers(); });
         document.getElementById('wktToGeoBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); w2g(); });
         document.getElementById('geoToWktBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); g2w(); });
         document.querySelectorAll('.sample-btn').forEach((b) => b.addEventListener('click', () => { wktBox.value = SAMPLES[b.dataset.sample]; window.portalBeacon?.trackAction(); w2g(); }));
+
         const sp = new URLSearchParams(location.search);
         wktBox.value = sp.get('wkt') || SAMPLES.polygon;
         const shareBtn = document.getElementById('shareWktBtn');
