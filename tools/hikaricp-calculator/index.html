@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>HikariCP × PgBouncer 커넥션 풀 계산기 — Spring Boot · PostgreSQL max_connections 진단</title>
+    <meta
+      name="description"
+      content="Little's Law(L=λW) 기반으로 Spring Boot HikariCP maximumPoolSize, 멀티 WAS 총 풀 합계, PostgreSQL max_connections 초과 위험과 PgBouncer transaction pooling 도입 여부를 즉시 계산합니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HikariCP × PgBouncer 커넥션 풀 사이징 계산기" />
+    <meta property="og:description" content="멀티 인스턴스 WAS 풀 총합과 DB max_connections 포화를 계산하고 application.yml·pgbouncer.ini 설정을 자동 생성합니다." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/hikaricp-calculator/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/hikaricp-calculator/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "HikariCP × PgBouncer 커넥션 풀 사이징 계산기",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/hikaricp-calculator/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "Spring Boot HikariCP maximumPoolSize와 PostgreSQL max_connections, PgBouncer transaction pooling 권장치를 계산하는 무료 웹 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "HikariCP maximumPoolSize를 무작정 크게 잡으면 왜 느려지나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "PostgreSQL은 커넥션당 별도 프로세스(메모리 수 MB)와 락 경합을 발생시킵니다. 다수 WAS 인스턴스의 풀 합계가 DB max_connections나 CPU 코어 처리 한계를 넘으면 컨텍스트 스위칭과 커넥션 획득 타임아웃(Connection is not available)이 급증합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "PgBouncer transaction pooling은 언제 도입해야 하나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "서비스/파드 수가 늘어나 전체 HikariCP 풀 합계가 DB 가용 커넥션(max_connections - 관리 예약분)을 초과할 때 PgBouncer를 앞단에 두어 실제 DB 활성 트랜잭션 수만 물리 커넥션에 매핑하면 안전하게 확장할 수 있습니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a href="../crs-converter/">🧭 좌표계 변환기</a>
+          <a class="active" href="./">⚙️ HikariCP 계산기</a>
+          <a href="../geojson-qa/">📊 GeoJSON QA</a>
+          <a href="../crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">Spring Boot · HikariCP · PostgreSQL 16 · PgBouncer</span>
+        <h1>HikariCP × PgBouncer <em>커넥션 풀 사이징 계산기</em></h1>
+        <p class="lead">
+          Little's Law(<code>L = λ × W</code>)를 바탕으로 인스턴스 수·피크 RPS·평균 쿼리 응답시간·DB <code>max_connections</code>를 입력하면
+          풀 포화 위험과 권장 <code>maximum-pool-size</code>, <code>application.yml</code> 및 <code>pgbouncer.ini</code> 설정을 즉시 생성합니다.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 트래픽 · DB 파라미터 입력</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary preset-btn" data-inst="6" data-pool="20" data-rps="420" data-ms="45" data-max="100" data-cpu="8">포화 장애 사례 (6 WAS × 20)</button>
+          <button type="button" class="btn secondary preset-btn" data-inst="4" data-pool="15" data-rps="180" data-ms="25" data-max="150" data-cpu="8">안정 운영 (4 WAS × 15)</button>
+          <button type="button" class="btn secondary preset-btn" data-inst="12" data-pool="15" data-rps="900" data-ms="35" data-max="120" data-cpu="16">MSA 대규모 (PgBouncer 필수)</button>
+        </div>
+        <div class="inputs">
+          <label>WAS 인스턴스/파드 수<input id="pInst" type="number" min="1" value="6" /></label>
+          <label>인스턴스당 Pool Size<input id="pPool" type="number" min="1" value="20" /></label>
+          <label>피크 RPS (req/s)<input id="pRps" type="number" min="1" value="420" /></label>
+          <label>평균 쿼리 시간 (ms)<input id="pMs" type="number" min="1" value="45" /></label>
+          <label>DB max_connections<input id="pMax" type="number" min="20" value="100" /></label>
+          <label>DB vCPU 코어 수<input id="pCpu" type="number" min="1" value="8" /></label>
+        </div>
+        <div class="status ok" id="poolStatus"></div>
+        <div class="out-grid" id="poolMetrics"></div>
+      </section>
+
+      <section class="card">
+        <h2>② 자동 생성 설정 스니펫 (Spring Boot YAML / PgBouncer)</h2>
+        <div class="btn-row">
+          <button type="button" class="btn" id="copyYamlBtn">YAML 설정 복사</button>
+          <button type="button" class="btn secondary" id="copyPgbBtn">pgbouncer.ini 복사</button>
+        </div>
+        <pre class="code-block" id="yamlOut"></pre>
+        <pre class="code-block" id="pgbOut"></pre>
+      </section>
+
+      <section class="card faq-list">
+        <h2>실무 커넥션 풀 튜닝 FAQ</h2>
+        <details open>
+          <summary>HikariCP 공식 공식 <code>(core_count * 2) + effective_spindle_count</code>와 어떻게 함께 쓰나요?</summary>
+          <p>HikariCP 공식 공식은 DB 서버가 경합 없이 처리할 수 있는 최적 활성 물리 커넥션 상한(예: 8코어 SSD ≈ 17~20)을 알려주고, Little's Law는 서비스 피크 RPS 기준 필요한 최소 동시 커넥션 수를 알려줍니다. 멀티 WAS 합계가 DB 상한을 넘으면 PgBouncer로 물리 커넥션을 제어해야 합니다.</p>
+        </details>
+        <details>
+          <summary><code>connection-timeout</code>은 얼마로 잡는 것이 안전한가요?</summary>
+          <p>기본값 30초는 장애 전파(스레드 풀 고갈)를 키우므로 API 게이트웨이 타임아웃보다 짧은 <code>3,000~5,000ms</code>로 Fail-Fast 설정하고, <code>leak-detection-threshold</code>로 장기 미반환 커넥션을 조기 탐지하는 패턴을 권장합니다.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 백엔드 · SRE 프로젝트</h2>
+        <div class="related-grid">
+          <a class="related-link" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">
+            <strong>⚡ sql-tuning-lab (PostgreSQL 16 CI)</strong>
+            <span>커넥션 풀 병목 진단, 10m→5s 폭주 로그 이분할, Writable-CTE 불변 원장</span>
+          </a>
+          <a class="related-link" href="../crypto-blind-index/">
+            <strong>🔐 AES-256-GCM + Blind Index 시뮬레이터</strong>
+            <span>단일 통합 인증 테이블 암복호화 및 O(1) UNIQUE 색인 패턴</span>
+          </a>
+          <a class="related-link" href="../crs-converter/">
+            <strong>🧭 한국 좌표계 변환기 (EPSG:5179·5186)</strong>
+            <span>GRS80 TM 단건/CSV 일괄 변환 및 PostGIS 스니펫</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const ids = ['pInst', 'pPool', 'pRps', 'pMs', 'pMax', 'pCpu'];
+        const els = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+        const statusEl = document.getElementById('poolStatus');
+        const metricsEl = document.getElementById('poolMetrics');
+        const yamlOut = document.getElementById('yamlOut');
+        const pgbOut = document.getElementById('pgbOut');
+
+        function makeBox(title, value) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'out-box';
+          btn.innerHTML = `<div><small>${title}</small><code>${value}</code></div><span class="copy-tag">복사</span>`;
+          btn.onclick = () => {
+            navigator.clipboard?.writeText(value);
+            window.portalBeacon?.trackAction();
+            const tag = btn.querySelector('.copy-tag');
+            if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
+          };
+          return btn;
+        }
+
+        function render() {
+          const inst = Math.max(1, Number(els.pInst.value) || 1);
+          const pool = Math.max(1, Number(els.pPool.value) || 1);
+          const rps = Math.max(1, Number(els.pRps.value) || 1);
+          const ms = Math.max(1, Number(els.pMs.value) || 1);
+          const maxDb = Math.max(20, Number(els.pMax.value) || 20);
+          const cpu = Math.max(1, Number(els.pCpu.value) || 1);
+
+          const totalPool = inst * pool;
+          const usableDb = Math.max(1, maxDb - 10);
+          const demand = rps * (ms / 1000);
+          const hikariFormula = cpu * 2 + 1;
+          const recPerInst = Math.max(5, Math.ceil((demand * 1.4) / inst));
+          const pgbServerPool = Math.min(usableDb, Math.max(hikariFormula, Math.ceil(demand * 1.3)));
+          const overDb = totalPool > usableDb;
+          const starved = demand >= totalPool * 0.85;
+
+          statusEl.className = 'status ' + (overDb || starved ? 'warn' : 'ok');
+          statusEl.innerHTML = overDb
+            ? `⚠ <strong>DB max_connections 초과 위험</strong>: 총 WAS 풀(${totalPool}) &gt; 가용 DB(${usableDb}). <strong>PgBouncer transaction pooling</strong> 도입 또는 인스턴스당 풀을 ${Math.max(4, Math.floor(usableDb / inst))} 이하로 축소하세요.`
+            : starved
+              ? `⚠ <strong>커넥션 풀 포화 임박(≥85%)</strong>: 동시 수요 ${demand.toFixed(1)} conns / 총 풀 ${totalPool}. 인스턴스당 <strong>${recPerInst}</strong> 이상 확보하거나 쿼리 지연(${ms}ms)을 단축하세요.`
+              : `✓ <strong>안전 여유 확보</strong>: 총 풀 ${totalPool} / 가용 DB ${usableDb}, 예상 동시 수요 ${demand.toFixed(1)} conns (사용률 ${((demand / totalPool) * 100).toFixed(1)}%).`;
+
+          metricsEl.innerHTML = '';
+          metricsEl.appendChild(makeBox('총 HikariCP 풀 합계 (WAS × Pool)', `${totalPool} / 가용 ${usableDb}`));
+          metricsEl.appendChild(makeBox('예상 동시 DB 수요 (L = λW)', `${demand.toFixed(1)} active conns`));
+          metricsEl.appendChild(makeBox('권장 인스턴스당 maximumPoolSize', `${recPerInst} (vCPU 기준 DB 최적 ≈ ${hikariFormula})`));
+          metricsEl.appendChild(makeBox('PgBouncer 도입 판정', overDb ? `REQUIRED (default_pool_size=${pgbServerPool})` : 'OPTIONAL (직결 안전)'));
+
+          yamlOut.textContent =
+`# Spring Boot application.yml (권장 HikariCP 설정)
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${overDb ? Math.min(recPerInst, Math.max(5, Math.floor(usableDb / inst))) : recPerInst}
+      minimum-idle: ${Math.max(2, Math.floor(recPerInst / 2))}
+      connection-timeout: 5000
+      max-lifetime: 1740000
+      leak-detection-threshold: 15000`;
+
+          pgbOut.textContent =
+`# pgbouncer.ini (${overDb ? '도입 권장' : '향후 확장 시 참고'})
+[pgbouncer]
+pool_mode = transaction
+max_client_conn = ${Math.max(200, totalPool * 2)}
+default_pool_size = ${pgbServerPool}
+reserve_pool_size = ${Math.max(5, Math.floor(pgbServerPool * 0.2))}
+server_reset_query = DISCARD ALL`;
+        }
+
+        ids.forEach((id) => els[id].addEventListener('input', () => { window.portalBeacon?.trackAction(); render(); }));
+        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => {
+          els.pInst.value = b.dataset.inst; els.pPool.value = b.dataset.pool; els.pRps.value = b.dataset.rps;
+          els.pMs.value = b.dataset.ms; els.pMax.value = b.dataset.max; els.pCpu.value = b.dataset.cpu;
+          window.portalBeacon?.trackAction(); render();
+        }));
+        document.getElementById('copyYamlBtn').addEventListener('click', () => {
+          navigator.clipboard?.writeText(yamlOut.textContent); window.portalBeacon?.trackAction();
+        });
+        document.getElementById('copyPgbBtn').addEventListener('click', () => {
+          navigator.clipboard?.writeText(pgbOut.textContent); window.portalBeacon?.trackAction();
+        });
+        render();
+      })();
+    </script>
+  </body>
+</html>

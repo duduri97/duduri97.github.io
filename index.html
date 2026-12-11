@@ -380,11 +380,15 @@
     <main class="wrap">
       <nav class="portal-gnb" aria-label="공통 포털 이동 바">
         <div class="portal-gnb-links">
-          <a href="https://duduri97.github.io/" class="active">포털 홈</a>
-          <a href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">좌표변환 · 품질프로파일러 · QA</a>
-          <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface">2D·3D 디지털 트윈</a>
+          <a href="https://duduri97.github.io/" class="active">🏠 포털 홈</a>
+          <a href="./tools/crs-converter/">🧭 좌표계 변환기</a>
+          <a href="./tools/hikaricp-calculator/">⚙️ HikariCP 계산기</a>
+          <a href="./tools/geojson-qa/">📊 GeoJSON QA</a>
+          <a href="./tools/crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">🗺️ 공간QA 앱</a>
+          <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface">🌐 3D 트윈</a>
           <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그 ↗</a>
+          <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">블로그 ↗</a>
         </div>
         <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
       </nav>
@@ -704,6 +708,8 @@
           box.innerHTML = `<div><small>${title}</small><code>${value}</code></div><span class="copy-tag">복사</span>`;
           box.onclick = () => {
             navigator.clipboard?.writeText(value);
+            window.portalBeacon?.trackAction();
+            window.portalBeacon?.trackCopy();
             const tag = box.querySelector('.copy-tag');
             if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
           };
@@ -959,17 +965,12 @@
         document.getElementById('cDecryptBtn')?.addEventListener('click', () => void runDecrypt());
         if (window.crypto?.subtle) void runEncrypt();
 
-        // Lightweight active dwell-time & action counter (respects visibilityState, zero PII)
-        let activeSec = 0, actionCnt = 0;
-        const dwellEl = document.getElementById('dwellBadge');
-        const updateDwell = () => { if (dwellEl) dwellEl.textContent = `세션 활성 ${activeSec}s · 동작 ${actionCnt}`; };
+        // Active dwell HUD & cookieless Cloudflare beacon are managed by ./assets/portal-beacon.js
         document.addEventListener('click', (e) => {
-          if (e.target.closest('button, a')) { actionCnt += 1; updateDwell(); }
+          if (e.target.closest('button')) window.portalBeacon?.trackAction();
         });
-        setInterval(() => {
-          if (document.visibilityState === 'visible') { activeSec += 1; updateDwell(); }
-        }, 1000);
       })();
     </script>
+    <script src="./assets/portal-beacon.js"></script>
   </body>
 </html>

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>AES-256-GCM + HMAC Blind Index 암호화 시뮬레이터 — 개인정보 DB 암호화 패턴 테스트</title>
+    <meta
+      name="description"
+      content="브라우저 Web Crypto API로 AES-256-GCM 랜덤 96-bit IV 재암호화, HMAC-SHA256 Blind Index O(1) 검색 키 생성, GCM 인증 태그 변조 차단을 직접 테스트하는 무료 보안 도구입니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AES-256-GCM + HMAC-SHA256 Blind Index 암호화 시뮬레이터" />
+    <meta property="og:description" content="같은 평문도 매번 다른 암호문으로 저장하면서 UNIQUE/INDEX 조회를 유지하는 개인정보 DB 암호화 패턴을 브라우저에서 바로 실험하세요." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/crypto-blind-index/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/crypto-blind-index/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "AES-256-GCM + HMAC-SHA256 Blind Index 시뮬레이터",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/crypto-blind-index/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "Web Crypto API로 AES-256-GCM 랜덤 IV 암복호화, HMAC-SHA256 Blind Index, GCM Auth-Tag 변조 탐지를 테스트하는 무료 개발자 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "AES-256-GCM으로 암호화한 이메일을 DB에서 어떻게 WHERE 검색하나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "AES-256-GCM은 매번 랜덤 96-bit IV를 사용하므로 같은 이메일도 암호문이 달라집니다. 따라서 소문자 정규화한 평문에 별도 비밀 키로 HMAC-SHA256을 계산한 Blind Index 컬럼을 함께 저장하고 UNIQUE B-Tree 인덱스를 걸면 O(1) 조회와 기밀성을 동시에 달성합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "AES-CBC 대신 AES-GCM을 권장하는 이유는 무엇인가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "AES-GCM은 AEAD(Authenticated Encryption with Associated Data) 모드로 128-bit 인증 태그를 함께 생성합니다. 암호문이나 IV가 단 1비트라도 변조되면 복호화 단계에서 즉시 AEADBadTagException으로 차단해 패딩 오라클 공격을 원천 방어합니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a href="../crs-converter/">🧭 좌표계 변환기</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP 계산기</a>
+          <a href="../geojson-qa/">📊 GeoJSON QA</a>
+          <a class="active" href="./">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">Web Crypto API (SubtleCrypto) · 100% 브라우저 로컬</span>
+        <h1>AES-256-GCM + <em>HMAC Blind Index 시뮬레이터</em></h1>
+        <p class="lead">
+          이메일·전화번호 등 개인정보(PII)를 DB에 저장할 때 <strong>매번 다른 암호문(96-bit 랜덤 IV)</strong>으로 기밀성을 확보하면서,
+          <strong>HMAC-SHA256 Blind Index</strong>로 <code>O(1) UNIQUE</code> 검색을 유지하고 <strong>1-byte 변조 시 복호화를 즉시 거부</strong>하는 패턴을 직접 검증하세요.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 실시간 암복호화 · IV 회전 · 변조 차단 테스트</h2>
+        <div class="inputs">
+          <label>평문 (예: 이메일 / 식별자)<input id="cPlain" type="text" value="engineer@example.com" /></label>
+          <label>Key Version Tag<input id="cKid" type="text" value="k1" /></label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="encBtn">암호화 / 랜덤 IV 회전</button>
+          <button type="button" class="btn secondary" id="decBtn">정상 복호화 검증</button>
+          <button type="button" class="btn danger" id="tamperBtn">암호문 1-byte 변조 복호화 테스트</button>
+        </div>
+        <div class="status ok" id="cryptoStatus">브라우저 Web Crypto 세션 키 준비 중...</div>
+        <div class="out-grid" id="cryptoOut"></div>
+      </section>
+
+      <section class="card">
+        <h2>② 실무 DB 스키마 & Spring Boot 적용 패턴</h2>
+        <pre class="code-block">-- PostgreSQL 단일 통합 계정 테이블 (암호문 + Blind Index 분리)
+CREATE TABLE auth_accounts (
+  account_id       UUID PRIMARY KEY,
+  email_enc        TEXT NOT NULL,            -- v1:k1:&lt;base64url(12B IV + CT + 16B GCM Tag)&gt;
+  email_blind_idx  CHAR(64) NOT NULL UNIQUE, -- HMAC-SHA256(pepper, lower(trim(email)))
+  auth_provider    VARCHAR(20) NOT NULL,     -- LOCAL | SSO | EMAIL_OTP
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);</pre>
+      </section>
+
+      <section class="card faq-list">
+        <h2>개인정보 암복호화 설계 FAQ</h2>
+        <details open>
+          <summary>단순 SHA-256 해시 대신 HMAC-SHA256을 Blind Index에 쓰는 이유는?</summary>
+          <p>단순 SHA-256은 DB가 유출되었을 때 레인보우 테이블이나 사전 공격으로 이메일·전화번호를 역추적할 수 있습니다. 서버 KMS/환경변수에만 보관하는 별도 비밀 키(pepper)로 <code>HMAC-SHA256</code>을 계산해야 오프라인 추측 공격을 방어할 수 있습니다.</p>
+        </details>
+        <details>
+          <summary>키 로테이션(Key Rotation)은 어떻게 무중단으로 처리하나요?</summary>
+          <p>암호문 앞에 <code>v1:k1:...</code>처럼 버전·키 ID 접두사를 붙여 저장하면, 복호화 시 접두사에 맞는 과거 키를 선택하고 신규 저장/로그인 시 최신 키(<code>k2</code>)로 점진 재암호화할 수 있습니다.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 보안 · 백엔드 구현</h2>
+        <div class="related-grid">
+          <a class="related-link" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">
+            <strong>🛡️ spatial-openapi-sdk (Java 21 JCA)</strong>
+            <span>통합 인증(ID/PW·SSO·Email OTP), PBKDF2 120k, SSRF/XXE/IDOR 49 가드레일</span>
+          </a>
+          <a class="related-link" href="../../realtime-3d-twin/?from=portfolio#preset=auth">
+            <strong>🔐 3D 트윈 통합 인증 인스펙터</strong>
+            <span>SSO 일회성 Nonce 409 재사용 차단과 OTP 검증 흐름 인터랙티브 데모</span>
+          </a>
+          <a class="related-link" href="../hikaricp-calculator/">
+            <strong>⚙️ HikariCP × PgBouncer 풀 계산기</strong>
+            <span>Spring Boot · PostgreSQL 커넥션 풀 포화 진단</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const plainEl = document.getElementById('cPlain');
+        const kidEl = document.getElementById('cKid');
+        const statusEl = document.getElementById('cryptoStatus');
+        const outEl = document.getElementById('cryptoOut');
+
+        let aesKey = null, hmacKey = null, lastEnv = null, rot = 0;
+        const toB64Url = (buf) => {
+          const b = new Uint8Array(buf); let s = '';
+          for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+          return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        };
+        const fromB64Url = (str) => {
+          const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4));
+          const u = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          return u;
+        };
+        const toHex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+        async function ensureKeys() {
+          if (!aesKey) {
+            aesKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+            hmacKey = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+          }
+        }
+        function makeBox(title, val) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'out-box';
+          btn.innerHTML = `<div><small>${title}</small><code>${val}</code></div><span class="copy-tag">복사</span>`;
+          btn.onclick = () => {
+            navigator.clipboard?.writeText(val);
+            window.portalBeacon?.trackAction();
+            const tag = btn.querySelector('.copy-tag');
+            if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
+          };
+          return btn;
+        }
+        async function doEncrypt() {
+          await ensureKeys();
+          const text = (plainEl.value || '').trim();
+          const kid = (kidEl.value || 'k1').replace(/[^a-zA-Z0-9_-]/g, '') || 'k1';
+          const enc = new TextEncoder();
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, enc.encode(text)));
+          const comb = new Uint8Array(iv.length + ct.length);
+          comb.set(iv, 0); comb.set(ct, iv.length);
+          const env = `v1:${kid}:${toB64Url(comb)}`;
+          const blind = toHex(await crypto.subtle.sign('HMAC', hmacKey, enc.encode(text.toLowerCase())));
+          const changed = lastEnv && lastEnv !== env;
+          lastEnv = env;
+          rot += 1;
+          statusEl.className = 'status ok';
+          statusEl.innerHTML = changed
+            ? `✓ <strong>랜덤 96-bit IV 회전 #${rot}</strong>: 동일 평문인데 암호문은 완전히 달라졌고, Blind Index는 동일하게 유지됩니다.`
+            : `✓ <strong>AES-256-GCM 암호화 완료 (#${rot})</strong> — 다시 누르면 IV 회전을 확인할 수 있습니다.`;
+          outEl.innerHTML = '';
+          outEl.appendChild(makeBox('AES-256-GCM Envelope (v1:kid:iv+ct+tag)', env));
+          outEl.appendChild(makeBox('HMAC-SHA256 Blind Index (O(1) UNIQUE)', blind));
+          outEl.appendChild(makeBox('96-bit Random IV (Hex)', toHex(iv)));
+        }
+        async function doDecrypt(tamper) {
+          if (!lastEnv) await doEncrypt();
+          const raw = fromB64Url(lastEnv.split(':')[2]);
+          if (tamper) raw[raw.length - 1] ^= 0x01;
+          try {
+            const plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, aesKey, raw.slice(12)));
+            statusEl.className = 'status ok';
+            statusEl.innerHTML = `✓ <strong>GCM 128-bit Auth-Tag 복호화 검증 성공</strong>: <code>${plain}</code>`;
+          } catch (err) {
+            statusEl.className = 'status warn';
+            statusEl.innerHTML = `🛡️ <strong>변조 탐지 차단 (OperationError / AEADBadTag)</strong>: 암호문 끝 1-byte가 변조되어 복호화가 즉시 거부되었습니다.`;
+          }
+        }
+        document.getElementById('encBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); void doEncrypt(); });
+        document.getElementById('decBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); void doDecrypt(false); });
+        document.getElementById('tamperBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); void doDecrypt(true); });
+        if (window.crypto?.subtle) void doEncrypt();
+      })();
+    </script>
+  </body>
+</html>

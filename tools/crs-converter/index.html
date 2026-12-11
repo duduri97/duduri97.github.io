@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>한국 좌표계 변환기 (EPSG:5179 UTM-K · EPSG:5186 중부원점 ↔ WGS84 4326) 무료 CSV 일괄변환</title>
+    <meta
+      name="description"
+      content="설치·서버 전송 없이 브라우저에서 무료로 쓰는 한국 좌표계 변환기. EPSG:4326(WGS84 위경도), EPSG:5179(UTM-K), EPSG:5186(중부원점 2010), EPSG:3857 단건·CSV 일괄 변환 및 WKT·GeoJSON 복사를 지원합니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="한국 좌표계 변환기 — EPSG:5179 · 5186 ↔ WGS84 무료 온라인 도구" />
+    <meta property="og:description" content="브라우저 로컬 GRS80 TM 엔진으로 EPSG:4326·5179·5186·3857 좌표를 즉시 단건 및 CSV 일괄 변환하세요." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/crs-converter/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/crs-converter/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "한국 좌표계 변환기 (EPSG:5179 · EPSG:5186 ↔ WGS84)",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/crs-converter/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "서버 전송 없이 브라우저에서 EPSG:4326, EPSG:5179(UTM-K), EPSG:5186(중부원점), EPSG:3857 좌표를 단건 및 CSV 일괄 변환하는 무료 개발자 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "EPSG:5179(UTM-K)와 EPSG:5186(중부원점 2010)의 차이는 무엇인가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "둘 다 GRS80 타원체 기반 한국 표준 평면직각좌표계입니다. EPSG:5179는 전국 단일 원점(127.5°E, 가산값 1,000,000 / 2,000,000)으로 도로명주소·전국 통합지도에 쓰이며, EPSG:5186은 중부원점(127.0°E, 가산값 200,000 / 600,000)으로 수도권·중부 정밀 측량과 지하시설물 도면에 사용됩니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "CSV 일괄 변환 시 데이터가 서버로 업로드되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "아니요. 모든 좌표 계산과 CSV 다운로드 파일 생성은 100% 브라우저 메모리에서 로컬로 처리되며 외부 서버로 전송되지 않습니다. 엑셀 수식 주입(CWE-1236) 방지 처리도 자동 적용됩니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a class="active" href="./">🧭 좌표계 변환기</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP 계산기</a>
+          <a href="../geojson-qa/">📊 GeoJSON QA</a>
+          <a href="../crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">100% 브라우저 로컬 · 서버 미전송 · GRS80 Transverse Mercator</span>
+        <h1>한국 좌표계 변환기 <em>EPSG:5179 · 5186 ↔ WGS84</em></h1>
+        <p class="lead">
+          WGS84 경위도(<code>EPSG:4326</code>), UTM-K 통합원점(<code>EPSG:5179</code>), 중부원점 2010(<code>EPSG:5186</code>), Web Mercator(<code>EPSG:3857</code>)를
+          별도 설치 없이 즉시 단건 변환하거나 CSV 여러 행을 일괄 변환·다운로드할 수 있습니다.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 단건 좌표 즉시 변환 (클릭 시 원클릭 복사)</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary preset-btn" data-x="126.9780" data-y="37.5665">서울시청</button>
+          <button type="button" class="btn secondary preset-btn" data-x="127.0276" data-y="37.4979">강남역</button>
+          <button type="button" class="btn secondary preset-btn" data-x="127.1086" data-y="37.4021">판교테크노밸리</button>
+          <button type="button" class="btn secondary preset-btn" data-x="129.0756" data-y="35.1796">부산시청</button>
+          <button type="button" class="btn secondary preset-btn" data-x="126.5312" data-y="33.4996">제주시청</button>
+        </div>
+        <div class="inputs">
+          <label>
+            입력 좌표계
+            <select id="srcCrs">
+              <option value="EPSG:4326">EPSG:4326 (WGS84 경도, 위도)</option>
+              <option value="EPSG:5179">EPSG:5179 (UTM-K X, Y)</option>
+              <option value="EPSG:5186">EPSG:5186 (중부원점 2010 X, Y)</option>
+              <option value="EPSG:3857">EPSG:3857 (Web Mercator X, Y)</option>
+            </select>
+          </label>
+          <label>X / 경도 (Lon)<input id="inX" type="number" step="any" value="126.9780" /></label>
+          <label>Y / 위도 (Lat)<input id="inY" type="number" step="any" value="37.5665" /></label>
+        </div>
+        <div class="out-grid" id="outGrid"></div>
+        <h3>PostGIS / WKT / GeoJSON 스니펫</h3>
+        <pre class="code-block" id="snippetBox"></pre>
+      </section>
+
+      <section class="card">
+        <h2>② CSV 좌표 일괄 변환 (브라우저 로컬 · 수식 주입 자동 중화)</h2>
+        <div class="inputs">
+          <label>
+            CSV 원본 좌표계
+            <select id="batchFrom">
+              <option value="EPSG:4326">EPSG:4326 (WGS84)</option>
+              <option value="EPSG:5179">EPSG:5179 (UTM-K)</option>
+              <option value="EPSG:5186">EPSG:5186 (중부원점)</option>
+              <option value="EPSG:3857">EPSG:3857 (Web Mercator)</option>
+            </select>
+          </label>
+          <label>
+            변환 대상 좌표계
+            <select id="batchTo">
+              <option value="EPSG:5186" selected>EPSG:5186 (중부원점)</option>
+              <option value="EPSG:5179">EPSG:5179 (UTM-K)</option>
+              <option value="EPSG:4326">EPSG:4326 (WGS84)</option>
+              <option value="EPSG:3857">EPSG:3857 (Web Mercator)</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="batchInput" aria-label="CSV 입력">name,x,y
+서울시청,126.9780,37.5665
+강남역,127.0276,37.4979
+판교역,127.1112,37.3948
+대전시청,127.3845,36.3504</textarea>
+        <div class="btn-row">
+          <button type="button" class="btn" id="runBatchBtn">일괄 변환 실행</button>
+          <button type="button" class="btn secondary" id="dlBatchBtn">결과 CSV 다운로드</button>
+        </div>
+        <div class="status info" id="batchStatus">샘플 4건이 준비되어 있습니다. 행을 붙여넣고 일괄 변환을 실행하세요.</div>
+        <pre class="code-block" id="batchOut"></pre>
+      </section>
+
+      <section class="card faq-list">
+        <h2>자주 묻는 질문 (FAQ)</h2>
+        <details open>
+          <summary>EPSG:5179(UTM-K)와 EPSG:5186(중부원점 2010) 중 무엇을 써야 하나요?</summary>
+          <p>전국 단위 도로명주소·포털 매시업에는 <code>EPSG:5179</code>가 표준이며, 수도권·중부 정밀 측량·지하시설물 이격거리 계산(단위: 미터)에는 <code>EPSG:5186</code>이 주로 쓰입니다. PostGIS에서는 <code>ST_Transform(geom, 5186)</code>으로 면적·거리 왜곡을 보정합니다.</p>
+        </details>
+        <details>
+          <summary>X, Y 순서가 뒤바뀌어 다른 바다 좌표가 나와요</summary>
+          <p>한국 WGS84 경도는 <code>124~132</code>, 위도는 <code>33~39</code> 범위입니다. EPSG:5186은 동거(Easting/X)가 약 <code>200,000</code>, 북거(Northing/Y)가 약 <code>550,000</code> 전후입니다. 위경도(lat, lon) 순서로 된 데이터는 X=경도, Y=위도로 맞춰 입력해 주세요.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 도구 및 라이브 앱</h2>
+        <div class="related-grid">
+          <a class="related-link" href="../../spatial-data-qa/?from=portfolio#crs-tools">
+            <strong>🗺️ 지도 클릭 4종 좌표 피커 & PostGIS QA</strong>
+            <span>지도 위를 클릭해 4종 좌표를 즉시 뽑고 ST_MakeValid 위상 보정 체험</span>
+          </a>
+          <a class="related-link" href="../geojson-qa/">
+            <strong>📊 GeoJSON · CSV 100점 품질 검사기</strong>
+            <span>한국 좌표 범위 이탈·결측치·수식 주입 위험 자동 진단</span>
+          </a>
+          <a class="related-link" href="../../realtime-3d-twin/?from=portfolio#preset=subsurface">
+            <strong>🌐 EPSG:5186 3D 지하관로 트윈</strong>
+            <span>실거리 투영(+26.1% 보정)과 7대 지하시설물 이격 진단</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2);
+        const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+        const TM = {
+          'EPSG:5179': { lat0: 38.0, lon0: 127.5, k0: 0.9996, x0: 1000000, y0: 2000000 },
+          'EPSG:5186': { lat0: 38.0, lon0: 127.0, k0: 1.0, x0: 200000, y0: 600000 },
+        };
+        function mArc(p) {
+          const e4 = E2 * E2, e6 = e4 * E2;
+          return A * ((1 - E2/4 - 3*e4/64 - 5*e6/256)*p - (3*E2/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*p)
+            + (15*e4/256 + 45*e6/1024)*Math.sin(4*p) - (35*e6/3072)*Math.sin(6*p));
+        }
+        function toTm(lon, lat, p) {
+          const phi = lat*D2R, lam = lon*D2R, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+          const N = A/Math.sqrt(1 - E2*s*s), T = t*t, C = EP2*c*c, al = c*(lam - p.lon0*D2R);
+          const M = mArc(phi), M0 = mArc(p.lat0*D2R);
+          const x = p.x0 + p.k0*N*(al + (1-T+C)*al**3/6 + (5-18*T+T*T+72*C-58*EP2)*al**5/120);
+          const y = p.y0 + p.k0*(M - M0 + N*t*(al*al/2 + (5-T+9*C+4*C*C)*al**4/24 + (61-58*T+T*T+600*C-330*EP2)*al**6/720));
+          return [x, y];
+        }
+        function fromTm(x, y, p) {
+          const e4 = E2*E2, e6 = e4*E2, e1 = (1 - Math.sqrt(1-E2))/(1 + Math.sqrt(1-E2));
+          const mu = (mArc(p.lat0*D2R) + (y - p.y0)/p.k0) / (A*(1 - E2/4 - 3*e4/64 - 5*e6/256));
+          const p1 = mu + (3*e1/2 - 27*e1**3/32)*Math.sin(2*mu) + (21*e1*e1/16 - 55*e1**4/32)*Math.sin(4*mu)
+            + (151*e1**3/96)*Math.sin(6*mu) + (1097*e1**4/512)*Math.sin(8*mu);
+          const s1 = Math.sin(p1), c1 = Math.cos(p1), t1 = Math.tan(p1);
+          const C1 = EP2*c1*c1, T1 = t1*t1, N1 = A/Math.sqrt(1-E2*s1*s1), R1 = A*(1-E2)/Math.pow(1-E2*s1*s1, 1.5);
+          const D = (x - p.x0)/(N1*p.k0);
+          const lat = p1 - (N1*t1/R1)*(D*D/2 - (5+3*T1+10*C1-4*C1*C1-9*EP2)*D**4/24 + (61+90*T1+298*C1+45*T1*T1-252*EP2-3*C1*C1)*D**6/720);
+          const lon = p.lon0*D2R + (D - (1+2*T1+C1)*D**3/6 + (5-2*C1+28*T1-3*C1*C1+8*EP2+24*T1*T1)*D**5/120)/c1;
+          return [lon*R2D, lat*R2D];
+        }
+        function xform(x, y, from, to) {
+          if (from === to) return [x, y];
+          let lon = x, lat = y;
+          if (from === 'EPSG:3857') { lon = (x/A)*R2D; lat = (2*Math.atan(Math.exp(y/A)) - Math.PI/2)*R2D; }
+          else if (TM[from]) { [lon, lat] = fromTm(x, y, TM[from]); }
+          if (to === 'EPSG:4326') return [lon, lat];
+          if (to === 'EPSG:3857') {
+            const cl = Math.max(-85.0511, Math.min(85.0511, lat));
+            return [A*lon*D2R, A*Math.log(Math.tan(Math.PI/4 + cl*D2R/2))];
+          }
+          return toTm(lon, lat, TM[to]);
+        }
+
+        const srcEl = document.getElementById('srcCrs');
+        const xEl = document.getElementById('inX');
+        const yEl = document.getElementById('inY');
+        const outGrid = document.getElementById('outGrid');
+        const snippetBox = document.getElementById('snippetBox');
+        const targets = [
+          ['EPSG:4326 · WGS84 경위도', 'EPSG:4326', 6],
+          ['EPSG:5179 · UTM-K 통합원점', 'EPSG:5179', 3],
+          ['EPSG:5186 · 중부원점 2010', 'EPSG:5186', 3],
+          ['EPSG:3857 · Web Mercator', 'EPSG:3857', 2],
+        ];
+
+        function renderSingle() {
+          const x = Number(xEl.value), y = Number(yEl.value), from = srcEl.value;
+          outGrid.innerHTML = '';
+          if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            outGrid.innerHTML = '<div class="out-box"><span>유효한 숫자 좌표를 입력해 주세요.</span></div>';
+            return;
+          }
+          const map = {};
+          targets.forEach(([label, code, dec]) => {
+            const [dx, dy] = xform(x, y, from, code);
+            const val = `${dx.toFixed(dec)}, ${dy.toFixed(dec)}`;
+            map[code] = [dx, dy];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'out-box';
+            btn.innerHTML = `<div><small>${label}</small><code>${val}</code></div><span class="copy-tag">복사</span>`;
+            btn.onclick = () => {
+              navigator.clipboard?.writeText(val);
+              window.portalBeacon?.trackAction();
+              window.portalBeacon?.trackCopy();
+              const tag = btn.querySelector('.copy-tag');
+              if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
+            };
+            outGrid.appendChild(btn);
+          });
+          const [lon, lat] = map['EPSG:4326'];
+          const [e5186, n5186] = map['EPSG:5186'];
+          snippetBox.textContent =
+`-- PostGIS SRID 4326 -> 5186
+SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.toFixed(6)}), 4326), 5186));
+-- WKT (EPSG:5186): POINT(${e5186.toFixed(3)} ${n5186.toFixed(3)})
+-- GeoJSON: {"type":"Point","coordinates":[${lon.toFixed(6)},${lat.toFixed(6)}]}`;
+        }
+
+        [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', () => { window.portalBeacon?.trackAction(); renderSingle(); }));
+        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => {
+          srcEl.value = 'EPSG:4326'; xEl.value = b.dataset.x; yEl.value = b.dataset.y;
+          window.portalBeacon?.trackAction(); renderSingle();
+        }));
+        renderSingle();
+
+        // Batch CSV converter with CWE-1236 formula neutralization
+        const neutralizeCsvCell = (v) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+        let lastCsv = '';
+        function runBatch() {
+          const from = document.getElementById('batchFrom').value;
+          const to = document.getElementById('batchTo').value;
+          const dec = to === 'EPSG:4326' ? 6 : 3;
+          const lines = document.getElementById('batchInput').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const out = [`name,src_x,src_y,dst_x_${to.replace(':','_')},dst_y_${to.replace(':','_')}`];
+          let ok = 0, skipped = 0;
+          lines.forEach((line, idx) => {
+            const cols = line.split(',').map((s) => s.trim());
+            if (cols.length < 2) { skipped += 1; return; }
+            let name = `row_${idx + 1}`, sx, sy;
+            if (cols.length >= 3) { name = cols[0]; sx = Number(cols[1]); sy = Number(cols[2]); }
+            else { sx = Number(cols[0]); sy = Number(cols[1]); }
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) { if (idx > 0) skipped += 1; return; }
+            const [dx, dy] = xform(sx, sy, from, to);
+            out.push(`${neutralizeCsvCell(name)},${sx},${sy},${dx.toFixed(dec)},${dy.toFixed(dec)}`);
+            ok += 1;
+          });
+          lastCsv = out.join('\n');
+          document.getElementById('batchOut').textContent = lastCsv;
+          const st = document.getElementById('batchStatus');
+          st.className = 'status ' + (ok > 0 ? 'ok' : 'warn');
+          st.textContent = ok > 0 ? `✓ ${ok}건 변환 완료 (${from} → ${to}, 스킵 ${skipped}건 · CSV 수식 주입 자동 중화)` : '유효한 숫자 좌표 행을 찾지 못했습니다.';
+        }
+        document.getElementById('runBatchBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); runBatch(); });
+        document.getElementById('dlBatchBtn').addEventListener('click', () => {
+          if (!lastCsv) runBatch();
+          window.portalBeacon?.trackAction();
+          const blob = new Blob(['\uFEFF' + lastCsv], { type: 'text/csv;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'converted-coordinates.csv';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        runBatch();
+      })();
+    </script>
+  </body>
+</html>

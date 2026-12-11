@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
+    <meta name="theme-color" content="#060b16" />
+    <title>GeoJSON · CSV 공간 데이터 100점 품질 검사기 — 좌표 범위 · 결측치 · 수식주입 무료 진단</title>
+    <meta
+      name="description"
+      content="서버 업로드 없이 브라우저 로컬에서 GeoJSON·CSV 공간 데이터를 100점 만점으로 진단합니다. 결측치(완전성), 중복 행(유일성), 한국 WGS84/TM 좌표 이탈(유효성), CSV 수식 주입(CWE-1236) 위험을 즉시 리포트합니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="GeoJSON · CSV 공간 데이터 100점 품질 검사기 (무료 · 서버 미전송)" />
+    <meta property="og:description" content="브라우저 로컬에서 GeoJSON·CSV 완전성·유일성·한국 좌표 범위·보안 위험을 100점 지표로 즉시 검사하고 JSON 리포트를 다운로드하세요." />
+    <meta property="og:url" content="https://duduri97.github.io/tools/geojson-qa/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/tools/geojson-qa/" />
+    <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "GeoJSON · CSV 공간 데이터 100점 품질 검사기",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/tools/geojson-qa/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "description": "서버 전송 없이 브라우저에서 GeoJSON과 CSV 공간 데이터의 완전성, 유일성, 좌표 범위, CSV 수식 주입 위험을 100점 기준으로 진단하는 무료 도구"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "공간 데이터 품질 100점 점수는 어떤 기준으로 계산되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "데이터 품질 표준 지표인 완전성(결측 비율), 유일성(중복 피처/행 비율), 공간 유효성(한국 WGS84·EPSG:5179·EPSG:5186 좌표 범위 및 NaN/빈 지오메트리 여부), 보안 안전성(CSV Formula Injection 패턴 여부)을 종합해 100점 만점으로 산출합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "내부 공간 데이터 파일이 외부 서버로 업로드되나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "아니요. 텍스트 붙여넣기와 파일 선택 모두 브라우저 FileReader와 메모리 내에서만 분석되며 네트워크로 전송되지 않습니다."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
+        <div class="portal-gnb-links">
+          <a href="../../">🏠 포털 홈</a>
+          <a href="../crs-converter/">🧭 좌표계 변환기</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP 계산기</a>
+          <a class="active" href="./">📊 GeoJSON QA</a>
+          <a href="../crypto-blind-index/">🔐 AES-GCM</a>
+          <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
+          <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">Zero-Upload 브라우저 로컬 · 100점 데이터 품질 프로파일러</span>
+        <h1>GeoJSON · CSV 공간 데이터 <em>100점 품질 검사기</em></h1>
+        <p class="lead">
+          GeoJSON 또는 CSV를 붙여넣거나 파일을 선택하면 <strong>완전성(결측) · 유일성(중복) · 좌표 유효성(한국 경위도/TM 범위) · 보안(CWE-1236 수식 주입)</strong>을
+          100점 만점으로 즉시 채점하고 JSON 진단 리포트를 내려받을 수 있습니다.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① GeoJSON 또는 CSV 입력 / 파일 선택</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="sampleGeoBtn">샘플 GeoJSON (결함 포함)</button>
+          <button type="button" class="btn secondary" id="sampleCsvBtn">샘플 CSV (수식주입·중복 포함)</button>
+          <label class="btn secondary" style="cursor:pointer;">
+            📂 로컬 파일 열기 (.geojson / .csv)
+            <input type="file" id="fileInput" accept=".geojson,.json,.csv,.txt" style="display:none;" />
+          </label>
+        </div>
+        <textarea id="qaInput" aria-label="GeoJSON 또는 CSV 데이터"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn" id="runQaBtn">100점 품질 진단 실행</button>
+          <button type="button" class="btn secondary" id="dlReportBtn">진단 리포트 JSON 다운로드</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>② 품질 진단 점수 & 상세 이슈</h2>
+        <div class="score-ring">
+          <span class="score-val" id="scoreVal">--</span>
+          <div>
+            <strong id="gradeLabel">진단 대기 중</strong><br />
+            <small id="metaSummary" style="color:#94a3b8;">샘플을 실행하거나 데이터를 입력하세요.</small>
+          </div>
+        </div>
+        <div class="out-grid" id="metricGrid"></div>
+        <h3>검출된 이슈 목록</h3>
+        <table class="data-table">
+          <thead>
+            <tr><th>유형</th><th>심각도</th><th>행 / 피처</th><th>설명</th></tr>
+          </thead>
+          <tbody id="issueBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card faq-list">
+        <h2>자주 묻는 질문 (FAQ)</h2>
+        <details open>
+          <summary>자기교차(Self-Intersection) 폴리곤을 지도에서 직접 보정할 수 있나요?</summary>
+          <p>네, <a href="../../spatial-data-qa/?from=portfolio" style="color:#7dd3fc;">공간데이터 QA 라이브 앱</a>에서 PostGIS <code>ST_IsValidDetail</code> 오류 지도 표시와 <code>ST_MakeValid</code> 원클릭 보정, <code>EPSG:5186</code> 면적 재계산을 바로 체험하실 수 있습니다.</p>
+        </details>
+        <details>
+          <summary>CSV 수식 주입(Formula Injection, CWE-1236)은 왜 검사하나요?</summary>
+          <p>셀 값이 <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>로 시작하면 엑셀에서 열 때 수식이나 외부 명령이 실행될 수 있습니다. 프로파일러가 해당 셀을 자동 탐지해 경고합니다.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>연계 공간정보 도구</h2>
+        <div class="related-grid">
+          <a class="related-link" href="../../spatial-data-qa/?from=portfolio#crs-tools">
+            <strong>🗺️ 공간데이터 QA · PostGIS 콘솔</strong>
+            <span>위상 오류 자동 보정 + 지도 클릭 4종 좌표 피커 + 브라우저 공간분석</span>
+          </a>
+          <a class="related-link" href="../crs-converter/">
+            <strong>🧭 한국 좌표계 변환기 (EPSG:5179·5186)</strong>
+            <span>변환 전/후 좌표 검증 및 CSV 일괄 변환 다운로드</span>
+          </a>
+          <a class="related-link" href="../../realtime-3d-twin/?from=portfolio">
+            <strong>🌐 내 GeoJSON / CSV 3D 시각화</strong>
+            <span>검증된 데이터를 3D 트윈 장면에 올려 즉시 시각화</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
+      </footer>
+    </div>
+    <script src="../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const SAMPLE_GEO = JSON.stringify({
+          type: 'FeatureCollection',
+          features: [
+            { type: 'Feature', properties: { id: 'F-01', name: '서울시청', dept: '공간정보' }, geometry: { type: 'Point', coordinates: [126.978, 37.5665] } },
+            { type: 'Feature', properties: { id: 'F-02', name: '강남역', dept: '' }, geometry: { type: 'Point', coordinates: [127.0276, 37.4979] } },
+            { type: 'Feature', properties: { id: 'F-02', name: '강남역', dept: '' }, geometry: { type: 'Point', coordinates: [127.0276, 37.4979] } },
+            { type: 'Feature', properties: { id: 'F-03', name: '좌표순서오류', dept: '측량' }, geometry: { type: 'Point', coordinates: [37.5665, 126.978] } },
+            { type: 'Feature', properties: { id: 'F-04', name: '빈지오메트리', dept: '도로' }, geometry: null }
+          ]
+        }, null, 2);
+
+        const SAMPLE_CSV = `id,name,lon,lat,note
+P001,서울시청,126.9780,37.5665,정상
+P002,판교역,127.1112,37.3948,
+P002,판교역,127.1112,37.3948,중복행
+P003,=CMD|' /C calc'!A0,127.0276,37.4979,수식주입테스트
+P004,좌표이탈,200.5,95.1,범위초과`;
+
+        const qaInput = document.getElementById('qaInput');
+        qaInput.value = SAMPLE_GEO;
+        let lastReport = null;
+
+        function isValidCoordPair(x, y) {
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+          const krWgs = x >= 123 && x <= 133 && y >= 32 && y <= 40;
+          const kr5186 = x >= 50000 && x <= 600000 && y >= 100000 && y <= 900000;
+          const kr5179 = x >= 700000 && x <= 1400000 && y >= 1400000 && y <= 2300000;
+          const globalWgs = x >= -180 && x <= 180 && y >= -90 && y <= 90;
+          return krWgs || kr5186 || kr5179 || globalWgs;
+        }
+        function isKoreaRange(x, y) {
+          return (x >= 123 && x <= 133 && y >= 32 && y <= 40) ||
+                 (x >= 50000 && x <= 600000 && y >= 100000 && y <= 900000) ||
+                 (x >= 700000 && x <= 1400000 && y >= 1400000 && y <= 2300000);
+        }
+        function firstCoord(geom) {
+          if (!geom || !geom.coordinates) return null;
+          let c = geom.coordinates;
+          while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
+          return Array.isArray(c) && c.length >= 2 ? [Number(c[0]), Number(c[1])] : null;
+        }
+
+        function profileData(raw) {
+          const text = (raw || '').trim();
+          const issues = [];
+          let format = 'UNKNOWN', totalRows = 0, totalCells = 0, emptyCells = 0, dupRows = 0, invalidCoords = 0, formulaRisk = 0;
+
+          if (text.startsWith('{') || text.startsWith('[')) {
+            format = 'GeoJSON';
+            let obj;
+            try { obj = JSON.parse(text); } catch (e) {
+              return { format, score: 0, grade: 'PARSE ERROR', totalRows: 0, completeness: 0, uniqueness: 0, spatialValidity: 0, issues: [{ type: 'SYNTAX', severity: 'CRITICAL', row: '-', msg: '유효하지 않은 JSON 문법: ' + e.message }] };
+            }
+            const features = obj.type === 'FeatureCollection' && Array.isArray(obj.features) ? obj.features : (Array.isArray(obj) ? obj : [obj]);
+            totalRows = features.length;
+            const seen = new Set();
+            features.forEach((f, idx) => {
+              const label = `Feature #${idx + 1}`;
+              const sig = JSON.stringify(f);
+              if (seen.has(sig)) {
+                dupRows += 1;
+                issues.push({ type: 'DUPLICATE', severity: 'MEDIUM', row: label, msg: '완전히 동일한 피처가 중복 존재합니다.' });
+              }
+              seen.add(sig);
+              const props = (f && f.properties && typeof f.properties === 'object') ? f.properties : {};
+              Object.entries(props).forEach(([k, v]) => {
+                totalCells += 1;
+                if (v === null || v === undefined || String(v).trim() === '') emptyCells += 1;
+                if (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) {
+                  formulaRisk += 1;
+                  issues.push({ type: 'SECURITY', severity: 'HIGH', row: label, msg: `속성 '${k}'에 CSV 수식 주입(CWE-1236) 의심 문자 포함` });
+                }
+              });
+              const pt = firstCoord(f && f.geometry);
+              if (!pt || !isValidCoordPair(pt[0], pt[1])) {
+                invalidCoords += 1;
+                issues.push({ type: 'GEOMETRY', severity: 'CRITICAL', row: label, msg: '빈 지오메트리 또는 유효하지 않은 좌표입니다.' });
+              } else if (!isKoreaRange(pt[0], pt[1])) {
+                invalidCoords += 1;
+                issues.push({ type: 'CRS_RANGE', severity: 'HIGH', row: label, msg: `한국 영역(WGS84/TM) 이탈 좌표 (${pt[0]}, ${pt[1]}) — X/Y 순서 확인 필요` });
+              }
+            });
+          } else {
+            format = 'CSV';
+            const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            if (lines.length < 2) {
+              return { format, score: 0, grade: 'EMPTY', totalRows: 0, completeness: 0, uniqueness: 0, spatialValidity: 0, issues: [{ type: 'EMPTY', severity: 'CRITICAL', row: '-', msg: '헤더 포함 2줄 이상의 CSV가 필요합니다.' }] };
+            }
+            const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+            const xIdx = headers.findIndex((h) => ['lon', 'lng', 'x', '경도'].includes(h));
+            const yIdx = headers.findIndex((h) => ['lat', 'y', '위도'].includes(h));
+            const seen = new Set();
+            totalRows = lines.length - 1;
+            for (let i = 1; i < lines.length; i++) {
+              const rowLabel = `Row #${i}`;
+              if (seen.has(lines[i])) {
+                dupRows += 1;
+                issues.push({ type: 'DUPLICATE', severity: 'MEDIUM', row: rowLabel, msg: '중복된 CSV 레코드입니다.' });
+              }
+              seen.add(lines[i]);
+              const cols = lines[i].split(',').map((c) => c.trim());
+              cols.forEach((val, ci) => {
+                totalCells += 1;
+                if (!val) emptyCells += 1;
+                if (/^[=+\-@\t\r]/.test(val) && !/^-?\d+(\.\d+)?$/.test(val)) {
+                  formulaRisk += 1;
+                  issues.push({ type: 'SECURITY', severity: 'HIGH', row: rowLabel, msg: `컬럼 '${headers[ci] || ci}'에 CSV 수식 주입(CWE-1236) 패턴 검출` });
+                }
+              });
+              if (xIdx >= 0 && yIdx >= 0) {
+                const x = Number(cols[xIdx]), y = Number(cols[yIdx]);
+                if (!isValidCoordPair(x, y) || !isKoreaRange(x, y)) {
+                  invalidCoords += 1;
+                  issues.push({ type: 'CRS_RANGE', severity: 'HIGH', row: rowLabel, msg: `유효하지 않거나 한국 범위를 벗어난 좌표 (${cols[xIdx]}, ${cols[yIdx]})` });
+                }
+              }
+            }
+          }
+
+          const completeness = totalCells > 0 ? Math.round(((totalCells - emptyCells) / totalCells) * 100) : 100;
+          const uniqueness = totalRows > 0 ? Math.round(((totalRows - dupRows) / totalRows) * 100) : 100;
+          const spatialValidity = totalRows > 0 ? Math.round(((totalRows - invalidCoords) / totalRows) * 100) : 100;
+          const securityPenalty = Math.min(20, formulaRisk * 10);
+          const score = Math.max(0, Math.round(completeness * 0.3 + uniqueness * 0.25 + spatialValidity * 0.45 - securityPenalty));
+          const grade = score >= 90 ? 'EXCELLENT (배포 적합)' : score >= 70 ? 'GOOD (경미 보정 권장)' : 'NEEDS FIX (정제 필수)';
+          return { format, score, grade, totalRows, completeness, uniqueness, spatialValidity, formulaRisk, issues };
+        }
+
+        function render() {
+          const r = profileData(qaInput.value);
+          lastReport = r;
+          const scoreEl = document.getElementById('scoreVal');
+          scoreEl.textContent = `${r.score} / 100`;
+          scoreEl.className = 'score-val ' + (r.score >= 85 ? '' : r.score >= 65 ? 'mid' : 'low');
+          document.getElementById('gradeLabel').textContent = `${r.format} · ${r.grade}`;
+          document.getElementById('metaSummary').textContent = `총 ${r.totalRows}건 분석 완료 · 검출 이슈 ${r.issues.length}건`;
+
+          const grid = document.getElementById('metricGrid');
+          grid.innerHTML = [
+            ['완전성 (결측 없음)', `${r.completeness}%`],
+            ['유일성 (중복 없음)', `${r.uniqueness}%`],
+            ['공간 좌표 유효성', `${r.spatialValidity}%`],
+            ['CWE-1236 수식 주입 위험', `${r.formulaRisk || 0}건`],
+          ].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
+
+          const tbody = document.getElementById('issueBody');
+          if (r.issues.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="color:#10b981;">✓ 검출된 품질 결함이 없습니다.</td></tr>';
+          } else {
+            tbody.innerHTML = r.issues.map((it) =>
+              `<tr><td><code>${it.type}</code></td><td>${it.severity}</td><td>${it.row}</td><td>${it.msg}</td></tr>`
+            ).join('');
+          }
+        }
+
+        document.getElementById('sampleGeoBtn').addEventListener('click', () => { qaInput.value = SAMPLE_GEO; window.portalBeacon?.trackAction(); render(); });
+        document.getElementById('sampleCsvBtn').addEventListener('click', () => { qaInput.value = SAMPLE_CSV; window.portalBeacon?.trackAction(); render(); });
+        document.getElementById('runQaBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); render(); });
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => { qaInput.value = String(reader.result || ''); window.portalBeacon?.trackAction(); render(); };
+          reader.readAsText(file);
+        });
+        document.getElementById('dlReportBtn').addEventListener('click', () => {
+          if (!lastReport) render();
+          window.portalBeacon?.trackAction();
+          const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'spatial-quality-report.json';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        render();
+      })();
+    </script>
+  </body>
+</html>
