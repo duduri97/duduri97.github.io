@@ -17,6 +17,10 @@
     <meta property="og:url" content="https://duduri97.github.io/tools/hikaricp-calculator/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="../../assets/tool-common.css" />
     <script type="application/ld+json">
       {
@@ -68,6 +72,7 @@
           <a href="../crypto-blind-index/">🔐 AES-GCM</a>
           <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
           <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+          <a href="../../en/tools/hikaricp-calculator/">🇺🇸 EN</a>
         </div>
         <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
       </nav>
@@ -87,6 +92,7 @@
           <button type="button" class="btn secondary preset-btn" data-inst="6" data-pool="20" data-rps="420" data-ms="45" data-max="100" data-cpu="8">포화 장애 사례 (6 WAS × 20)</button>
           <button type="button" class="btn secondary preset-btn" data-inst="4" data-pool="15" data-rps="180" data-ms="25" data-max="150" data-cpu="8">안정 운영 (4 WAS × 15)</button>
           <button type="button" class="btn secondary preset-btn" data-inst="12" data-pool="15" data-rps="900" data-ms="35" data-max="120" data-cpu="16">MSA 대규모 (PgBouncer 필수)</button>
+          <button type="button" class="btn" id="sharePoolBtn">🔗 계산 결과 링크 복사</button>
         </div>
         <div class="inputs">
           <label>WAS 인스턴스/파드 수<input id="pInst" type="number" min="1" value="6" /></label>
@@ -230,6 +236,26 @@ server_reset_query = DISCARD ALL`;
         });
         document.getElementById('copyPgbBtn').addEventListener('click', () => {
           navigator.clipboard?.writeText(pgbOut.textContent); window.portalBeacon?.trackAction();
+        });
+        const sp = new URLSearchParams(location.search);
+        [['inst','pInst'],['pool','pPool'],['rps','pRps'],['ms','pMs'],['max','pMax'],['cpu','pCpu']].forEach(([k, id]) => {
+          if (sp.get(k) && Number.isFinite(Number(sp.get(k)))) els[id].value = sp.get(k);
+        });
+        const sharePoolBtn = document.getElementById('sharePoolBtn');
+        sharePoolBtn?.addEventListener('click', () => {
+          const u = new URL(location.href);
+          u.searchParams.set('inst', els.pInst.value);
+          u.searchParams.set('pool', els.pPool.value);
+          u.searchParams.set('rps', els.pRps.value);
+          u.searchParams.set('ms', els.pMs.value);
+          u.searchParams.set('max', els.pMax.value);
+          u.searchParams.set('cpu', els.pCpu.value);
+          history.replaceState(null, '', u.toString());
+          navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction();
+          window.portalBeacon?.trackCopy();
+          sharePoolBtn.textContent = '✓ 링크 복사됨!';
+          setTimeout(() => (sharePoolBtn.textContent = '🔗 계산 결과 링크 복사'), 1400);
         });
         render();
       })();

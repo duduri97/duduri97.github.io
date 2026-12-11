@@ -17,6 +17,10 @@
     <meta property="og:url" content="https://duduri97.github.io/tools/explain-analyzer/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="../../assets/tool-common.css" />
     <style>
       .bar-track { width: 100%; height: 8px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden; margin-top: 4px; }
@@ -77,6 +81,7 @@
           <a href="../crypto-blind-index/">🔐 AES-GCM</a>
           <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA</a>
           <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+          <a href="../../en/tools/explain-analyzer/">🇺🇸 EN</a>
         </div>
         <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
       </nav>
@@ -98,6 +103,7 @@
           <button type="button" class="btn secondary sample-btn" data-sample="json">샘플 2: FORMAT JSON (통계 왜곡 + Filter 손실)</button>
           <button type="button" class="btn secondary sample-btn" data-sample="good">샘플 3: 튜닝 완료 (Index Only Scan 0.4ms)</button>
           <button type="button" class="btn" id="analyzeBtn">실행계획 진단 실행</button>
+          <button type="button" class="btn secondary" id="sharePlanBtn">🔗 진단 링크 복사</button>
         </div>
         <textarea id="planInput" aria-label="EXPLAIN ANALYZE 입력"></textarea>
       </section>
@@ -343,6 +349,22 @@ Execution Time: 0.240 ms`
           window.portalBeacon?.trackAction();
           analyze();
         }));
+        const sp = new URLSearchParams(location.search);
+        if (sp.get('sample') && SAMPLES[sp.get('sample')]) planInput.value = SAMPLES[sp.get('sample')];
+        else if (sp.get('plan')) { try { planInput.value = decodeURIComponent(escape(atob(sp.get('plan')))); } catch {} }
+        const sharePlanBtn = document.getElementById('sharePlanBtn');
+        sharePlanBtn?.addEventListener('click', () => {
+          const u = new URL(location.href);
+          const trimmed = planInput.value.trim().slice(0, 1500);
+          u.searchParams.delete('sample');
+          u.searchParams.set('plan', btoa(unescape(encodeURIComponent(trimmed))));
+          history.replaceState(null, '', u.toString());
+          navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction();
+          window.portalBeacon?.trackCopy();
+          sharePlanBtn.textContent = '✓ 링크 복사됨!';
+          setTimeout(() => (sharePlanBtn.textContent = '🔗 진단 링크 복사'), 1400);
+        });
         analyze();
       })();
     </script>

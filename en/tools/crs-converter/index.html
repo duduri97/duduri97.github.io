@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="theme-color" content="#060b16" />
+    <title>Korean CRS Coordinate Converter (EPSG:5179 UTM-K · EPSG:5186 ↔ WGS84 4326) — Free Online</title>
+    <meta
+      name="description"
+      content="100% client-side Korean coordinate converter. Instantly transform EPSG:4326 (WGS84), EPSG:5179 (UTM-K), EPSG:5186 (Korea 2000 Central Belt), and EPSG:3857 single points or batch CSV with shareable links and PostGIS SQL."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Korean CRS Converter — EPSG:5179 · EPSG:5186 ↔ WGS84 Online" />
+    <meta property="og:description" content="Zero-upload browser GRS80 Transverse Mercator engine for EPSG:4326, 5179, 5186, and 3857 with CSV batch export and PostGIS snippets." />
+    <meta property="og:url" content="https://duduri97.github.io/en/tools/crs-converter/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/en/tools/crs-converter/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/crs-converter/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/crs-converter/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/crs-converter/" />
+    <link rel="manifest" href="../../../manifest.json" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Korean CRS Coordinate Converter (EPSG:5179 / EPSG:5186 / WGS84)",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/en/tools/crs-converter/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "Free 100% browser-local GRS80 TM coordinate converter between EPSG:4326, EPSG:5179 (UTM-K), EPSG:5186 (Korea Central Belt 2010), and EPSG:3857."
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is the difference between EPSG:5179 (UTM-K) and EPSG:5186?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Both use the GRS80 ellipsoid for South Korea. EPSG:5179 is a single nationwide zone (central meridian 127.5°E, false easting 1,000,000, false northing 2,000,000) used in road-name address datasets, while EPSG:5186 is the Central Belt 2010 zone (127.0°E, 200,000 / 600,000) used for high-precision surveying and underground utility engineering."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="Portal Navigation">
+        <div class="portal-gnb-links">
+          <a href="../../../">🏠 Portal</a>
+          <a class="active" href="./">🧭 CRS Converter</a>
+          <a href="../wkt-geojson/">📐 WKT↔GeoJSON</a>
+          <a href="../explain-analyzer/">📈 EXPLAIN</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP</a>
+          <a href="../../../realtime-3d-twin/?from=portfolio">🌐 3D Twin</a>
+          <a href="../../../tools/crs-converter/">🇰🇷 한국어</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">Active 0s · Ctrl+K</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">100% Client-Side · Zero Server Upload · GRS80 TM</span>
+        <h1>Korean CRS Converter <em>EPSG:5179 · 5186 ↔ WGS84</em></h1>
+        <p class="lead">
+          Convert coordinates between <code>EPSG:4326</code> (WGS84), <code>EPSG:5179</code> (UTM-K), <code>EPSG:5186</code> (Korea 2000 Central Belt 2010), and <code>EPSG:3857</code> (Web Mercator) directly in your browser. Share results via URL or batch-convert CSV safely.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>1. Instant Single-Point Conversion (Click to Copy)</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary preset-btn" data-x="126.9780" data-y="37.5665">Seoul City Hall</button>
+          <button type="button" class="btn secondary preset-btn" data-x="127.0276" data-y="37.4979">Gangnam</button>
+          <button type="button" class="btn secondary preset-btn" data-x="127.1086" data-y="37.4021">Pangyo</button>
+          <button type="button" class="btn secondary preset-btn" data-x="129.0756" data-y="35.1796">Busan</button>
+          <button type="button" class="btn" id="shareStateBtn">🔗 Copy Shareable Link</button>
+        </div>
+        <div class="inputs">
+          <label>Source CRS
+            <select id="srcCrs">
+              <option value="EPSG:4326">EPSG:4326 (WGS84 Lon, Lat)</option>
+              <option value="EPSG:5179">EPSG:5179 (UTM-K X, Y)</option>
+              <option value="EPSG:5186">EPSG:5186 (Korea Central 2010 X, Y)</option>
+              <option value="EPSG:3857">EPSG:3857 (Web Mercator X, Y)</option>
+            </select>
+          </label>
+          <label>X / Longitude<input id="inX" type="number" step="any" value="126.9780" /></label>
+          <label>Y / Latitude<input id="inY" type="number" step="any" value="37.5665" /></label>
+        </div>
+        <div class="out-grid" id="outGrid"></div>
+        <h3>PostGIS / WKT / GeoJSON Snippets</h3>
+        <pre class="code-block" id="snippetBox"></pre>
+      </section>
+
+      <section class="card">
+        <h2>2. Batch CSV Converter (CWE-1236 Formula Neutralized)</h2>
+        <div class="inputs">
+          <label>From CRS
+            <select id="batchFrom">
+              <option value="EPSG:4326">EPSG:4326</option>
+              <option value="EPSG:5179">EPSG:5179</option>
+              <option value="EPSG:5186">EPSG:5186</option>
+              <option value="EPSG:3857">EPSG:3857</option>
+            </select>
+          </label>
+          <label>To CRS
+            <select id="batchTo">
+              <option value="EPSG:5186" selected>EPSG:5186</option>
+              <option value="EPSG:5179">EPSG:5179</option>
+              <option value="EPSG:4326">EPSG:4326</option>
+              <option value="EPSG:3857">EPSG:3857</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="batchInput" aria-label="CSV batch input">name,x,y
+Seoul_Hall,126.9780,37.5665
+Gangnam,127.0276,37.4979
+Pangyo,127.1112,37.3948</textarea>
+        <div class="btn-row">
+          <button type="button" class="btn" id="runBatchBtn">Run Batch Transform</button>
+          <button type="button" class="btn secondary" id="dlBatchBtn">Download CSV</button>
+        </div>
+        <div class="status info" id="batchStatus">Ready to convert CSV rows locally in your browser.</div>
+        <pre class="code-block" id="batchOut"></pre>
+      </section>
+
+      <footer>
+        <a href="../../../">Open Spatial &amp; Backend Portal</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a>
+      </footer>
+    </div>
+    <script src="../../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2);
+        const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+        const TM = {
+          'EPSG:5179': { lat0: 38.0, lon0: 127.5, k0: 0.9996, x0: 1000000, y0: 2000000 },
+          'EPSG:5186': { lat0: 38.0, lon0: 127.0, k0: 1.0, x0: 200000, y0: 600000 },
+        };
+        function mArc(p) {
+          const e4 = E2 * E2, e6 = e4 * E2;
+          return A * ((1 - E2/4 - 3*e4/64 - 5*e6/256)*p - (3*E2/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*p)
+            + (15*e4/256 + 45*e6/1024)*Math.sin(4*p) - (35*e6/3072)*Math.sin(6*p));
+        }
+        function toTm(lon, lat, p) {
+          const phi = lat*D2R, lam = lon*D2R, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+          const N = A/Math.sqrt(1 - E2*s*s), T = t*t, C = EP2*c*c, al = c*(lam - p.lon0*D2R);
+          const M = mArc(phi), M0 = mArc(p.lat0*D2R);
+          return [
+            p.x0 + p.k0*N*(al + (1-T+C)*al**3/6 + (5-18*T+T*T+72*C-58*EP2)*al**5/120),
+            p.y0 + p.k0*(M - M0 + N*t*(al*al/2 + (5-T+9*C+4*C*C)*al**4/24 + (61-58*T+T*T+600*C-330*EP2)*al**6/720))
+          ];
+        }
+        function fromTm(x, y, p) {
+          const e4 = E2*E2, e6 = e4*E2, e1 = (1 - Math.sqrt(1-E2))/(1 + Math.sqrt(1-E2));
+          const mu = (mArc(p.lat0*D2R) + (y - p.y0)/p.k0) / (A*(1 - E2/4 - 3*e4/64 - 5*e6/256));
+          const p1 = mu + (3*e1/2 - 27*e1**3/32)*Math.sin(2*mu) + (21*e1*e1/16 - 55*e1**4/32)*Math.sin(4*mu)
+            + (151*e1**3/96)*Math.sin(6*mu) + (1097*e1**4/512)*Math.sin(8*mu);
+          const s1 = Math.sin(p1), c1 = Math.cos(p1), t1 = Math.tan(p1);
+          const C1 = EP2*c1*c1, T1 = t1*t1, N1 = A/Math.sqrt(1-E2*s1*s1), R1 = A*(1-E2)/Math.pow(1-E2*s1*s1, 1.5);
+          const D = (x - p.x0)/(N1*p.k0);
+          const lat = p1 - (N1*t1/R1)*(D*D/2 - (5+3*T1+10*C1-4*C1*C1-9*EP2)*D**4/24 + (61+90*T1+298*C1+45*T1*T1-252*EP2-3*C1*C1)*D**6/720);
+          const lon = p.lon0*D2R + (D - (1+2*T1+C1)*D**3/6 + (5-2*C1+28*T1-3*C1*C1+8*EP2+24*T1*T1)*D**5/120)/c1;
+          return [lon*R2D, lat*R2D];
+        }
+        function xform(x, y, from, to) {
+          if (from === to) return [x, y];
+          let lon = x, lat = y;
+          if (from === 'EPSG:3857') { lon = (x/A)*R2D; lat = (2*Math.atan(Math.exp(y/A)) - Math.PI/2)*R2D; }
+          else if (TM[from]) { [lon, lat] = fromTm(x, y, TM[from]); }
+          if (to === 'EPSG:4326') return [lon, lat];
+          if (to === 'EPSG:3857') {
+            const cl = Math.max(-85.0511, Math.min(85.0511, lat));
+            return [A*lon*D2R, A*Math.log(Math.tan(Math.PI/4 + cl*D2R/2))];
+          }
+          return toTm(lon, lat, TM[to]);
+        }
+
+        const srcEl = document.getElementById('srcCrs'), xEl = document.getElementById('inX'), yEl = document.getElementById('inY');
+        const outGrid = document.getElementById('outGrid'), snippetBox = document.getElementById('snippetBox');
+        const targets = [['EPSG:4326 · WGS84','EPSG:4326',6],['EPSG:5179 · UTM-K','EPSG:5179',3],['EPSG:5186 · Korea Central','EPSG:5186',3],['EPSG:3857 · Web Mercator','EPSG:3857',2]];
+
+        function renderSingle() {
+          const x = Number(xEl.value), y = Number(yEl.value), from = srcEl.value;
+          outGrid.innerHTML = '';
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+          const map = {};
+          targets.forEach(([label, code, dec]) => {
+            const [dx, dy] = xform(x, y, from, code);
+            const val = `${dx.toFixed(dec)}, ${dy.toFixed(dec)}`;
+            map[code] = [dx, dy];
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'out-box';
+            btn.innerHTML = `<div><small>${label}</small><code>${val}</code></div><span class="copy-tag">Copy</span>`;
+            btn.onclick = () => { navigator.clipboard?.writeText(val); window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy(); btn.querySelector('.copy-tag').textContent = 'Copied ✓'; setTimeout(() => (btn.querySelector('.copy-tag').textContent = 'Copy'), 1200); };
+            outGrid.appendChild(btn);
+          });
+          const [lon, lat] = map['EPSG:4326'], [e5186, n5186] = map['EPSG:5186'];
+          snippetBox.textContent = `SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.toFixed(6)}), 4326), 5186));\n-- WKT (EPSG:5186): POINT(${e5186.toFixed(3)} ${n5186.toFixed(3)})`;
+        }
+
+        const sp = new URLSearchParams(location.search);
+        if (sp.get('crs') && ['EPSG:4326','EPSG:5179','EPSG:5186','EPSG:3857'].includes(sp.get('crs'))) srcEl.value = sp.get('crs');
+        if (sp.get('x') && Number.isFinite(Number(sp.get('x')))) xEl.value = sp.get('x');
+        if (sp.get('y') && Number.isFinite(Number(sp.get('y')))) yEl.value = sp.get('y');
+        [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', () => { window.portalBeacon?.trackAction(); renderSingle(); }));
+        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { srcEl.value = 'EPSG:4326'; xEl.value = b.dataset.x; yEl.value = b.dataset.y; window.portalBeacon?.trackAction(); renderSingle(); }));
+        const shareBtn = document.getElementById('shareStateBtn');
+        shareBtn.addEventListener('click', () => {
+          const u = new URL(location.href);
+          u.searchParams.set('crs', srcEl.value); u.searchParams.set('x', xEl.value); u.searchParams.set('y', yEl.value);
+          history.replaceState(null, '', u.toString()); navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
+          shareBtn.textContent = '✓ Link Copied!'; setTimeout(() => (shareBtn.textContent = '🔗 Copy Shareable Link'), 1400);
+        });
+        renderSingle();
+
+        const neutralize = (v) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+        let lastCsv = '';
+        function runBatch() {
+          const from = document.getElementById('batchFrom').value, to = document.getElementById('batchTo').value, dec = to === 'EPSG:4326' ? 6 : 3;
+          const lines = document.getElementById('batchInput').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const out = [`name,src_x,src_y,dst_x_${to.replace(':','_')},dst_y_${to.replace(':','_')}`];
+          let ok = 0;
+          lines.forEach((line, idx) => {
+            const c = line.split(',').map((s) => s.trim());
+            const name = c.length >= 3 ? c[0] : `row_${idx + 1}`;
+            const sx = Number(c.length >= 3 ? c[1] : c[0]), sy = Number(c.length >= 3 ? c[2] : c[1]);
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+            const [dx, dy] = xform(sx, sy, from, to);
+            out.push(`${neutralize(name)},${sx},${sy},${dx.toFixed(dec)},${dy.toFixed(dec)}`); ok += 1;
+          });
+          lastCsv = out.join('\n');
+          document.getElementById('batchOut').textContent = lastCsv;
+          document.getElementById('batchStatus').className = 'status ok';
+          document.getElementById('batchStatus').textContent = `✓ Converted ${ok} rows (${from} → ${to}) locally in browser.`;
+        }
+        document.getElementById('runBatchBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); runBatch(); });
+        document.getElementById('dlBatchBtn').addEventListener('click', () => {
+          if (!lastCsv) runBatch();
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + lastCsv], { type: 'text/csv;charset=utf-8' })); a.download = 'converted-crs.csv'; a.click();
+        });
+        runBatch();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "Open Spatial & Backend Dev Portal",
+  "short_name": "SpatialDev",
+  "description": "100% browser-local GIS & Backend developer tools: Korean CRS (EPSG:5179/5186), WKT-GeoJSON, PostgreSQL EXPLAIN, HikariCP Pool Calculator, GeoJSON QA, AES-256-GCM, and 3D Digital Twin.",
+  "start_url": "/?from=portfolio",
+  "display": "standalone",
+  "background_color": "#060b16",
+  "theme_color": "#0ea5e9",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

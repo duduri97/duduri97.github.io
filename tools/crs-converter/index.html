@@ -17,6 +17,10 @@
     <meta property="og:url" content="https://duduri97.github.io/tools/crs-converter/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/tools/crs-converter/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/crs-converter/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/crs-converter/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/crs-converter/" />
+    <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="../../assets/tool-common.css" />
     <script type="application/ld+json">
       {
@@ -68,6 +72,7 @@
           <a href="../crypto-blind-index/">🔐 AES-GCM</a>
           <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA 앱</a>
           <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+          <a href="../../en/tools/crs-converter/">🇺🇸 EN</a>
         </div>
         <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
       </nav>
@@ -89,6 +94,7 @@
           <button type="button" class="btn secondary preset-btn" data-x="127.1086" data-y="37.4021">판교테크노밸리</button>
           <button type="button" class="btn secondary preset-btn" data-x="129.0756" data-y="35.1796">부산시청</button>
           <button type="button" class="btn secondary preset-btn" data-x="126.5312" data-y="33.4996">제주시청</button>
+          <button type="button" class="btn" id="shareStateBtn">🔗 결과 링크 복사</button>
         </div>
         <div class="inputs">
           <label>
@@ -275,6 +281,24 @@ SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.t
           srcEl.value = 'EPSG:4326'; xEl.value = b.dataset.x; yEl.value = b.dataset.y;
           window.portalBeacon?.trackAction(); renderSingle();
         }));
+        // Restore state from shareable URL query params (?crs=EPSG:4326&x=127.0276&y=37.4979)
+        const sp = new URLSearchParams(location.search);
+        if (sp.get('crs') && ['EPSG:4326','EPSG:5179','EPSG:5186','EPSG:3857'].includes(sp.get('crs'))) srcEl.value = sp.get('crs');
+        if (sp.get('x') && Number.isFinite(Number(sp.get('x')))) xEl.value = sp.get('x');
+        if (sp.get('y') && Number.isFinite(Number(sp.get('y')))) yEl.value = sp.get('y');
+        const shareBtn = document.getElementById('shareStateBtn');
+        shareBtn?.addEventListener('click', () => {
+          const u = new URL(location.href);
+          u.searchParams.set('crs', srcEl.value);
+          u.searchParams.set('x', xEl.value);
+          u.searchParams.set('y', yEl.value);
+          history.replaceState(null, '', u.toString());
+          navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction();
+          window.portalBeacon?.trackCopy();
+          shareBtn.textContent = '✓ 링크 복사됨!';
+          setTimeout(() => (shareBtn.textContent = '🔗 결과 링크 복사'), 1400);
+        });
         renderSingle();
 
         // Batch CSV converter with CWE-1236 formula neutralization

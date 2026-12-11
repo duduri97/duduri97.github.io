@@ -17,6 +17,10 @@
     <meta property="og:url" content="https://duduri97.github.io/tools/wkt-geojson/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/tools/wkt-geojson/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/wkt-geojson/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/wkt-geojson/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/wkt-geojson/" />
+    <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="../../assets/tool-common.css" />
     <style>
       .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
@@ -79,6 +83,7 @@
           <a href="../crypto-blind-index/">🔐 AES-GCM</a>
           <a href="../../spatial-data-qa/?from=portfolio">🗺️ 공간QA</a>
           <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
+          <a href="../../en/tools/wkt-geojson/">🇺🇸 EN</a>
         </div>
         <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
       </nav>
@@ -101,6 +106,7 @@
           <button type="button" class="btn secondary sample-btn" data-sample="point">기준점 POINT</button>
           <button type="button" class="btn" id="wktToGeoBtn">WKT → GeoJSON 변환</button>
           <button type="button" class="btn" id="geoToWktBtn">GeoJSON → WKT 변환</button>
+          <button type="button" class="btn secondary" id="shareWktBtn">🔗 도형 링크 복사</button>
         </div>
         <div class="status ok" id="convStatus">샘플 POLYGON이 로드되었습니다. WKT 또는 GeoJSON을 수정해 보세요.</div>
         <div class="split-grid">
@@ -408,7 +414,19 @@ FROM g;`;
           window.portalBeacon?.trackCopy();
         });
 
-        wktBox.value = SAMPLES.polygon;
+        const sp = new URLSearchParams(location.search);
+        wktBox.value = sp.get('wkt') || SAMPLES.polygon;
+        const shareWktBtn = document.getElementById('shareWktBtn');
+        shareWktBtn?.addEventListener('click', () => {
+          const u = new URL(location.href);
+          u.searchParams.set('wkt', wktBox.value.trim().slice(0, 1400));
+          history.replaceState(null, '', u.toString());
+          navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction();
+          window.portalBeacon?.trackCopy();
+          shareWktBtn.textContent = '✓ 링크 복사됨!';
+          setTimeout(() => (shareWktBtn.textContent = '🔗 도형 링크 복사'), 1400);
+        });
         convertWktToGeo();
       })();
     </script>

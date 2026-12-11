@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="theme-color" content="#060b16" />
+    <title>PostgreSQL EXPLAIN ANALYZE Visualizer &amp; Index Advisor — Free Client-Side Tool</title>
+    <meta
+      name="description"
+      content="100% browser-local PostgreSQL EXPLAIN ANALYZE parser (Text & JSON). Automatically detects Seq Scan hotspots, Rows Removed by Filter, External Disk Sort spills, and recommends CREATE INDEX / Keyset SQL."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PostgreSQL EXPLAIN ANALYZE Visualizer &amp; Tuning Advisor" />
+    <meta property="og:description" content="Paste PostgreSQL EXPLAIN ANALYZE text or JSON privately in your browser to highlight bottlenecks and generate tuning SQL." />
+    <meta property="og:url" content="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/explain-analyzer/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
+    <link rel="manifest" href="../../../manifest.json" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css" />
+    <style>
+      .bar-track { width: 100%; height: 8px; background: rgba(148,163,184,.2); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+      .bar-fill { height: 100%; background: #38bdf8; }
+      .bar-fill.hot { background: #f43f5e; }
+      .bar-fill.warm { background: #f59e0b; }
+      .finding { border-left: 3px solid #f43f5e; padding: 8px 12px; margin-bottom: 8px; background: rgba(244,63,94,.1); border-radius: 0 8px 8px 0; font-size: 13px; }
+      .finding.warn { border-left-color: #f59e0b; background: rgba(245,158,11,.1); }
+      .finding.ok { border-left-color: #10b981; background: rgba(16,185,129,.1); }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "PostgreSQL EXPLAIN ANALYZE Visualizer & Index Advisor",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/en/tools/explain-analyzer/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "Free client-side PostgreSQL EXPLAIN ANALYZE parser for text and JSON plans with automatic Seq Scan, Disk Spill, and index recommendations."
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="Portal Navigation">
+        <div class="portal-gnb-links">
+          <a href="../../../">🏠 Portal</a>
+          <a href="../crs-converter/">🧭 CRS Converter</a>
+          <a href="../wkt-geojson/">📐 WKT↔GeoJSON</a>
+          <a class="active" href="./">📈 EXPLAIN</a>
+          <a href="../hikaricp-calculator/">⚙️ HikariCP</a>
+          <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">⚡ sql-tuning-lab ↗</a>
+          <a href="../../../tools/explain-analyzer/">🇰🇷 한국어</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">Active 0s · Ctrl+K</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">100% Client-Side · Zero Upload · PostgreSQL 16</span>
+        <h1>PostgreSQL <em>EXPLAIN ANALYZE Visualizer</em></h1>
+        <p class="lead">
+          Paste <code>EXPLAIN (ANALYZE, BUFFERS)</code> text or <code>FORMAT JSON</code> privately in your browser to highlight <strong>Seq Scan bottlenecks, Filter waste, External Disk Sort spills, Row estimate skew, and Heap Fetches</strong> with actionable index &amp; Keyset SQL.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>1. Paste Execution Plan</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary sample-btn" data-sample="seq">Sample: Seq Scan + Disk Sort</button>
+          <button type="button" class="btn secondary sample-btn" data-sample="good">Sample: Index Only Scan (0.24ms)</button>
+          <button type="button" class="btn" id="analyzeBtn">Analyze Plan</button>
+        </div>
+        <textarea id="planInput"></textarea>
+      </section>
+
+      <section class="card">
+        <h2>2. Bottleneck Diagnostics &amp; Tuning SQL</h2>
+        <div class="out-grid" id="summaryGrid" style="margin-bottom:14px;"></div>
+        <div id="findingsBox"></div>
+        <table class="data-table">
+          <thead><tr><th>Plan Node / Relation</th><th>Time (ms)</th><th>Share</th><th>Est / Actual Rows</th><th>Details</th></tr></thead>
+          <tbody id="nodeBody"></tbody>
+        </table>
+        <h3>Recommended SQL</h3>
+        <pre class="code-block" id="tuningSql"></pre>
+      </section>
+
+      <footer>
+        <a href="../../../">Open Spatial &amp; Backend Portal</a> · <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">sql-tuning-lab on GitHub</a>
+      </footer>
+    </div>
+    <script src="../../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const SAMPLES = {
+          seq: `Limit  (cost=184520.11..184520.16 rows=20 width=96) (actual time=1842.310..1842.345 rows=20 loops=1)
+  ->  Sort  (cost=184020.11..184520.11 rows=200000 width=96) (actual time=1820.110..1842.290 rows=100020 loops=1)
+        Sort Method: external merge  Disk: 18432kB
+        ->  Seq Scan on notice_send_hist  (cost=0.00..158210.00 rows=200000 width=96) (actual time=0.214..1495.880 rows=200000 loops=1)
+              Filter: ((account_no = 'A-10029'::text) AND (status = 'SENT'::text))
+              Rows Removed by Filter: 1800000
+Execution Time: 1845.120 ms`,
+          good: `Limit  (cost=0.43..1.85 rows=20 width=64) (actual time=0.042..0.185 rows=20 loops=1)
+  ->  Index Only Scan using idx_notice_acct_status_sent_id on notice_send_hist  (cost=0.43..142.10 rows=2000 width=64) (actual time=0.040..0.172 rows=20 loops=1)
+        Heap Fetches: 0
+Execution Time: 0.240 ms`
+        };
+        const planInput = document.getElementById('planInput');
+        planInput.value = SAMPLES.seq;
+        function parsePlan(raw) {
+          if (raw.startsWith('[') || raw.startsWith('{')) {
+            const p = JSON.parse(raw), root = Array.isArray(p) ? p[0] : p, nodes = [];
+            const walk = (n, d) => { if (!n) return; nodes.push({ type: n['Node Type'], table: n['Relation Name'] || '', depth: d, estRows: Number(n['Plan Rows'] || 0), actRows: Number(n['Actual Rows'] || 0), timeMs: Number(n['Actual Total Time'] || 0), removed: Number(n['Rows Removed by Filter'] || 0), disk: n['Sort Space Type'] === 'Disk' ? `${n['Sort Space Used']}kB Disk` : '' }); (n.Plans || []).forEach((c) => walk(c, d + 1)); };
+            walk(root.Plan || root, 0);
+            return { totalMs: Number(root['Execution Time'] || nodes[0]?.timeMs || 0), nodes };
+          }
+          const nodes = []; let totalMs = 0;
+          raw.split(/\r?\n/).forEach((line) => {
+            const em = line.match(/Execution Time:\s*([\d.]+)\s*ms/i); if (em) totalMs = Number(em[1]);
+            const nm = line.match(/^(\s*)(?:->\s*)?([A-Za-z ]+?)(?:\s+on\s+([a-zA-Z0-9_."]+)|\s+using\s+([a-zA-Z0-9_."]+)\s+on\s+([a-zA-Z0-9_."]+))?\s+\(cost=[\d.]+\.\.[\d.]+\s+rows=(\d+)[^\)]*\)(?:\s+\(actual time=[\d.]+\.\.([\d.]+)\s+rows=(\d+)\s+loops=(\d+)\))?/);
+            if (nm) nodes.push({ type: nm[2].trim(), table: nm[5] || nm[3] || nm[4] || '', depth: Math.floor(nm[1].length / 4), estRows: Number(nm[6] || 0), actRows: Number(nm[8] || 0) * Number(nm[9] || 1), timeMs: Number(nm[7] || 0) * Number(nm[9] || 1), removed: 0, disk: '' });
+            else if (nodes.length) {
+              const l = nodes[nodes.length - 1];
+              const rm = line.match(/Rows Removed by Filter:\s*(\d+)/i); if (rm) l.removed += Number(rm[1]);
+              const dm = line.match(/Sort Method:\s*external[^\r\n]*Disk:\s*(\S+)/i); if (dm) l.disk = `Disk ${dm[1]}`;
+            }
+          });
+          if (!totalMs && nodes.length) totalMs = Math.max(...nodes.map((n) => n.timeMs));
+          return { totalMs, nodes };
+        }
+        function analyze() {
+          const res = parsePlan(planInput.value.trim());
+          const findings = [], sql = [];
+          res.nodes.forEach((n) => {
+            if (/Seq Scan/i.test(n.type) && (n.actRows + n.removed >= 10000 || n.timeMs >= 50)) {
+              findings.push({ l: 'hot', t: `🔴 <strong>Large Seq Scan (${n.table})</strong>: ${n.timeMs.toFixed(1)}ms, filtered out ${n.removed.toLocaleString()} rows. Add a composite B-Tree or BRIN index.` });
+              if (n.table) sql.push(`CREATE INDEX CONCURRENTLY idx_${n.table.replace(/[^a-z0-9_]/gi,'')}_opt ON ${n.table} (/* equality_cols, range_or_sort_col DESC */);`);
+            }
+            if (n.disk) {
+              findings.push({ l: 'hot', t: `🔴 <strong>Disk Sort Spill (${n.disk})</strong>: Exceeded work_mem. Align ORDER BY columns with a composite index and use Keyset pagination.` });
+              sql.push(`SELECT * FROM ${n.table || 'target_table'} WHERE (sort_col, id) < (:lastSort, :lastId) ORDER BY sort_col DESC, id DESC LIMIT 20;`);
+            }
+          });
+          if (!findings.length) findings.push({ l: 'ok', t: `✓ No major bottlenecks detected. Total execution time: ${res.totalMs.toFixed(2)}ms.` });
+          document.getElementById('summaryGrid').innerHTML = [['Execution Time', `${res.totalMs.toFixed(2)} ms`], ['Parsed Nodes', `${res.nodes.length}`], ['Diagnostics', `${findings.length} items`]].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
+          document.getElementById('findingsBox').innerHTML = findings.map((f) => `<div class="finding ${f.l === 'hot' ? '' : f.l}">${f.t}</div>`).join('');
+          const maxT = Math.max(res.totalMs, ...res.nodes.map((n) => n.timeMs), 0.01);
+          document.getElementById('nodeBody').innerHTML = res.nodes.map((n) => {
+            const pct = Math.min(100, (n.timeMs / maxT) * 100);
+            return `<tr><td>${'&nbsp;'.repeat(n.depth * 3)}<strong>${n.type}</strong> <code>${n.table}</code></td><td>${n.timeMs.toFixed(2)}</td><td>${pct.toFixed(0)}%<div class="bar-track"><div class="bar-fill ${pct >= 60 ? 'hot' : ''}" style="width:${pct}%"></div></div></td><td>${n.estRows.toLocaleString()} / <strong>${n.actRows.toLocaleString()}</strong></td><td>${[n.removed ? `Removed: ${n.removed.toLocaleString()}` : '', n.disk].filter(Boolean).join(' · ') || '-'}</td></tr>`;
+          }).join('');
+          document.getElementById('tuningSql').textContent = sql.length ? sql.join('\n\n') : '-- Index efficiency looks healthy. For append-only log tables, consider BRIN indexes or RANGE partitioning.';
+        }
+        document.getElementById('analyzeBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); analyze(); });
+        document.querySelectorAll('.sample-btn').forEach((b) => b.addEventListener('click', () => { planInput.value = SAMPLES[b.dataset.sample]; window.portalBeacon?.trackAction(); analyze(); }));
+        analyze();
+      })();
+    </script>
+  </body>
+</html>

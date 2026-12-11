@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
+    <meta name="theme-color" content="#060b16" />
+    <title>HikariCP × PgBouncer Connection Pool Size Calculator — Spring Boot &amp; PostgreSQL</title>
+    <meta
+      name="description"
+      content="Calculate optimal Spring Boot HikariCP maximumPoolSize, detect PostgreSQL max_connections exhaustion across multiple pods using Little's Law (L=λW), and auto-generate application.yml and pgbouncer.ini."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HikariCP × PgBouncer Connection Pool Size Calculator" />
+    <meta property="og:description" content="Size HikariCP pools across multi-instance Spring Boot services, check PostgreSQL max_connections safety, and export YAML &amp; PgBouncer configs." />
+    <meta property="og:url" content="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <link rel="canonical" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/hikaricp-calculator/" />
+    <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
+    <link rel="manifest" href="../../../manifest.json" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "HikariCP × PgBouncer Connection Pool Size Calculator",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://duduri97.github.io/en/tools/hikaricp-calculator/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "Free Little's Law connection pool sizing calculator for Spring Boot HikariCP, PostgreSQL max_connections, and PgBouncer transaction pooling."
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="portal-gnb" aria-label="Portal Navigation">
+        <div class="portal-gnb-links">
+          <a href="../../../">🏠 Portal</a>
+          <a href="../crs-converter/">🧭 CRS Converter</a>
+          <a href="../wkt-geojson/">📐 WKT↔GeoJSON</a>
+          <a href="../explain-analyzer/">📈 EXPLAIN</a>
+          <a class="active" href="./">⚙️ HikariCP</a>
+          <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">⚡ sql-tuning-lab ↗</a>
+          <a href="../../../tools/hikaricp-calculator/">🇰🇷 한국어</a>
+        </div>
+        <span class="portal-dwell" id="dwellBadge">Active 0s · Ctrl+K</span>
+      </nav>
+
+      <header class="hero">
+        <span class="pill">Spring Boot · HikariCP · PostgreSQL 16 · PgBouncer</span>
+        <h1>HikariCP × PgBouncer <em>Pool Size Calculator</em></h1>
+        <p class="lead">
+          Use Little's Law (<code>L = λ × W</code>) to size multi-pod HikariCP pools, detect PostgreSQL <code>max_connections</code> exhaustion early, share calculations by URL, and generate ready-to-paste <code>application.yml</code> &amp; <code>pgbouncer.ini</code> snippets.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>1. Workload &amp; Database Parameters</h2>
+        <div class="btn-row">
+          <button type="button" class="btn secondary preset-btn" data-inst="6" data-pool="20" data-rps="420" data-ms="45" data-max="100" data-cpu="8">Saturation Case (6×20)</button>
+          <button type="button" class="btn secondary preset-btn" data-inst="4" data-pool="15" data-rps="180" data-ms="25" data-max="150" data-cpu="8">Healthy Cluster (4×15)</button>
+          <button type="button" class="btn" id="sharePoolBtn">🔗 Copy Shareable Link</button>
+        </div>
+        <div class="inputs">
+          <label>App Instances / Pods<input id="pInst" type="number" min="1" value="6" /></label>
+          <label>Pool Size / Instance<input id="pPool" type="number" min="1" value="20" /></label>
+          <label>Peak RPS (req/s)<input id="pRps" type="number" min="1" value="420" /></label>
+          <label>Avg Query Latency (ms)<input id="pMs" type="number" min="1" value="45" /></label>
+          <label>DB max_connections<input id="pMax" type="number" min="20" value="100" /></label>
+          <label>DB vCPU Cores<input id="pCpu" type="number" min="1" value="8" /></label>
+        </div>
+        <div class="status ok" id="poolStatus"></div>
+        <div class="out-grid" id="poolMetrics"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Generated Configs</h2>
+        <pre class="code-block" id="yamlOut"></pre>
+        <pre class="code-block" id="pgbOut"></pre>
+      </section>
+
+      <footer>
+        <a href="../../../">Open Spatial &amp; Backend Portal</a> · <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">sql-tuning-lab on GitHub</a>
+      </footer>
+    </div>
+    <script src="../../../assets/portal-beacon.js"></script>
+    <script>
+      (function () {
+        const ids = ['pInst', 'pPool', 'pRps', 'pMs', 'pMax', 'pCpu'];
+        const els = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+        function render() {
+          const inst = Math.max(1, Number(els.pInst.value) || 1), pool = Math.max(1, Number(els.pPool.value) || 1);
+          const rps = Math.max(1, Number(els.pRps.value) || 1), ms = Math.max(1, Number(els.pMs.value) || 1);
+          const maxDb = Math.max(20, Number(els.pMax.value) || 20), cpu = Math.max(1, Number(els.pCpu.value) || 1);
+          const totalPool = inst * pool, usableDb = Math.max(1, maxDb - 10), demand = rps * (ms / 1000);
+          const recPerInst = Math.max(5, Math.ceil((demand * 1.4) / inst)), pgbPool = Math.min(usableDb, Math.max(cpu * 2 + 1, Math.ceil(demand * 1.3)));
+          const overDb = totalPool > usableDb, starved = demand >= totalPool * 0.85;
+          const st = document.getElementById('poolStatus');
+          st.className = 'status ' + (overDb || starved ? 'warn' : 'ok');
+          st.innerHTML = overDb
+            ? `⚠ <strong>DB max_connections overflow risk</strong>: Total HikariCP pool (${totalPool}) &gt; usable DB (${usableDb}). Introduce PgBouncer transaction pooling.`
+            : starved
+              ? `⚠ <strong>Pool saturation (≥85%)</strong>: Active demand ${demand.toFixed(1)} conns. Increase per-instance pool to ${recPerInst} or optimize slow queries.`
+              : `✓ <strong>Healthy headroom</strong>: Total pool ${totalPool} / usable DB ${usableDb}, concurrent demand ${demand.toFixed(1)} conns.`;
+          document.getElementById('poolMetrics').innerHTML = [
+            ['Total HikariCP Pool', `${totalPool} / usable ${usableDb}`],
+            ['Concurrent Demand (L=λW)', `${demand.toFixed(1)} active conns`],
+            ['Recommended maximumPoolSize', `${recPerInst} (vCPU baseline ≈ ${cpu * 2 + 1})`],
+            ['PgBouncer Status', overDb ? `REQUIRED (default_pool_size=${pgbPool})` : 'OPTIONAL'],
+          ].map(([k, v]) => `<div class="out-box"><div><small>${k}</small><code>${v}</code></div></div>`).join('');
+          document.getElementById('yamlOut').textContent = `spring:\n  datasource:\n    hikari:\n      maximum-pool-size: ${overDb ? Math.min(recPerInst, Math.max(5, Math.floor(usableDb / inst))) : recPerInst}\n      minimum-idle: ${Math.max(2, Math.floor(recPerInst / 2))}\n      connection-timeout: 5000\n      leak-detection-threshold: 15000`;
+          document.getElementById('pgbOut').textContent = `[pgbouncer]\npool_mode = transaction\nmax_client_conn = ${Math.max(200, totalPool * 2)}\ndefault_pool_size = ${pgbPool}`;
+        }
+        const sp = new URLSearchParams(location.search);
+        [['inst','pInst'],['pool','pPool'],['rps','pRps'],['ms','pMs'],['max','pMax'],['cpu','pCpu']].forEach(([k, id]) => { if (sp.get(k) && Number.isFinite(Number(sp.get(k)))) els[id].value = sp.get(k); });
+        ids.forEach((id) => els[id].addEventListener('input', () => { window.portalBeacon?.trackAction(); render(); }));
+        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { els.pInst.value = b.dataset.inst; els.pPool.value = b.dataset.pool; els.pRps.value = b.dataset.rps; els.pMs.value = b.dataset.ms; els.pMax.value = b.dataset.max; els.pCpu.value = b.dataset.cpu; window.portalBeacon?.trackAction(); render(); }));
+        const shareBtn = document.getElementById('sharePoolBtn');
+        shareBtn.addEventListener('click', () => {
+          const u = new URL(location.href);
+          u.searchParams.set('inst', els.pInst.value); u.searchParams.set('pool', els.pPool.value); u.searchParams.set('rps', els.pRps.value); u.searchParams.set('ms', els.pMs.value); u.searchParams.set('max', els.pMax.value); u.searchParams.set('cpu', els.pCpu.value);
+          history.replaceState(null, '', u.toString()); navigator.clipboard?.writeText(u.toString());
+          window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
+          shareBtn.textContent = '✓ Link Copied!'; setTimeout(() => (shareBtn.textContent = '🔗 Copy Shareable Link'), 1400);
+        });
+        render();
+      })();
+    </script>
+  </body>
+</html>
