@@ -8,28 +8,28 @@
     <meta name="theme-color" content="#060b16" />
     <meta
       name="description"
-      content="서버 전송 없이 브라우저에서 무료로 즉시 변환하는 한국 좌표계 변환기(EPSG:4326·5179 UTM-K·5186 중부원점·3857), 2D/3D 디지털 트윈(Three.js·OpenLayers), HikariCP×PgBouncer 커넥션 풀 계산기, Web Crypto AES-256-GCM 인스펙터."
+      content="서버 전송 없이 브라우저에서 무료로 즉시 실행하는 3-in-1 개발자 도구: 한국 좌표계 변환기(EPSG:4326·5179 UTM-K·5186 중부원점·3857), HikariCP×PgBouncer 커넥션 풀 계산기, Web Crypto AES-256-GCM & HMAC Blind Index 암복호화, 2D/3D 디지털 트윈."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="한국 좌표계 변환기 (EPSG:5179·5186) & GIS·백엔드 무료 개발자 도구 — duduri97" />
+    <meta property="og:title" content="한국 좌표계 변환기 (EPSG:5179·5186) · HikariCP 풀 계산기 · AES-256-GCM 무료 도구 — duduri97" />
     <meta
       property="og:description"
-      content="설치·로그인·서버 전송 없이 100% 브라우저 로컬에서 즉시 실행하는 한국 좌표계 변환기, 2D/3D 디지털 트윈, HikariCP 풀 계산기, AES-256-GCM 인스펙터."
+      content="설치·로그인·서버 전송 없이 100% 브라우저 로컬에서 즉시 실행하는 한국 좌표계 변환기, HikariCP 풀 계산기, Web Crypto AES-256-GCM 인스펙터, 2D/3D 디지털 트윈."
     />
     <meta property="og:url" content="https://duduri97.github.io/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/" />
-    <title>한국 좌표계 변환기 (EPSG:5179·5186) &amp; GIS·백엔드 무료 개발자 도구 — duduri97</title>
+    <title>한국 좌표계 변환기 (EPSG:5179·5186) · HikariCP 풀 계산기 · AES-256-GCM 무료 도구 — duduri97</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "Korean CRS Converter & GIS/Backend Dev Tools",
+        "name": "Korean CRS Converter, HikariCP Pool Calculator & Web Crypto AES-256-GCM Workbench",
         "url": "https://duduri97.github.io/",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Any",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
-        "description": "Zero-upload browser-local Korean CRS converter (EPSG:4326/5179/5186/3857), 2D/3D geospatial digital twin, HikariCP x PgBouncer pool sizing calculator, and Web Crypto AES-256-GCM inspector."
+        "description": "Zero-upload browser-local Korean CRS converter (EPSG:4326/5179/5186/3857), HikariCP x PgBouncer connection pool sizing calculator, Web Crypto AES-256-GCM + HMAC Blind Index inspector, and 2D/3D geospatial digital twin."
       }
     </script>
     <style>
@@ -39,6 +39,7 @@
         --border: rgba(148, 163, 184, 0.22);
         --accent: #38bdf8;
         --accent-2: #10b981;
+        --warn: #f43f5e;
         --text: #f1f5f9;
         --muted: #94a3b8;
       }
@@ -51,7 +52,7 @@
         line-height: 1.6;
       }
       .wrap { max-width: 1080px; margin: 0 auto; padding: 34px 20px 64px; }
-      header { margin-bottom: 22px; }
+      header { margin-bottom: 20px; }
       .pill {
         display: inline-block;
         padding: 4px 12px;
@@ -64,25 +65,51 @@
         letter-spacing: 0.03em;
       }
       h1 { margin: 12px 0 6px; font-size: clamp(24px, 3.8vw, 36px); line-height: 1.22; }
-      .lead { margin: 0; color: var(--muted); max-width: 760px; font-size: 14.5px; }
+      .lead { margin: 0; color: var(--muted); max-width: 780px; font-size: 14.5px; }
 
-      /* 0-Click Inline CRS Converter Widget */
+      /* 3-Tab 0-Click Dev Workbench */
       .widget {
         margin-top: 20px;
         background: rgba(15, 23, 42, 0.92);
         border: 1px solid rgba(56, 189, 248, 0.42);
         border-radius: 16px;
-        padding: 20px;
+        padding: 18px 20px 20px;
       }
+      .tab-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .tab-btn {
+        background: rgba(30, 41, 59, 0.8);
+        border: 1px solid var(--border);
+        color: #cbd5e1;
+        border-radius: 9px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .tab-btn.active {
+        background: #0ea5e9;
+        border-color: #38bdf8;
+        color: #082f49;
+      }
+      .tab-panel { display: none; }
+      .tab-panel.active { display: block; }
+
       .widget-head {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 10px;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
       }
-      .widget-head h2 { margin: 0; font-size: 17px; }
+      .widget-head h2 { margin: 0; font-size: 16px; }
       .presets { display: flex; flex-wrap: wrap; gap: 6px; }
       .preset-btn {
         background: rgba(30, 41, 59, 0.85);
@@ -96,7 +123,7 @@
       .preset-btn:hover { border-color: var(--accent); color: #e0f2fe; }
       .inputs {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
         gap: 10px;
         margin-bottom: 14px;
       }
@@ -131,11 +158,40 @@
         align-items: center;
         gap: 8px;
         cursor: pointer;
+        text-align: left;
       }
       .out-box:hover { border-color: var(--accent); background: rgba(14, 165, 233, 0.12); }
       .out-box small { display: block; font-size: 11px; color: var(--accent); font-weight: 700; }
-      .out-box code { font-size: 12.5px; color: #f8fafc; }
+      .out-box code { font-size: 12px; color: #f8fafc; word-break: break-all; }
       .copy-tag { font-size: 11px; color: var(--accent-2); font-weight: 700; white-space: nowrap; }
+      .status-banner {
+        border-radius: 10px;
+        padding: 11px 14px;
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      .status-banner.ok {
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        color: #a7f3d0;
+      }
+      .status-banner.warn {
+        background: rgba(244, 63, 94, 0.14);
+        border: 1px solid rgba(244, 63, 94, 0.48);
+        color: #fecdd3;
+      }
+      .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .action-btn {
+        background: rgba(14, 165, 233, 0.2);
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        color: #e0f2fe;
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .action-btn:hover { background: #0ea5e9; color: #082f49; }
 
       .grid {
         display: grid;
@@ -208,43 +264,85 @@
     <main class="wrap">
       <header>
         <span class="pill">100% BROWSER-LOCAL · ZERO UPLOAD · OPEN SOURCE</span>
-        <h1>한국 좌표계 변환기 &amp; GIS · 백엔드 무료 도구 허브</h1>
+        <h1>GIS · 백엔드 무료 개발자 도구 허브</h1>
         <p class="lead">
-          서버 전송 없이 브라우저에서 바로 실행되는 <code>EPSG:4326 · 5179 · 5186 · 3857</code> 좌표 변환,
-          2D·3D 디지털 트윈, HikariCP 풀 계산기, Web Crypto AES-256-GCM 인스펙터를 제공합니다.
+          서버 전송 없이 브라우저에서 바로 실행하는 <code>EPSG:4326·5179·5186·3857</code> 좌표 변환,
+          <code>HikariCP × PgBouncer</code> 풀 계산기, <code>Web Crypto AES-256-GCM / Blind Index</code> 인스펙터, 2D·3D 디지털 트윈을 제공합니다.
         </p>
       </header>
 
-      <section class="widget" aria-label="0클릭 즉시 한국 좌표계 변환기">
-        <div class="widget-head">
-          <h2>즉시 한국 좌표계 변환 (클릭 시 1클릭 복사)</h2>
-          <div class="presets">
-            <button type="button" class="preset-btn" data-x="126.9780" data-y="37.5665">서울시청</button>
-            <button type="button" class="preset-btn" data-x="127.1112" data-y="37.4019">판교테크노밸리</button>
-            <button type="button" class="preset-btn" data-x="127.3845" data-y="36.3504">대전시청</button>
-            <button type="button" class="preset-btn" data-x="129.0756" data-y="35.1796">부산시청</button>
+      <section class="widget" aria-label="3-탭 0클릭 개발자 도구">
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="crs">① 한국 좌표계 변환 (5179·5186)</button>
+          <button type="button" class="tab-btn" data-tab="pool">② HikariCP × PgBouncer 풀 계산기</button>
+          <button type="button" class="tab-btn" data-tab="crypto">③ AES-256-GCM &amp; Blind Index</button>
+        </div>
+
+        <!-- TAB 1: CRS CONVERTER -->
+        <div id="tab-crs" class="tab-panel active">
+          <div class="widget-head">
+            <h2>즉시 한국 좌표계 변환 (결과 클릭 시 1클릭 복사)</h2>
+            <div class="presets">
+              <button type="button" class="preset-btn crs-preset" data-x="126.9780" data-y="37.5665">서울시청</button>
+              <button type="button" class="preset-btn crs-preset" data-x="127.1112" data-y="37.4019">판교테크노밸리</button>
+              <button type="button" class="preset-btn crs-preset" data-x="127.3845" data-y="36.3504">대전시청</button>
+              <button type="button" class="preset-btn crs-preset" data-x="129.0756" data-y="35.1796">부산시청</button>
+            </div>
           </div>
+          <div class="inputs">
+            <label>
+              입력 좌표계 (Source CRS)
+              <select id="srcCrs">
+                <option value="EPSG:4326">EPSG:4326 (WGS84 경위도)</option>
+                <option value="EPSG:5179">EPSG:5179 (UTM-K 통합원점)</option>
+                <option value="EPSG:5186">EPSG:5186 (중부원점 2010)</option>
+                <option value="EPSG:3857">EPSG:3857 (Web Mercator)</option>
+              </select>
+            </label>
+            <label>X (경도 / Easting)<input id="inX" type="text" value="126.9780" /></label>
+            <label>Y (위도 / Northing)<input id="inY" type="text" value="37.5665" /></label>
+          </div>
+          <div class="out-grid" id="outGrid"></div>
         </div>
-        <div class="inputs">
-          <label>
-            입력 좌표계 (Source CRS)
-            <select id="srcCrs">
-              <option value="EPSG:4326">EPSG:4326 (WGS84 경위도)</option>
-              <option value="EPSG:5179">EPSG:5179 (UTM-K 통합원점)</option>
-              <option value="EPSG:5186">EPSG:5186 (중부원점 2010)</option>
-              <option value="EPSG:3857">EPSG:3857 (Web Mercator)</option>
-            </select>
-          </label>
-          <label>
-            X (경도 / Easting)
-            <input id="inX" type="text" value="126.9780" />
-          </label>
-          <label>
-            Y (위도 / Northing)
-            <input id="inY" type="text" value="37.5665" />
-          </label>
+
+        <!-- TAB 2: HIKARICP x PGBOUNCER CALCULATOR -->
+        <div id="tab-pool" class="tab-panel">
+          <div class="widget-head">
+            <h2>HikariCP × PgBouncer 다중 서비스 커넥션 풀 포화 계산기 (Little's Law)</h2>
+            <div class="presets">
+              <button type="button" class="preset-btn pool-preset" data-inst="4" data-pool="15" data-rps="250" data-ms="35" data-max="100">일반 서비스</button>
+              <button type="button" class="preset-btn pool-preset" data-inst="1" data-pool="5" data-rps="140" data-ms="45" data-max="100">인증 집중 병목</button>
+              <button type="button" class="preset-btn pool-preset" data-inst="8" data-pool="20" data-rps="500" data-ms="25" data-max="100">DB 초과 (PgBouncer 필수)</button>
+            </div>
+          </div>
+          <div class="inputs">
+            <label>WAS 인스턴스 수<input id="pInst" type="number" min="1" max="100" value="4" /></label>
+            <label>Hikari maximumPoolSize<input id="pPool" type="number" min="1" max="200" value="15" /></label>
+            <label>피크 RPS (req/s)<input id="pRps" type="number" min="1" max="50000" value="250" /></label>
+            <label>평균 DB 쿼리(ms)<input id="pMs" type="number" min="1" max="5000" value="35" /></label>
+            <label>DB max_connections<input id="pMax" type="number" min="20" max="5000" value="100" /></label>
+          </div>
+          <div id="poolStatus" class="status-banner ok"></div>
+          <div class="out-grid" id="poolMetrics"></div>
         </div>
-        <div class="out-grid" id="outGrid"></div>
+
+        <!-- TAB 3: WEB CRYPTO AES-256-GCM + HMAC BLIND INDEX -->
+        <div id="tab-crypto" class="tab-panel">
+          <div class="widget-head">
+            <h2>Web Crypto API 실시간 AES-256-GCM (랜덤 96-bit IV) &amp; HMAC-SHA256 Blind Index</h2>
+          </div>
+          <div class="inputs">
+            <label>암호화할 PII (이메일/문자열)<input id="cPlain" type="text" value="engineer@example.invalid" /></label>
+          </div>
+          <div class="action-row">
+            <button type="button" class="action-btn" id="cEncryptBtn">새 96-bit IV로 암호화 (IV 회전)</button>
+            <button type="button" class="action-btn" id="cDecryptBtn">현재 암호문 복호화 검증</button>
+          </div>
+          <div id="cryptoStatus" class="status-banner ok">
+            버튼을 누를 때마다 <strong>AES-256-GCM 암호문은 매번 달라지지만</strong>, DB 검색용 <strong>HMAC-SHA256 Blind Index는 100% 동일하게 유지</strong>됩니다.
+          </div>
+          <div class="out-grid" id="cryptoOut"></div>
+        </div>
       </section>
 
       <section class="grid" aria-label="전체 무료 브라우저 도구">
@@ -295,7 +393,7 @@
               스택트레이스 내 이메일·IP·토큰을 자동 마스킹합니다.
             </p>
           </div>
-          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">풀 계산기 열기 →</a>
+          <a class="cta" href="https://duduri97.github.io/spatial-data-qa/?from=portfolio#crs-tools">전체 SRE 워크벤치 열기 →</a>
         </article>
 
         <article class="card" data-keywords="AES GCM HMAC Blind Index SSO OTP 보안 암복호화 API">
@@ -307,7 +405,7 @@
               <code>HMAC-SHA256 Blind Index</code> 유지를 직접 테스트하고, SSO 리플레이 차단·Email OTP 흐름을 검증합니다.
             </p>
           </div>
-          <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=auth">암복호화 인스펙터 열기 →</a>
+          <a class="cta" href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=auth">전체 인증 콘솔 열기 →</a>
         </article>
 
         <article class="card" data-keywords="공간분석 버퍼 Buffer 거리 교차 MVT Playground OpenAPI GIS API">
@@ -343,6 +441,36 @@
 
     <script>
       (function () {
+        function makeCopyBox(title, value) {
+          const box = document.createElement('button');
+          box.type = 'button';
+          box.className = 'out-box';
+          box.innerHTML = `<div><small>${title}</small><code>${value}</code></div><span class="copy-tag">복사</span>`;
+          box.onclick = () => {
+            navigator.clipboard?.writeText(value);
+            const tag = box.querySelector('.copy-tag');
+            if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
+          };
+          return box;
+        }
+
+        // Tab switcher with #tab=crs|pool|crypto deep linking
+        const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+        const tabPanels = Array.from(document.querySelectorAll('.tab-panel'));
+        function selectTab(name) {
+          const valid = ['crs', 'pool', 'crypto'].includes(name) ? name : 'crs';
+          tabBtns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === valid));
+          tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-' + valid));
+        }
+        tabBtns.forEach((b) => b.addEventListener('click', () => {
+          const t = b.getAttribute('data-tab');
+          selectTab(t);
+          history.replaceState(null, '', '#tab=' + t);
+        }));
+        const hashTab = new URLSearchParams(location.hash.replace(/^#/, '')).get('tab');
+        if (hashTab) selectTab(hashTab);
+
+        // === TAB 1: CRS CONVERTER ===
         const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2);
         const D2R = Math.PI / 180, R2D = 180 / Math.PI;
         const TM = {
@@ -392,46 +520,140 @@
         const yEl = document.getElementById('inY');
         const outEl = document.getElementById('outGrid');
         const targets = [
-          ['EPSG:4326', 'WGS84 경위도', 6],
-          ['EPSG:5179', 'UTM-K 통합원점', 3],
-          ['EPSG:5186', '중부원점 2010', 3],
-          ['EPSG:3857', 'Web Mercator', 2],
+          ['EPSG:4326 · WGS84 경위도', 'EPSG:4326', 6],
+          ['EPSG:5179 · UTM-K 통합원점', 'EPSG:5179', 3],
+          ['EPSG:5186 · 중부원점 2010', 'EPSG:5186', 3],
+          ['EPSG:3857 · Web Mercator', 'EPSG:3857', 2],
         ];
-
-        function render() {
+        function renderCrs() {
           const x = Number(xEl.value), y = Number(yEl.value), from = srcEl.value;
+          outEl.innerHTML = '';
           if (!Number.isFinite(x) || !Number.isFinite(y)) {
             outEl.innerHTML = '<div class="out-box"><span>유효한 숫자 좌표를 입력해 주세요.</span></div>';
             return;
           }
-          outEl.innerHTML = '';
-          targets.forEach(([code, label, dec]) => {
+          targets.forEach(([title, code, dec]) => {
             const [dx, dy] = xform(x, y, from, code);
-            const val = `${dx.toFixed(dec)}, ${dy.toFixed(dec)}`;
-            const box = document.createElement('button');
-            box.type = 'button';
-            box.className = 'out-box';
-            box.innerHTML = `<div><small>${code} · ${label}</small><code>${val}</code></div><span class="copy-tag">복사</span>`;
-            box.onclick = () => {
-              navigator.clipboard?.writeText(val);
-              const tag = box.querySelector('.copy-tag');
-              if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
-            };
-            outEl.appendChild(box);
+            outEl.appendChild(makeCopyBox(title, `${dx.toFixed(dec)}, ${dy.toFixed(dec)}`));
           });
         }
+        [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', renderCrs));
+        document.querySelectorAll('.crs-preset').forEach((btn) => btn.addEventListener('click', () => {
+          srcEl.value = 'EPSG:4326';
+          xEl.value = btn.getAttribute('data-x');
+          yEl.value = btn.getAttribute('data-y');
+          renderCrs();
+        }));
+        renderCrs();
 
-        [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', render));
-        document.querySelectorAll('.preset-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            srcEl.value = 'EPSG:4326';
-            xEl.value = btn.getAttribute('data-x');
-            yEl.value = btn.getAttribute('data-y');
-            render();
-          });
-        });
-        render();
+        // === TAB 2: HIKARICP x PGBOUNCER CALCULATOR ===
+        const pInst = document.getElementById('pInst'), pPool = document.getElementById('pPool');
+        const pRps = document.getElementById('pRps'), pMs = document.getElementById('pMs'), pMax = document.getElementById('pMax');
+        const pStatus = document.getElementById('poolStatus'), pMetrics = document.getElementById('poolMetrics');
+        function renderPool() {
+          const inst = Math.max(1, Number(pInst.value) || 1);
+          const pool = Math.max(1, Number(pPool.value) || 1);
+          const rps = Math.max(1, Number(pRps.value) || 1);
+          const ms = Math.max(1, Number(pMs.value) || 1);
+          const maxDb = Math.max(20, Number(pMax.value) || 20);
+          const totalPool = inst * pool;
+          const usableDb = Math.max(1, maxDb - 10);
+          const demand = rps * (ms / 1000);
+          const recPerInst = Math.max(5, Math.ceil((demand * 1.4) / inst));
+          const overDb = totalPool > usableDb;
+          const starved = demand >= totalPool * 0.85;
 
+          pStatus.className = 'status-banner ' + (overDb || starved ? 'warn' : 'ok');
+          pStatus.innerHTML = overDb
+            ? `⚠ <strong>DB max_connections 초과 위험</strong>: 총 풀(${totalPool}) &gt; 가용 DB(${usableDb}). PgBouncer transaction pooling 도입 또는 인스턴스당 풀 축소 권장.`
+            : starved
+              ? `⚠ <strong>커넥션 풀 포화 임박(≥85%)</strong>: Little's Law 동시 수요 ${demand.toFixed(1)} conns. 인스턴스당 <strong>${recPerInst}</strong> 이상 또는 쿼리 튜닝 권장.`
+              : `✓ <strong>안전 여유 확보</strong>: 총 풀 ${totalPool} / 가용 DB ${usableDb}, 예상 동시 수요 ${demand.toFixed(1)} conns (권장 풀/인스턴스: ${recPerInst}).`;
+
+          pMetrics.innerHTML = '';
+          pMetrics.appendChild(makeCopyBox('총 HikariCP 풀 합계', `${totalPool} connections`));
+          pMetrics.appendChild(makeCopyBox('예상 동시 DB 수요 (L=λW)', `${demand.toFixed(1)} active conns`));
+          pMetrics.appendChild(makeCopyBox('권장 maximumPoolSize', `spring.datasource.hikari.maximum-pool-size=${recPerInst}`));
+          pMetrics.appendChild(makeCopyBox('PgBouncer 필요 여부', overDb ? 'REQUIRED (transaction mode)' : 'OPTIONAL'));
+        }
+        [pInst, pPool, pRps, pMs, pMax].forEach((el) => el.addEventListener('input', renderPool));
+        document.querySelectorAll('.pool-preset').forEach((btn) => btn.addEventListener('click', () => {
+          pInst.value = btn.getAttribute('data-inst');
+          pPool.value = btn.getAttribute('data-pool');
+          pRps.value = btn.getAttribute('data-rps');
+          pMs.value = btn.getAttribute('data-ms');
+          pMax.value = btn.getAttribute('data-max');
+          renderPool();
+        }));
+        renderPool();
+
+        // === TAB 3: WEB CRYPTO AES-256-GCM + HMAC BLIND INDEX ===
+        const cPlain = document.getElementById('cPlain');
+        const cStatus = document.getElementById('cryptoStatus');
+        const cOut = document.getElementById('cryptoOut');
+        let aesKey = null, hmacKey = null, lastCipher = null, rotCount = 0;
+
+        async function ensureKeys() {
+          if (!aesKey) {
+            aesKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+            hmacKey = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+          }
+        }
+        function toB64Url(buf) {
+          const bytes = new Uint8Array(buf);
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+        function fromB64Url(str) {
+          const pad = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+          const bin = atob(pad);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+        function toHex(buf) {
+          return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        async function runEncrypt() {
+          await ensureKeys();
+          const text = (cPlain.value || '').trim();
+          const enc = new TextEncoder();
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, enc.encode(text)));
+          const combined = new Uint8Array(iv.length + ct.length);
+          combined.set(iv, 0);
+          combined.set(ct, iv.length);
+          const envelope = 'v1:k1:' + toB64Url(combined);
+          const blindBuf = await crypto.subtle.sign('HMAC', hmacKey, enc.encode(text.toLowerCase()));
+          const blindHex = toHex(blindBuf);
+          const prevChanged = lastCipher && lastCipher !== envelope;
+          lastCipher = envelope;
+          rotCount += 1;
+
+          cStatus.className = 'status-banner ok';
+          cStatus.innerHTML = prevChanged
+            ? `✓ <strong>IV 회전 #${rotCount} 검증 완료</strong>: 새 96-bit 랜덤 IV로 암호문이 완전히 바뀌었으며, 검색용 Blind Index는 100% 동일합니다.`
+            : `✓ <strong>Web Crypto AES-256-GCM 암호화 완료 (#${rotCount})</strong>: 버튼을 한 번 더 누르면 새 IV 회전 결과를 비교할 수 있습니다.`;
+          cOut.innerHTML = '';
+          cOut.appendChild(makeCopyBox('AES-256-GCM Ciphertext Envelope', envelope));
+          cOut.appendChild(makeCopyBox('HMAC-SHA256 Blind Index (O(1) UNIQUE)', blindHex));
+        }
+        async function runDecrypt() {
+          if (!lastCipher) { await runEncrypt(); }
+          const payload = fromB64Url(lastCipher.split(':')[2]);
+          const iv = payload.slice(0, 12);
+          const ct = payload.slice(12);
+          const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ct);
+          const decoded = new TextDecoder().decode(plainBuf);
+          cStatus.className = 'status-banner ok';
+          cStatus.innerHTML = `✓ <strong>GCM Auth-Tag 검증 &amp; 복호화 성공</strong>: <code>${decoded}</code>`;
+        }
+        document.getElementById('cEncryptBtn')?.addEventListener('click', () => void runEncrypt());
+        document.getElementById('cDecryptBtn')?.addEventListener('click', () => void runDecrypt());
+        if (window.crypto?.subtle) void runEncrypt();
+
+        // Unified card search
         const searchEl = document.getElementById('toolSearch');
         const cards = Array.from(document.querySelectorAll('article.card[data-keywords]'));
         function filterCards(raw) {
@@ -442,13 +664,11 @@
           });
         }
         searchEl?.addEventListener('input', () => filterCards(searchEl.value));
-        document.querySelectorAll('.cat-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const q = btn.getAttribute('data-q') || '';
-            if (searchEl) searchEl.value = q;
-            filterCards(q);
-          });
-        });
+        document.querySelectorAll('.cat-btn').forEach((btn) => btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-q') || '';
+          if (searchEl) searchEl.value = q;
+          filterCards(q);
+        }));
       })();
     </script>
   </body>
