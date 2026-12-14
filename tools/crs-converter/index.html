@@ -6,16 +6,19 @@
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
     <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
     <meta name="theme-color" content="#060b16" />
-    <title>한국 좌표계 변환기 (EPSG:5179 UTM-K · EPSG:5186 중부원점 ↔ WGS84 4326) 무료 CSV 일괄변환</title>
+    <title>EPSG 5179·5186 위경도 변환기와 CSV 일괄 변환</title>
     <meta
       name="description"
-      content="설치·서버 전송 없이 브라우저에서 무료로 쓰는 한국 좌표계 변환기. EPSG:4326(WGS84 위경도), EPSG:5179(UTM-K), EPSG:5186(중부원점 2010), EPSG:3857 단건·CSV 일괄 변환 및 WKT·GeoJSON 복사를 지원합니다."
+      content="좌표 한 쌍을 붙여 넣어 결과를 복사하거나, 엑셀에서 저장한 CSV 여러 행을 변환해 내려받으세요."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="한국 좌표계 변환기 — EPSG:5179 · 5186 ↔ WGS84 무료 온라인 도구" />
-    <meta property="og:description" content="브라우저 로컬 GRS80 TM 엔진으로 EPSG:4326·5179·5186·3857 좌표를 즉시 단건 및 CSV 일괄 변환하세요." />
+    <meta property="og:title" content="EPSG 5179·5186 위경도 변환기와 CSV 일괄 변환" />
+    <meta property="og:description" content="좌표 한 쌍을 붙여 넣어 결과를 복사하거나, 엑셀에서 저장한 CSV 여러 행을 변환해 내려받으세요." />
     <meta property="og:url" content="https://duduri97.github.io/tools/crs-converter/" />
-    <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
+    <meta property="og:image" content="https://duduri97.github.io/assets/crs-seoul.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="서울시청 경도와 위도를 EPSG 5179와 5186으로 변환한 예시" />
     <link rel="canonical" href="https://duduri97.github.io/tools/crs-converter/" />
     <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/crs-converter/" />
     <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/crs-converter/" />
@@ -58,6 +61,32 @@
         ]
       }
     </script>
+    <style>
+      .hero,.card { word-break:keep-all; }
+      .hero .btn-row { margin:16px 0 0; }
+      .btn-row .btn { min-height:40px; }
+      .btn:disabled { opacity:.48; cursor:not-allowed; }
+      .card[id] { scroll-margin-top:14px; }
+      .card:target { border-color:#38bdf8; }
+      .inputs>* , .inputs select,.inputs input { min-width:0; max-width:100%; }
+      .card .hint { font-size:14px; color:#cbd5e1; margin:0 0 14px; }
+      .out-box small,.out-box code { display:block; }
+      .out-box code { margin-top:5px; }
+      .out-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .primary { background:#7dd3fc; color:#082f49; }
+      .card summary { cursor:pointer; color:#bae6fd; margin-top:16px; font-size:14px; }
+      @media(max-width:640px) {
+        .wrap { padding:10px 12px 36px; }
+        .hero,.card { padding:16px; }
+        .portal-gnb-links { flex-wrap:nowrap; max-width:100%; overflow-x:auto; padding:4px 0; }
+        .portal-gnb a { flex:none; }
+        .out-grid { grid-template-columns:minmax(0,1fr); }
+        .inputs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        #single .inputs label:first-child,#csv .inputs label { grid-column:1/-1; }
+        input,textarea,select { font-size:16px; }
+        .hero .btn { justify-content:center; flex:1; padding:6px; }
+      }
+    </style>
   </head>
   <body>
     <div class="wrap">
@@ -74,20 +103,22 @@
           <a href="../../realtime-3d-twin/?from=portfolio">🌐 3D 트윈</a>
           <a href="../../en/tools/crs-converter/">🇺🇸 EN</a>
         </div>
-        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+        <span class="portal-dwell" id="dwellBadge">화면 표시 0초 · 클릭 0</span>
       </nav>
 
       <header class="hero">
-        <span class="pill">100% 브라우저 로컬 · 서버 미전송 · GRS80 Transverse Mercator</span>
-        <h1>한국 좌표계 변환기 <em>EPSG:5179 · 5186 ↔ WGS84</em></h1>
-        <p class="lead">
-          WGS84 경위도(<code>EPSG:4326</code>), UTM-K 통합원점(<code>EPSG:5179</code>), 중부원점 2010(<code>EPSG:5186</code>), Web Mercator(<code>EPSG:3857</code>)를
-          별도 설치 없이 즉시 단건 변환하거나 CSV 여러 행을 일괄 변환·다운로드할 수 있습니다.
-        </p>
+        <span class="pill">설치 없이 브라우저에서 변환</span>
+        <h1>한국 좌표계 변환기<br><em>EPSG 5179 · 5186 ↔ 위경도</em></h1>
+        <p class="lead">좌표 한 쌍은 결과를 눌러 복사하고, 여러 행은 CSV로 내려받으세요. 서울시청 좌표로 먼저 확인할 수 있습니다.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="#single">좌표 한 쌍 변환</a>
+          <a class="btn" href="#csv">CSV 일괄 변환</a>
+        </div>
       </header>
 
-      <section class="card">
-        <h2>① 단건 좌표 즉시 변환 (클릭 시 원클릭 복사)</h2>
+      <section class="card" id="single" tabindex="-1">
+        <h2>좌표 한 쌍 변환</h2>
+        <p class="hint">X 칸에 경도와 위도를 함께 붙여 넣어도 됩니다. 예시 <code>126.978, 37.5665</code></p>
         <div class="btn-row">
           <button type="button" class="btn secondary preset-btn" data-x="126.9780" data-y="37.5665">서울시청</button>
           <button type="button" class="btn secondary preset-btn" data-x="127.0276" data-y="37.4979">강남역</button>
@@ -110,12 +141,13 @@
           <label>Y / 위도 (Lat)<input id="inY" type="number" step="any" value="37.5665" /></label>
         </div>
         <div class="out-grid" id="outGrid"></div>
-        <h3>PostGIS / WKT / GeoJSON 스니펫</h3>
-        <pre class="code-block" id="snippetBox"></pre>
+        <details><summary>PostGIS · WKT · GeoJSON 코드 보기</summary>
+        <pre class="code-block" id="snippetBox"></pre></details>
       </section>
 
-      <section class="card">
-        <h2>② CSV 좌표 일괄 변환 (브라우저 로컬 · 수식 주입 자동 중화)</h2>
+      <section class="card" id="csv" tabindex="-1">
+        <h2>엑셀 좌표 여러 줄 변환하기</h2>
+        <p class="hint">엑셀에서 이름·X·Y 또는 X·Y 열을 복사해 아래 예시 대신 붙여 넣으세요. 쉼표나 탭으로 열을 구분합니다. 이름에는 쉼표를 쓰지 마세요.</p>
         <div class="inputs">
           <label>
             CSV 원본 좌표계
@@ -143,9 +175,9 @@
 대전시청,127.3845,36.3504</textarea>
         <div class="btn-row">
           <button type="button" class="btn" id="runBatchBtn">일괄 변환 실행</button>
-          <button type="button" class="btn secondary" id="dlBatchBtn">결과 CSV 다운로드</button>
+          <button type="button" class="btn primary" id="dlBatchBtn" disabled>결과 CSV 다운로드</button>
         </div>
-        <div class="status info" id="batchStatus">샘플 4건이 준비되어 있습니다. 행을 붙여넣고 일괄 변환을 실행하세요.</div>
+        <div class="status info" id="batchStatus" role="status">예시 4행을 그대로 변환하거나 원하는 좌표를 붙여 넣으세요.</div>
         <pre class="code-block" id="batchOut"></pre>
       </section>
 
@@ -183,7 +215,7 @@
         <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
       </footer>
     </div>
-    <script src="../../assets/portal-beacon.js"></script>
+    <script src="../../assets/portal-beacon.js?v=20261214"></script>
     <script>
       (function () {
         const A = 6378137.0, F = 1 / 298.257222101, E2 = 2 * F - F * F, EP2 = E2 / (1 - E2);
@@ -242,10 +274,21 @@
           ['EPSG:3857 · Web Mercator', 'EPSG:3857', 2],
         ];
 
+        // Accept a copied x,y pair without sending the clipboard text to a server.
+        xEl.addEventListener('paste', (e) => {
+          const pair = e.clipboardData?.getData('text').trim().split(/[,\s]+/);
+          if (pair?.length !== 2 || !pair.every(v => v && Number.isFinite(Number(v)))) return;
+          e.preventDefault();
+          [xEl.value, yEl.value] = pair.map(v => String(Number(v)));
+          window.portalBeacon?.trackAction();
+          renderSingle();
+        });
+
         function renderSingle() {
           const x = Number(xEl.value), y = Number(yEl.value), from = srcEl.value;
           outGrid.innerHTML = '';
-          if (!Number.isFinite(x) || !Number.isFinite(y)) {
+          snippetBox.textContent = '';
+          if (!xEl.value || !yEl.value || !Number.isFinite(x) || !Number.isFinite(y)) {
             outGrid.innerHTML = '<div class="out-box"><span>유효한 숫자 좌표를 입력해 주세요.</span></div>';
             return;
           }
@@ -258,11 +301,11 @@
             btn.type = 'button';
             btn.className = 'out-box';
             btn.innerHTML = `<div><small>${label}</small><code>${val}</code></div><span class="copy-tag">복사</span>`;
-            btn.onclick = () => {
-              navigator.clipboard?.writeText(val);
-              window.portalBeacon?.trackAction();
-              window.portalBeacon?.trackCopy();
+            btn.onclick = async () => {
               const tag = btn.querySelector('.copy-tag');
+              try { await navigator.clipboard.writeText(val); }
+              catch { tag.textContent = '복사 실패'; return; }
+              window.portalBeacon?.trackConversion('crs_result_copied');
               if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
             };
             outGrid.appendChild(btn);
@@ -281,22 +324,22 @@ SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.t
           srcEl.value = 'EPSG:4326'; xEl.value = b.dataset.x; yEl.value = b.dataset.y;
           window.portalBeacon?.trackAction(); renderSingle();
         }));
-        // Restore state from shareable URL query params (?crs=EPSG:4326&x=127.0276&y=37.4979)
-        const sp = new URLSearchParams(location.search);
+        // Read both new fragment links and older query links.
+        const sp = new URLSearchParams(location.hash.startsWith('#crs=') ? location.hash.slice(1) : location.search);
         if (sp.get('crs') && ['EPSG:4326','EPSG:5179','EPSG:5186','EPSG:3857'].includes(sp.get('crs'))) srcEl.value = sp.get('crs');
         if (sp.get('x') && Number.isFinite(Number(sp.get('x')))) xEl.value = sp.get('x');
         if (sp.get('y') && Number.isFinite(Number(sp.get('y')))) yEl.value = sp.get('y');
         const shareBtn = document.getElementById('shareStateBtn');
-        shareBtn?.addEventListener('click', () => {
-          const u = new URL(location.href);
-          u.searchParams.set('crs', srcEl.value);
-          u.searchParams.set('x', xEl.value);
-          u.searchParams.set('y', yEl.value);
-          history.replaceState(null, '', u.toString());
-          navigator.clipboard?.writeText(u.toString());
-          window.portalBeacon?.trackAction();
-          window.portalBeacon?.trackCopy();
-          shareBtn.textContent = '✓ 링크 복사됨!';
+        shareBtn?.addEventListener('click', async () => {
+          if (!xEl.value || !yEl.value) return;
+          // Keep coordinates in the fragment, outside HTTP requests and analytics.
+          const u = new URL(location.pathname, location.origin);
+          u.hash = new URLSearchParams({ crs: srcEl.value, x: xEl.value, y: yEl.value });
+          try {
+            await navigator.clipboard.writeText(u.href);
+            window.portalBeacon?.trackConversion('share_link_copied');
+            shareBtn.textContent = '링크 복사됨 ✓';
+          } catch { shareBtn.textContent = '복사 실패'; }
           setTimeout(() => (shareBtn.textContent = '🔗 결과 링크 복사'), 1400);
         });
         renderSingle();
@@ -304,6 +347,17 @@ SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.t
         // Batch CSV converter with CWE-1236 formula neutralization
         const neutralizeCsvCell = (v) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
         let lastCsv = '';
+        const download = document.getElementById('dlBatchBtn');
+        for (const id of ['batchInput', 'batchFrom', 'batchTo']) {
+          document.getElementById(id).addEventListener('input', () => {
+            lastCsv = '';
+            download.disabled = true;
+            document.getElementById('batchOut').textContent = '';
+            const status = document.getElementById('batchStatus');
+            status.className = 'status info';
+            status.textContent = '입력이 바뀌었습니다. 일괄 변환을 다시 실행하세요.';
+          });
+        }
         function runBatch() {
           const from = document.getElementById('batchFrom').value;
           const to = document.getElementById('batchTo').value;
@@ -312,34 +366,37 @@ SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.t
           const out = [`name,src_x,src_y,dst_x_${to.replace(':','_')},dst_y_${to.replace(':','_')}`];
           let ok = 0, skipped = 0;
           lines.forEach((line, idx) => {
-            const cols = line.split(',').map((s) => s.trim());
-            if (cols.length < 2) { skipped += 1; return; }
-            let name = `row_${idx + 1}`, sx, sy;
-            if (cols.length >= 3) { name = cols[0]; sx = Number(cols[1]); sy = Number(cols[2]); }
-            else { sx = Number(cols[0]); sy = Number(cols[1]); }
-            if (!Number.isFinite(sx) || !Number.isFinite(sy)) { if (idx > 0) skipped += 1; return; }
+            const cols = line.split(line.includes('\t') ? '\t' : ',').map(s => s.trim());
+            if (cols.length !== 2 && cols.length !== 3) { skipped++; return; }
+            const [a, b] = cols.slice(-2);
+            if (!idx && /^(x|lon|경도)$/i.test(a) && /^(y|lat|위도)$/i.test(b)) return;
+            const name = cols.length === 3 ? cols[0] : 'row_' + (idx + 1);
+            const sx = Number(a), sy = Number(b);
+            if (!a || !b || !Number.isFinite(sx) || !Number.isFinite(sy)) { skipped++; return; }
             const [dx, dy] = xform(sx, sy, from, to);
+            if (!Number.isFinite(dx) || !Number.isFinite(dy)) { skipped++; return; }
             out.push(`${neutralizeCsvCell(name)},${sx},${sy},${dx.toFixed(dec)},${dy.toFixed(dec)}`);
             ok += 1;
           });
-          lastCsv = out.join('\n');
+          lastCsv = ok ? out.join('\r\n') : '';
+          download.disabled = !ok;
           document.getElementById('batchOut').textContent = lastCsv;
           const st = document.getElementById('batchStatus');
           st.className = 'status ' + (ok > 0 ? 'ok' : 'warn');
-          st.textContent = ok > 0 ? `✓ ${ok}건 변환 완료 (${from} → ${to}, 스킵 ${skipped}건 · CSV 수식 주입 자동 중화)` : '유효한 숫자 좌표 행을 찾지 못했습니다.';
+          st.textContent = ok > 0 ? `✓ ${ok}건 변환 완료 (${from} → ${to}, 제외 ${skipped}건)` : '유효한 숫자 좌표 행을 찾지 못했습니다.';
         }
         document.getElementById('runBatchBtn').addEventListener('click', () => { window.portalBeacon?.trackAction(); runBatch(); });
-        document.getElementById('dlBatchBtn').addEventListener('click', () => {
-          if (!lastCsv) runBatch();
+        download.addEventListener('click', () => {
+          if (!lastCsv || download.disabled) return;
           window.portalBeacon?.trackAction();
           const blob = new Blob(['\uFEFF' + lastCsv], { type: 'text/csv;charset=utf-8' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
           a.download = 'converted-coordinates.csv';
           a.click();
-          URL.revokeObjectURL(a.href);
+          window.portalBeacon?.trackConversion('crs_csv_download');
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         });
-        runBatch();
       })();
     </script>
   </body>

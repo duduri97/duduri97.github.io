@@ -8,19 +8,19 @@
     <meta name="theme-color" content="#060b16" />
     <meta
       name="description"
-      content="서버 전송 없이 브라우저에서 무료로 쓰는 공간정보·백엔드 포털: 한국 좌표계 변환기(EPSG:4326·5179 UTM-K·5186 중부원점·3857), 레이어 자동완성·미리보기, HikariCP×PgBouncer 풀 계산기, Web Crypto AES-256-GCM, 2D/3D 디지털 트윈."
+      content="한국 좌표 변환, WKT 지도 확인, SQL 실행계획 진단을 설치 없이 브라우저에서 바로 해보세요."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="공간정보 · 백엔드 오픈 포털 — 한국 좌표계 변환기 · 3D 트윈 · HikariCP 풀 계산기" />
+    <meta property="og:title" content="무료 좌표 변환기와 GIS·백엔드 도구" />
     <meta
       property="og:description"
-      content="설치·서버 전송 없이 브라우저에서 바로 쓰는 한국 좌표계 변환기, 공간데이터 미리보기, HikariCP 풀 계산기, AES-256-GCM 인스펙터, 2D/3D 디지털 트윈 포털."
+      content="한국 좌표 변환, WKT 지도 확인, SQL 실행계획 진단을 설치 없이 브라우저에서 바로 해보세요."
     />
     <meta property="og:url" content="https://duduri97.github.io/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/" />
     <link rel="manifest" href="./manifest.json" />
-    <title>공간정보 · 백엔드 오픈 포털 — EPSG:5179·5186 변환기 · 3D 트윈 · HikariCP 풀 계산기</title>
+    <title>무료 좌표 변환기와 GIS·백엔드 도구</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -375,6 +375,19 @@
       .modal-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12.5px; margin-bottom: 14px; }
       .modal-kv div { background: rgba(15, 23, 42, 0.8); padding: 8px 10px; border-radius: 8px; }
       .modal-kv small { display: block; color: var(--muted); font-size: 11px; }
+      .batch-link { display:inline-flex; align-items:center; gap:12px; background:#7dd3fc; color:#082f49; font-size:14px; font-weight:700; padding:10px 15px; border-radius:9px; text-decoration:none; }
+      .batch-link:hover, .batch-link:focus-visible { background:#bae6fd; color:#082f49; }
+      .portal-hero h1, .portal-hero .lead { word-break:keep-all; }
+      #tab-crs .presets { width:100%; }
+      .hero-batch { display:none; }
+      @media (max-width:520px) {
+        .hero-batch { display:flex; justify-content:space-between; margin:14px 0; }
+        .portal-hero h1 em { display:block; }
+        .featured-grid,.board-grid,.out-grid { grid-template-columns:minmax(0,1fr); }
+        .portal-gnb-links { flex-wrap:nowrap; overflow-x:auto; max-width:100%; padding:4px 0; }
+        .portal-gnb a { flex:none; }
+        .portal-hero { padding:16px; }
+      }
     </style>
   </head>
   <body>
@@ -393,16 +406,16 @@
           <a href="./en/tools/crs-converter/">🇺🇸 EN</a>
           <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
-        <span class="portal-dwell" id="dwellBadge">세션 활성 0s · 동작 0</span>
+        <span class="portal-dwell" id="dwellBadge">화면 표시 0초 · 클릭 0</span>
       </nav>
       <!-- 1. Portal Hero Visual + Live Autocomplete Search + Hashtags -->
       <section class="portal-hero" aria-label="공간정보 통합검색">
-        <span class="pill">OPEN SPATIAL &amp; BACKEND PORTAL · 100% BROWSER-LOCAL</span>
-        <h1><em>공간정보</em>는 쉽게, <em>백엔드 도구</em>는 바로 쓰게</h1>
+        <span class="pill">설치 없이 브라우저에서 실행</span>
+        <h1><em>무료 좌표 변환기와</em> GIS·백엔드 도구</h1>
         <p class="lead">
-          설치나 서버 전송 없이 브라우저에서 즉시 실행하는 한국 좌표계 변환, 공간분석, 2D·3D 디지털 트윈,
-          HikariCP 커넥션 풀 계산기, Web Crypto AES-256-GCM 오픈 포털입니다.
+          서울시청 예시로 시작하거나 좌표를 입력하세요. 변환 결과를 누르면 값이 복사됩니다. 입력한 데이터는 브라우저에서만 처리합니다.
         </p>
+        <a class="batch-link hero-batch" href="./tools/crs-converter/#csv">엑셀 좌표 여러 줄 변환하기 <span aria-hidden="true">→</span></a>
         <div class="search-box">
           <input
             id="portalSearch"
@@ -444,7 +457,8 @@
 
         <div id="tab-crs" class="tab-panel active">
           <div class="widget-head">
-            <h2>즉시 한국 좌표계 변환 (결과 클릭 시 1클릭 복사)</h2>
+            <h2>좌표 한 쌍 변환</h2>
+            <a class="batch-link" href="./tools/crs-converter/#csv">엑셀 좌표 여러 줄 변환하기 <span aria-hidden="true">→</span></a>
             <div class="presets">
               <button type="button" class="preset-btn crs-preset" data-x="126.9780" data-y="37.5665">서울시청</button>
               <button type="button" class="preset-btn crs-preset" data-x="127.1112" data-y="37.4019">판교테크노밸리</button>
@@ -709,11 +723,12 @@
           box.type = 'button';
           box.className = 'out-box';
           box.innerHTML = `<div><small>${title}</small><code>${value}</code></div><span class="copy-tag">복사</span>`;
-          box.onclick = () => {
-            navigator.clipboard?.writeText(value);
-            window.portalBeacon?.trackAction();
-            window.portalBeacon?.trackCopy();
+          box.onclick = async () => {
             const tag = box.querySelector('.copy-tag');
+            try { await navigator.clipboard.writeText(value); }
+            catch { tag.textContent = '복사 실패'; return; }
+            window.portalBeacon?.trackAction();
+            if (box.closest('#tab-crs')) window.portalBeacon?.trackCopy();
             if (tag) { tag.textContent = '복사됨 ✓'; setTimeout(() => (tag.textContent = '복사'), 1200); }
           };
           return box;
@@ -974,6 +989,17 @@
         });
       })();
     </script>
-    <script src="./assets/portal-beacon.js"></script>
+    <script>
+      // Keep verification visits out of the live data when switching tools.
+      const mode = new URLSearchParams(location.search).get('analytics');
+      if (mode === 'test' || mode === 'off') {
+        for (const a of document.querySelectorAll('a[href*="tools/crs-converter/"]')) {
+          const next = new URL(a.href);
+          next.searchParams.set('analytics', mode);
+          a.href = next.href;
+        }
+      }
+    </script>
+    <script src="./assets/portal-beacon.js?v=20261214"></script>
   </body>
 </html>

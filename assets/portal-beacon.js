@@ -21,9 +21,15 @@
   let activeSec = 0;
   let actionCnt = 0;
   const dwellEl = document.getElementById('dwellBadge');
+  const converter = location.pathname === '/tools/crs-converter/';
+  const showTime = converter || location.pathname === '/';
   const isEn = document.documentElement.lang === 'en';
   function updateDwellHud() {
     if (!dwellEl) return;
+    if (showTime) {
+      dwellEl.textContent = '화면 표시 ' + activeSec + '초 · 클릭 ' + actionCnt + ' · Ctrl+K';
+      return;
+    }
     dwellEl.textContent = isEn
       ? `Active ${activeSec}s · Actions ${actionCnt} · Ctrl+K`
       : `세션 활성 ${activeSec}s · 동작 ${actionCnt} · Ctrl+K`;
@@ -151,7 +157,21 @@
     show();
   }
 
+  const outcomes = new Set();
   window.portalBeacon = {
+    trackConversion(event) {
+      if (!converter || !send || document.visibilityState !== 'visible') return;
+      if (!['crs_result_copied', 'crs_csv_download', 'share_link_copied'].includes(event)) return;
+      this.trackAction();
+      if (!outcomes.has(event)) {
+        outcomes.add(event);
+        send(event);
+      }
+      if (event !== 'share_link_copied' && !outcomes.has('crs_completed')) {
+        outcomes.add('crs_completed');
+        send('crs_completed');
+      }
+    },
     trackAction() {
       if (send && !firstActionSent && document.visibilityState === 'visible') {
         firstActionSent = true;
