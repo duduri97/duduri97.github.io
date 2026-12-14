@@ -1,8 +1,21 @@
 (function () {
   const ENDPOINT = 'https://portfolio-demo-analytics.duduri97-portfolio.workers.dev/event';
-  const SOURCES = new Set(['github', 'notion', 'blog', 'portfolio', 'geeknews']);
+  const SOURCES = new Set([
+    'github', 'notion', 'blog', 'portfolio', 'geeknews',
+    'google', 'naver', 'reddit', 'devto', 'okky',
+  ]);
   const ACTIVITY_WINDOW = 30000;
   const INTERVAL = 15000;
+
+  function detectSiteAndEntry(pathname) {
+    if (pathname.includes('/tools/crs-converter')) return { site: 'tools', entry: 'crs' };
+    if (pathname.includes('/tools/wkt-geojson')) return { site: 'tools', entry: 'wkt' };
+    if (pathname.includes('/tools/explain-analyzer')) return { site: 'tools', entry: 'explain' };
+    if (pathname.includes('/tools/hikaricp-calculator')) return { site: 'tools', entry: 'hikaricp' };
+    if (pathname.includes('/tools/geojson-qa')) return { site: 'tools', entry: 'geojson-qa' };
+    if (pathname.includes('/tools/crypto-blind-index')) return { site: 'tools', entry: 'crypto' };
+    return { site: 'portal', entry: 'default' };
+  }
 
   // === 1. Dwell & Action HUD ===
   let activeSec = 0;
@@ -40,6 +53,11 @@
       if (host === 'dudurian.tistory.com') return 'blog';
       if (host === 'news.hada.io') return 'geeknews';
       if (host === 'duduri97.github.io') return 'portfolio';
+      if (host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.google.co.kr')) return 'google';
+      if (host === 'naver.com' || host.endsWith('.naver.com')) return 'naver';
+      if (host === 'reddit.com' || host.endsWith('.reddit.com')) return 'reddit';
+      if (host === 'dev.to') return 'devto';
+      if (host === 'okky.kr' || host.endsWith('.okky.kr')) return 'okky';
     } catch {
       return 'other';
     }
@@ -55,6 +73,7 @@
   const dnt = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
 
   if (window.location.origin === 'https://duduri97.github.io' && mode !== 'off' && !dnt) {
+    const { site, entry } = detectSiteAndEntry(url.pathname);
     const source = detectSource(url, document.referrer);
     const environment = mode === 'test' ? 'test' : 'production';
     let openSent = false;
@@ -69,11 +88,11 @@
         fetch(ENDPOINT, {
           method: 'POST',
           body: JSON.stringify({
-            site: 'qa',
+            site,
             event,
             source,
             environment,
-            entry: 'default',
+            entry,
             scenario: 'none',
           }),
           credentials: 'omit',
