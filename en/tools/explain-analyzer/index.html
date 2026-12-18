@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
-    <meta name="theme-color" content="#060b16" />
+    <meta name="theme-color" content="#fafaf9" />
     <title>PostgreSQL EXPLAIN ANALYZE Visualizer &amp; Index Advisor — Free Client-Side Tool</title>
     <meta
       name="description"
@@ -20,11 +20,11 @@
     <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/explain-analyzer/" />
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/explain-analyzer/" />
     <link rel="manifest" href="../../../manifest.json" />
-    <link rel="stylesheet" href="../../../assets/tool-common.css" />
-    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218b" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css?v=20261218c" />
+    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218c" />
     <style>
-      .bar-track { width: 100%; height: 8px; background: rgba(148,163,184,.2); border-radius: 999px; overflow: hidden; margin-top: 4px; }
-      .bar-fill { height: 100%; background: #38bdf8; }
+      .bar-track { width: 100%; height: 8px; background: #f0efed; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+      .bar-fill { height: 100%; background: var(--accent); }
       .bar-fill.hot { background: #f43f5e; }
       .bar-fill.warm { background: #f59e0b; }
       .finding { border-left: 3px solid #f43f5e; padding: 8px 12px; margin-bottom: 8px; background: rgba(244,63,94,.1); border-radius: 0 8px 8px 0; font-size: 13px; }
@@ -64,15 +64,12 @@
           <nav class="tool-crumb" aria-label="Breadcrumb"></nav>
 
       <header class="hero">
-        <span class="pill">100% Client-Side · Zero Upload · PostgreSQL 16</span>
         <h1>PostgreSQL <em>EXPLAIN ANALYZE Visualizer</em></h1>
-        <p class="lead">
-          Paste <code>EXPLAIN (ANALYZE, BUFFERS)</code> text or <code>FORMAT JSON</code> privately in your browser to highlight <strong>Seq Scan bottlenecks, Filter waste, External Disk Sort spills, Row estimate skew, and Heap Fetches</strong> with actionable index &amp; Keyset SQL.
-        </p>
+        <p class="lead">Paste EXPLAIN ANALYZE output to see the slow nodes and how to fix them.</p>
       </header>
 
       <section class="card">
-        <h2>1. Paste Execution Plan</h2>
+        <h2>Paste a plan</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary sample-btn" data-sample="seq">Sample: Seq Scan + Disk Sort</button>
           <button type="button" class="btn secondary sample-btn" data-sample="good">Sample: Index Only Scan (0.24ms)</button>
@@ -82,7 +79,7 @@
       </section>
 
       <section class="card">
-        <h2>2. Bottleneck Diagnostics &amp; Tuning SQL</h2>
+        <h2>Slow spots and fixes</h2>
         <div class="out-grid" id="summaryGrid" style="margin-bottom:14px;"></div>
         <div id="findingsBox"></div>
         <table class="data-table">
@@ -99,7 +96,7 @@
         </div>
       </div>
     </div>
-    <script src="../../../assets/tool-shell.js?v=20261218b"></script>
+    <script src="../../../assets/tool-shell.js?v=20261218c"></script>
     <script src="../../../assets/portal-beacon.js"></script>
     <script>
       (function () {

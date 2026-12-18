@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
     <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
-    <meta name="theme-color" content="#060b16" />
+    <meta name="theme-color" content="#fafaf9" />
     <title>AES-256-GCM + HMAC Blind Index 암호화 시뮬레이터 — 개인정보 DB 암호화 패턴 테스트</title>
     <meta
       name="description"
@@ -17,8 +17,8 @@
     <meta property="og:url" content="https://duduri97.github.io/tools/crypto-blind-index/" />
     <meta property="og:image" content="https://raw.githubusercontent.com/duduri97/realtime-3d-twin/main/docs/preview-v160-subsurface.png" />
     <link rel="canonical" href="https://duduri97.github.io/tools/crypto-blind-index/" />
-    <link rel="stylesheet" href="../../assets/tool-common.css" />
-    <link rel="stylesheet" href="../../assets/tool-shell.css?v=20261218b" />
+    <link rel="stylesheet" href="../../assets/tool-common.css?v=20261218c" />
+    <link rel="stylesheet" href="../../assets/tool-shell.css?v=20261218c" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -78,16 +78,12 @@
           <nav class="tool-crumb" aria-label="현재 위치"></nav>
 
       <header class="hero">
-        <span class="pill">Web Crypto API (SubtleCrypto) · 100% 브라우저 로컬</span>
-        <h1>AES-256-GCM + <em>HMAC Blind Index 시뮬레이터</em></h1>
-        <p class="lead">
-          이메일·전화번호 등 개인정보(PII)를 DB에 저장할 때 <strong>매번 다른 암호문(96-bit 랜덤 IV)</strong>으로 기밀성을 확보하면서,
-          <strong>HMAC-SHA256 Blind Index</strong>로 <code>O(1) UNIQUE</code> 검색을 유지하고 <strong>1-byte 변조 시 복호화를 즉시 거부</strong>하는 패턴을 직접 검증하세요.
-        </p>
+        <h1>AES-256-GCM <em>암호화 체험</em></h1>
+        <p class="lead">개인정보를 암호화하고, 검색용 해시로 다시 찾는 방식을 브라우저에서 바로 해 봐요.</p>
       </header>
 
       <section class="card">
-        <h2>① 실시간 암복호화 · IV 회전 · 변조 차단 테스트</h2>
+        <h2>암호화해 보기</h2>
         <div class="inputs">
           <label>평문 (예: 이메일 / 식별자)<input id="cPlain" type="text" value="engineer@example.com" /></label>
           <label>Key Version Tag<input id="cKid" type="text" value="k1" /></label>
@@ -102,7 +98,7 @@
       </section>
 
       <section class="card">
-        <h2>② 실무 DB 스키마 & Spring Boot 적용 패턴</h2>
+        <h2>DB와 Spring에 적용하기</h2>
         <pre class="code-block">-- PostgreSQL 단일 통합 계정 테이블 (암호문 + Blind Index 분리)
 CREATE TABLE auth_accounts (
   account_id       UUID PRIMARY KEY,
@@ -114,7 +110,7 @@ CREATE TABLE auth_accounts (
       </section>
 
       <section class="card faq-list">
-        <h2>개인정보 암복호화 설계 FAQ</h2>
+        <h2>자주 묻는 질문</h2>
         <details open>
           <summary>단순 SHA-256 해시 대신 HMAC-SHA256을 Blind Index에 쓰는 이유는?</summary>
           <p>단순 SHA-256은 DB가 유출되었을 때 레인보우 테이블이나 사전 공격으로 이메일·전화번호를 역추적할 수 있습니다. 서버 KMS/환경변수에만 보관하는 별도 비밀 키(pepper)로 <code>HMAC-SHA256</code>을 계산해야 오프라인 추측 공격을 방어할 수 있습니다.</p>
@@ -126,7 +122,7 @@ CREATE TABLE auth_accounts (
       </section>
 
       <section class="card">
-        <h2>연계 보안 · 백엔드 구현</h2>
+        <h2>다른 도구</h2>
         <div class="related-grid">
           <a class="related-link" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">
             <strong>🛡️ spatial-openapi-sdk (Java 21 JCA)</strong>
@@ -149,7 +145,7 @@ CREATE TABLE auth_accounts (
         </div>
       </div>
     </div>
-    <script src="../../assets/tool-shell.js?v=20261218b"></script>
+    <script src="../../assets/tool-shell.js?v=20261218c"></script>
     <script src="../../assets/portal-beacon.js"></script>
     <script>
       (function () {

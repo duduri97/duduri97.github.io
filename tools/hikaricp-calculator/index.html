@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
     <meta name="naver-site-verification" content="60a0e1d2722c16d59fa918e72c266d439f15709c" />
-    <meta name="theme-color" content="#060b16" />
+    <meta name="theme-color" content="#fafaf9" />
     <title>HikariCP × PgBouncer 커넥션 풀 계산기 — Spring Boot · PostgreSQL max_connections 진단</title>
     <meta
       name="description"
@@ -21,8 +21,8 @@
     <link rel="alternate" hreflang="en" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/hikaricp-calculator/" />
     <link rel="manifest" href="../../manifest.json" />
-    <link rel="stylesheet" href="../../assets/tool-common.css" />
-    <link rel="stylesheet" href="../../assets/tool-shell.css?v=20261218b" />
+    <link rel="stylesheet" href="../../assets/tool-common.css?v=20261218c" />
+    <link rel="stylesheet" href="../../assets/tool-shell.css?v=20261218c" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -83,16 +83,12 @@
           <nav class="tool-crumb" aria-label="현재 위치"></nav>
 
       <header class="hero">
-        <span class="pill">Spring Boot · HikariCP · PostgreSQL 16 · PgBouncer</span>
-        <h1>HikariCP × PgBouncer <em>커넥션 풀 사이징 계산기</em></h1>
-        <p class="lead">
-          Little's Law(<code>L = λ × W</code>)를 바탕으로 인스턴스 수·피크 RPS·평균 쿼리 응답시간·DB <code>max_connections</code>를 입력하면
-          풀 포화 위험과 권장 <code>maximum-pool-size</code>, <code>application.yml</code> 및 <code>pgbouncer.ini</code> 설정을 즉시 생성합니다.
-        </p>
+        <h1>커넥션 풀 <em>계산기</em></h1>
+        <p class="lead">트래픽과 DB 한도를 넣으면 HikariCP·PgBouncer 설정을 계산해 줘요.</p>
       </header>
 
       <section class="card">
-        <h2>① 트래픽 · DB 파라미터 입력</h2>
+        <h2>값 넣기</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary preset-btn" data-inst="6" data-pool="20" data-rps="420" data-ms="45" data-max="100" data-cpu="8">포화 장애 사례 (6 WAS × 20)</button>
           <button type="button" class="btn secondary preset-btn" data-inst="4" data-pool="15" data-rps="180" data-ms="25" data-max="150" data-cpu="8">안정 운영 (4 WAS × 15)</button>
@@ -112,7 +108,7 @@
       </section>
 
       <section class="card">
-        <h2>② 자동 생성 설정 스니펫 (Spring Boot YAML / PgBouncer)</h2>
+        <h2>만들어진 설정</h2>
         <div class="btn-row">
           <button type="button" class="btn" id="copyYamlBtn">YAML 설정 복사</button>
           <button type="button" class="btn secondary" id="copyPgbBtn">pgbouncer.ini 복사</button>
@@ -122,7 +118,7 @@
       </section>
 
       <section class="card faq-list">
-        <h2>실무 커넥션 풀 튜닝 FAQ</h2>
+        <h2>자주 묻는 질문</h2>
         <details open>
           <summary>HikariCP 공식 공식 <code>(core_count * 2) + effective_spindle_count</code>와 어떻게 함께 쓰나요?</summary>
           <p>HikariCP 공식 공식은 DB 서버가 경합 없이 처리할 수 있는 최적 활성 물리 커넥션 상한(예: 8코어 SSD ≈ 17~20)을 알려주고, Little's Law는 서비스 피크 RPS 기준 필요한 최소 동시 커넥션 수를 알려줍니다. 멀티 WAS 합계가 DB 상한을 넘으면 PgBouncer로 물리 커넥션을 제어해야 합니다.</p>
@@ -134,7 +130,7 @@
       </section>
 
       <section class="card">
-        <h2>연계 백엔드 · SRE 프로젝트</h2>
+        <h2>다른 도구</h2>
         <div class="related-grid">
           <a class="related-link" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">
             <strong>⚡ sql-tuning-lab (PostgreSQL 16 CI)</strong>
@@ -157,7 +153,7 @@
         </div>
       </div>
     </div>
-    <script src="../../assets/tool-shell.js?v=20261218b"></script>
+    <script src="../../assets/tool-shell.js?v=20261218c"></script>
     <script src="../../assets/portal-beacon.js"></script>
     <script>
       (function () {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
-    <meta name="theme-color" content="#060b16" />
+    <meta name="theme-color" content="#fafaf9" />
     <title>Korean CRS Coordinate Converter (EPSG:5179 UTM-K · EPSG:5186 ↔ WGS84 4326) — Free Online</title>
     <meta
       name="description"
@@ -20,8 +20,8 @@
     <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/crs-converter/" />
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/crs-converter/" />
     <link rel="manifest" href="../../../manifest.json" />
-    <link rel="stylesheet" href="../../../assets/tool-common.css" />
-    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218b" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css?v=20261218c" />
+    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218c" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -71,15 +71,12 @@
           <nav class="tool-crumb" aria-label="Breadcrumb"></nav>
 
       <header class="hero">
-        <span class="pill">100% Client-Side · Zero Server Upload · GRS80 TM</span>
         <h1>Korean CRS Converter <em>EPSG:5179 · 5186 ↔ WGS84</em></h1>
-        <p class="lead">
-          Convert coordinates between <code>EPSG:4326</code> (WGS84), <code>EPSG:5179</code> (UTM-K), <code>EPSG:5186</code> (Korea 2000 Central Belt 2010), and <code>EPSG:3857</code> (Web Mercator) directly in your browser. Share results via URL or batch-convert CSV safely.
-        </p>
+        <p class="lead">Convert Korean EPSG:5179 / 5186 coordinates to and from WGS84. Click a result to copy it.</p>
       </header>
 
       <section class="card">
-        <h2>1. Instant Single-Point Conversion (Click to Copy)</h2>
+        <h2>Single point</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary preset-btn" data-x="126.9780" data-y="37.5665">Seoul City Hall</button>
           <button type="button" class="btn secondary preset-btn" data-x="127.0276" data-y="37.4979">Gangnam</button>
@@ -105,7 +102,7 @@
       </section>
 
       <section class="card">
-        <h2>2. Batch CSV Converter (CWE-1236 Formula Neutralized)</h2>
+        <h2>Batch CSV</h2>
         <div class="inputs">
           <label>From CRS
             <select id="batchFrom">
@@ -142,7 +139,7 @@ Pangyo,127.1112,37.3948</textarea>
         </div>
       </div>
     </div>
-    <script src="../../../assets/tool-shell.js?v=20261218b"></script>
+    <script src="../../../assets/tool-shell.js?v=20261218c"></script>
     <script src="../../../assets/portal-beacon.js"></script>
     <script>
       (function () {

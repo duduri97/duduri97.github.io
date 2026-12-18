@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="SnY1Fao-twtmVrVWYhne3aiqNzlOgWesVvHtd8yV1r4" />
-    <meta name="theme-color" content="#060b16" />
+    <meta name="theme-color" content="#fafaf9" />
     <title>WKT ↔ GeoJSON Interactive Map Editor &amp; PostGIS Viewer — Free Online</title>
     <meta
       name="description"
@@ -20,13 +20,13 @@
     <link rel="alternate" hreflang="ko" href="https://duduri97.github.io/tools/wkt-geojson/" />
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/wkt-geojson/" />
     <link rel="manifest" href="../../../manifest.json" />
-    <link rel="stylesheet" href="../../../assets/tool-common.css" />
-    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218b" />
+    <link rel="stylesheet" href="../../../assets/tool-common.css?v=20261218c" />
+    <link rel="stylesheet" href="../../../assets/tool-shell.css?v=20261218c" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
     <style>
       .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-      #mapStage { width: 100%; height: 360px; border-radius: 12px; border: 1px solid rgba(56,189,248,0.4); background: #0b1326; z-index: 1; }
-      .mode-chip.active { background: #0ea5e9; color: #082f49; border-color: #38bdf8; }
+      #mapStage { width: 100%; height: 360px; border-radius: 12px; border: 1px solid var(--border); background: #f0efed; z-index: 1; }
+      .mode-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
       .osm-dark { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88); }
     </style>
     <script type="application/ld+json">
@@ -62,15 +62,12 @@
           <nav class="tool-crumb" aria-label="Breadcrumb"></nav>
 
       <header class="hero">
-        <span class="pill">Interactive Map Drawing · 100% Client-Side · PostGIS SQL</span>
         <h1>WKT ↔ GeoJSON <em>Interactive Map Editor</em></h1>
-        <p class="lead">
-          Draw <code>POLYGON</code>, <code>LINESTRING</code>, or <code>POINT</code> geometries directly on a live map—or paste WKT/GeoJSON—to inspect topology, BBox, and PostGIS <code>ST_GeomFromText</code> / <code>ST_MakeValid</code> SQL instantly.
-        </p>
+        <p class="lead">Draw on the map or paste geometry to convert between WKT, GeoJSON and PostGIS SQL.</p>
       </header>
 
       <section class="card">
-        <h2>1. Interactive Map Canvas</h2>
+        <h2>Draw on the map</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary mode-chip active" data-mode="VIEW">👁 View</button>
           <button type="button" class="btn secondary mode-chip" data-mode="POLYGON">⬟ Draw Polygon</button>
@@ -86,7 +83,7 @@
       </section>
 
       <section class="card">
-        <h2>2. Bidirectional WKT ↔ GeoJSON &amp; PostGIS SQL</h2>
+        <h2>WKT ↔ GeoJSON</h2>
         <div class="btn-row">
           <button type="button" class="btn secondary sample-btn" data-sample="polygon">Sample POLYGON</button>
           <button type="button" class="btn secondary sample-btn" data-sample="bowtie">Self-Intersecting Bow-Tie</button>
@@ -109,7 +106,7 @@
       </div>
     </div>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="../../../assets/tool-shell.js?v=20261218b"></script>
+    <script src="../../../assets/tool-shell.js?v=20261218c"></script>
     <script src="../../../assets/portal-beacon.js"></script>
     <script>
       (function () {
