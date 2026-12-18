@@ -209,7 +209,8 @@
 
   // === 3. Global Ctrl+K / Cmd+K Quick Command Palette (IT-Tools inspired) ===
   const ITEMS = [
-    { icon: '🏠', title: '포털 홈 (Open Spatial Portal)', keys: 'home portal 포털 홈', href: '/' },
+    { icon: '🏠', title: '홈 (duduri97)', keys: 'home portal 포털 홈 duduri97', href: '/' },
+    { icon: '🗺️', title: '2D·3D 지도 뷰어 (OpenLayers · CesiumJS)', keys: 'spatial-map-viewer map viewer cesium openlayers 2d 3d 지도 뷰어', href: '/spatial-map-viewer/?from=portfolio' },
     { icon: '🧭', title: '한국 좌표계 변환기 (EPSG:5179 · 5186 ↔ WGS84)', keys: 'crs epsg 5179 5186 4326 3857 좌표 변환 csv', href: '/tools/crs-converter/' },
     { icon: '📐', title: 'WKT ↔ GeoJSON 변환기 & PostGIS 미리보기', keys: 'wkt geojson polygon postgis st_geomfromtext 도형', href: '/tools/wkt-geojson/' },
     { icon: '📈', title: 'PostgreSQL EXPLAIN ANALYZE 실행계획 진단기', keys: 'postgres explain analyze sql seq scan index brin 튜닝', href: '/tools/explain-analyzer/' },
