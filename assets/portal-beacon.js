@@ -86,8 +86,17 @@
   const url = new URL(window.location.href);
   const mode = url.searchParams.get('analytics');
   const dnt = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  // The owner opens any page once with ?analytics=off; this browser then stays out of the counts until ?analytics=on.
+  let optedOut = mode === 'off';
+  try {
+    if (mode === 'off') localStorage.setItem('portfolio-analytics-opt-out', '1');
+    if (mode === 'on') localStorage.removeItem('portfolio-analytics-opt-out');
+    optedOut = optedOut || (mode !== 'test' && localStorage.getItem('portfolio-analytics-opt-out') === '1');
+  } catch {
+    /* storage blocked: only the URL switch applies */
+  }
 
-  if (window.location.origin === 'https://duduri97.github.io' && mode !== 'off' && !dnt) {
+  if (window.location.origin === 'https://duduri97.github.io' && !optedOut && !dnt) {
     const { site, entry } = detectSiteAndEntry(url.pathname);
     const source = detectSource(url, document.referrer);
     const environment = mode === 'test' ? 'test' : 'production';
