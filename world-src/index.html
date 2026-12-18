@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>포트폴리오 월드 — duduri97</title>
+    <meta name="description" content="작은 측량 로봇이 되어 섬을 걸어 다니며 duduri97의 프로젝트 5개를 둘러보는 3D 월드. WASD로 걷고, 건물 앞에 서면 프로젝트 카드가 열립니다. 섬과 건물은 모두 코드로 만든 가상 데이터입니다." />
+    <meta name="theme-color" content="#d4eaf7" />
+    <link rel="canonical" href="https://duduri97.github.io/world/" />
+    <meta property="og:title" content="포트폴리오 월드 — duduri97" />
+    <meta property="og:description" content="WASD로 섬을 걸으며 지도·3D·데이터 프로젝트 5개를 둘러보세요." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://duduri97.github.io/world/" />
+    <meta property="og:image" content="https://duduri97.github.io/assets/cards/world.webp" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>d</text></svg>" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous" />
+  </head>
+  <body>
+    <header class="d-bar" id="bar">
+      <div class="d-bar-left">
+        <a class="d-logo" href="https://duduri97.github.io/#projects" aria-label="duduri97 홈으로"><i aria-hidden="true">d</i>duduri97</a>
+        <span class="d-sep" aria-hidden="true">/</span>
+        <span class="d-title">포트폴리오 월드</span>
+      </div>
+      <nav class="d-bar-right" aria-label="포트폴리오 이동">
+        <details class="d-menu" id="d-menu">
+          <summary>다른 데모</summary>
+          <div class="d-drop">
+            <a href="https://duduri97.github.io/">🏠 홈</a>
+            <a href="https://duduri97.github.io/world/" aria-current="page">🌏 포트폴리오 월드<small>NEW</small></a>
+            <a href="https://duduri97.github.io/spatial-map-viewer/">🗺️ 2D·3D 지도 뷰어</a>
+            <a href="https://duduri97.github.io/realtime-3d-twin/">🏙️ 3D 디지털 트윈</a>
+            <a href="https://duduri97.github.io/spatial-data-qa/">✅ 공간데이터 QA</a>
+            <a href="https://duduri97.github.io/#tools">🧰 작은 도구</a>
+          </div>
+        </details>
+        <a class="d-link d-hide-sm" href="https://github.com/duduri97/duduri97.github.io/tree/main/world-src" target="_blank" rel="noreferrer">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="stage" aria-label="포트폴리오 월드 3D 화면">
+      <canvas id="world" tabindex="0" aria-label="3D 섬. WASD 또는 방향키로 걷고, 끌어서 시점을 돌립니다."></canvas>
+      <div id="labels" aria-hidden="true"></div>
+
+      <section class="hud-quest" id="quest" aria-label="둘러본 프로젝트" hidden>
+        <div class="quest-head"><span class="d-label">Portfolio · World</span><strong>프로젝트 5곳 둘러보기 <b id="quest-count">0/5</b></strong></div>
+        <ol class="quest-list" id="quest-list"></ol>
+      </section>
+
+      <div class="hud-map" id="minimap-wrap" hidden>
+        <canvas id="minimap" width="360" height="360" aria-label="미니맵. 번호를 누르면 그곳으로 걸어갑니다."></canvas>
+        <span class="map-n" aria-hidden="true">N</span>
+      </div>
+
+      <section class="hud-card" id="card" aria-live="polite" hidden></section>
+
+      <div class="hud-help" id="help" hidden>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 걷기</span>
+        <span><kbd>R</kbd> 달리기</span>
+        <span><kbd>Space</kbd> 점프</span>
+        <span>끌기 시점 · 땅 클릭 이동</span>
+      </div>
+
+      <div class="touch" id="touch" hidden>
+        <div class="joy" id="joy" aria-label="이동 조이스틱"><span id="joy-knob"></span></div>
+        <div class="touch-btns">
+          <button type="button" id="btn-run" aria-pressed="false">달리기</button>
+          <button type="button" id="btn-jump">점프</button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" role="status" hidden></div>
+
+      <section class="intro" id="intro">
+        <div class="intro-card">
+          <span class="d-label">duduri97 · Portfolio World</span>
+          <h1>포트폴리오 월드</h1>
+          <p>작은 측량 로봇이 되어 섬을 걸어 보세요. 건물 5곳이 제 프로젝트예요. 앞에 서면 카드가 열립니다.</p>
+          <ul class="intro-keys">
+            <li><kbd>WASD</kbd> 걷기</li>
+            <li><kbd>R</kbd> 달리기</li>
+            <li><kbd>Space</kbd> 점프</li>
+            <li>끌어서 시점</li>
+          </ul>
+          <div class="intro-actions">
+            <button type="button" class="btn-primary" id="enter" disabled>불러오는 중…</button>
+            <a class="btn-ghost" href="https://duduri97.github.io/#projects">목록으로 보기</a>
+          </div>
+          <small class="intro-note">섬·건물·지형은 모두 코드로 만든 가상 데이터입니다. 2D·3D 지도 뷰어와 같은 섬이에요.</small>
+        </div>
+      </section>
+
+      <section class="nogl" id="nogl" hidden>
+        <div class="intro-card">
+          <h1>3D를 열 수 없어요</h1>
+          <p>이 브라우저에서 WebGL을 쓸 수 없습니다. 프로젝트는 목록에서 볼 수 있어요.</p>
+          <div class="intro-actions"><a class="btn-primary" href="https://duduri97.github.io/#projects">프로젝트 목록</a></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+    <script src="https://duduri97.github.io/assets/portal-beacon.js?v=20261218c" defer></script>
+  </body>
+</html>

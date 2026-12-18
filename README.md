@@ -30,6 +30,7 @@ Press **`Ctrl + K`** (`⌘ + K` on macOS) on any page to jump instantly between 
 
 | Application | Highlights | Live Demo | Source Repo |
 | :--- | :--- | :---: | :---: |
+| **🌏 Portfolio World** | Walkable Three.js island (WASD · click-to-move · touch joystick): stand in front of 5 landmark buildings to open each project card; seeded sample island shared with the 2D·3D map viewer, source in [`world-src/`](./world-src) | [**Launch**](https://duduri97.github.io/world/?from=github) | this repo |
 | **🧊 Realtime 2D/3D Digital Twin** | Three.js `InstancedMesh` (`10,000` nodes in 1 draw call), `dFdx/dFdy` white-massing GLSL shader, bidirectional 2D↔3D camera sync, `EPSG:5186` subsurface cross-section, and 2-pass BFS underground pipe valve isolation simulator | [**Launch**](https://duduri97.github.io/realtime-3d-twin/?from=github#preset=subsurface) | [`realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) |
 | **🗺️ PostGIS Spatial QA Console** | `ST_IsValidDetail` topology error map, 1-click `ST_MakeValid` repair (`+59.1%` Web Mercator area distortion fix via `EPSG:5186`), optimistic locking (`409`), and 4-CRS map-click picker | [**Launch**](https://duduri97.github.io/spatial-data-qa/?from=github) | [`spatial-data-qa`](https://github.com/duduri97/spatial-data-qa) |
 

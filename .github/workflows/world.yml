@@ -1,0 +1,45 @@
+name: World
+
+on:
+  push:
+    branches: [main]
+    paths: ['world-src/**', 'world/**', '.github/workflows/world.yml']
+  pull_request:
+    paths: ['world-src/**', 'world/**', '.github/workflows/world.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: world-src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: world-src/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Playwright smoke (enter, walk, card, mobile)
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          READY=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 0.5
+          done
+          test "$READY" -eq 1
+          node e2e/smoke.mjs

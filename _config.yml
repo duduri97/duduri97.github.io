@@ -1,0 +1,4 @@
+# GitHub Pages builds this repo with Jekyll. The world's Vite source is not a page:
+# only its build output in /world is published.
+exclude:
+  - world-src
