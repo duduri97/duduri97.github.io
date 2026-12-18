@@ -1,7 +1,7 @@
 /**
  * Walking, running and jumping on the island: plain math so it is unit-tested without WebGL.
  */
-import { heightAt, insideCoast, type Box } from './island';
+import { heightAt, landMargin, pondInside, type Box } from './island';
 
 export const WALK_SPEED = 9;
 export const RUN_SPEED = 19;
@@ -70,9 +70,14 @@ export function hitsBox(x: number, z: number, r: number, b: Box): boolean {
   return dx * dx + dz * dz < r * r;
 }
 
-export function blocked(x: number, z: number, index: BoxIndex): boolean {
-  if (insideCoast(x, z) < SHORE_MARGIN) return true;
-  return index.near(x, z, RADIUS + 1).some((b) => hitsBox(x, z, RADIUS, b));
+/** Water (sea or the village pond) keeps the walker out. */
+export function wet(x: number, z: number): boolean {
+  return landMargin(x, z) < SHORE_MARGIN || pondInside(x, z) > -0.8;
+}
+
+export function blocked(x: number, z: number, index: BoxIndex, r = RADIUS): boolean {
+  if (wet(x, z)) return true;
+  return index.near(x, z, r + 1).some((b) => hitsBox(x, z, r, b));
 }
 
 export function createPlayer(x: number, z: number): PlayerState {

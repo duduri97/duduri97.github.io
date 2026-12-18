@@ -32,9 +32,11 @@ try {
   await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await page.waitForSelector('#enter:not([disabled])');
   if (!(await page.isVisible('#intro'))) fail('intro screen is not shown');
+  await page.click('.pick-item[data-char="cat"]');
   await page.click('#enter');
   if (await page.isVisible('#intro')) fail('intro did not close');
-  console.log('PASS enter');
+  if ((await page.evaluate(() => window.__world.character())) !== 'cat') fail('character choice not applied');
+  console.log('PASS pick a character and enter');
 
   const start = await page.evaluate(() => window.__world.player());
   await page.keyboard.down('KeyW');
@@ -75,6 +77,70 @@ try {
   }
   await page.waitForFunction(() => document.getElementById('toast')?.textContent?.includes('모두'), null, { timeout: 10000 });
   console.log('PASS all five landmarks visited');
+
+  // Scooter: hop on with E, ride forward, hop off.
+  const wait = (ms) => page.waitForTimeout(ms);
+  await page.evaluate(() => window.__world.warpTo(-5, 31));
+  await wait(300);
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__world.riding(), null, { timeout: 5000 });
+  const r0 = await page.evaluate(() => window.__world.player());
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction((p) => Math.hypot(window.__world.player().x - p.x, window.__world.player().z - p.z) > 8, r0, { timeout: 30000 });
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => !window.__world.riding(), null, { timeout: 5000 });
+  console.log('PASS ride the scooter and step off');
+
+  // Talk to a villager.
+  await page.evaluate(() => window.__world.warpTo(11, 22));
+  await wait(300);
+  await page.keyboard.press('KeyE');
+  await page.waitForSelector('#talk:not([hidden])', { timeout: 5000 });
+  if (!(await page.textContent('#talk-name'))?.includes('또롱')) fail('wrong villager');
+  await page.keyboard.press('Escape');
+  console.log('PASS talk to a villager');
+
+  // Pick up a coin.
+  const c0 = await page.evaluate(() => window.__world.coins());
+  await page.evaluate(() => window.__world.warpTo(...window.__world.nextCoin()));
+  await page.waitForFunction((n) => window.__world.coins() === n + 1, c0, { timeout: 5000 });
+  if (!(await page.textContent('#coin-count'))?.includes(`${c0 + 1}/30`)) fail('coin counter');
+  console.log('PASS pick up a coin');
+
+  // Delivery mission: start at the marker, arrive at the lookout.
+  await page.evaluate(() => window.__world.warpTo(-43, 36));
+  await wait(300);
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__world.mission() === 'delivery', null, { timeout: 5000 });
+  await page.waitForSelector('#run:not([hidden])');
+  await page.evaluate(() => window.__world.warp('map'));
+  await page.waitForFunction(() => window.__world.mission() === null, null, { timeout: 5000 });
+  if (!(await page.textContent('#side-list'))?.includes('★')) fail('mission stars not shown');
+  console.log('PASS delivery mission with stars');
+
+  // Big map opens with M and closes with Escape.
+  await page.keyboard.press('KeyM');
+  await page.waitForSelector('#bigmap:not([hidden])');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#bigmap', { state: 'hidden' });
+  console.log('PASS big map');
+
+  // Over the bridge into the hanok village, then lanterns at dusk.
+  await page.evaluate(() => window.__world.warpTo(0, 470));
+  await page.waitForFunction(() => window.__world.region() === '돌다리', null, { timeout: 5000 });
+  await page.evaluate(() => window.__world.warpTo(6, 546));
+  await wait(300);
+  if ((await page.evaluate(() => window.__world.region())) !== '한옥 마을') fail('village region');
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__world.mission() === 'lanterns', null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__world.night() > 0.5, null, { timeout: 30000 });
+  console.log('PASS hanok village and nightfall for the lantern mission');
+  if (process.env.E2E_SHOTS) {
+    await page.evaluate(() => window.__world.warpTo(3, 600));
+    await wait(2500);
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/village-night.png` });
+  }
   await page.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -83,9 +149,17 @@ try {
   await phone.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await phone.click('#enter');
   if (!(await phone.isVisible('#joy'))) fail('touch joystick is not shown on a phone');
+  await phone.evaluate(() => window.__world.warpTo(-5, 31));
+  await phone.waitForSelector('#btn-act:not([hidden])', { timeout: 5000 });
+  await phone.tap('#btn-act');
+  await phone.waitForFunction(() => window.__world.riding(), null, { timeout: 5000 });
+  if (process.env.E2E_SHOTS) {
+    await phone.waitForTimeout(1500);
+    await phone.screenshot({ path: `${process.env.E2E_SHOTS}/phone-ride.png` });
+  }
   const width = await phone.evaluate(() => document.documentElement.scrollWidth);
   if (width > 390) fail(`horizontal overflow ${width}`);
-  console.log('PASS mobile joystick and no overflow');
+  console.log('PASS mobile joystick, ride button and no overflow');
   await phone.close();
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);

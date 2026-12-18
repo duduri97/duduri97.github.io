@@ -44,18 +44,88 @@ export function insideCoast(x: number, z: number): number {
   return coastDistance(x, z) - Math.hypot(x, z);
 }
 
-/** Ground height in world units. The sample terrain is in metres; land falls below the sea past the coast. */
-export function heightAt(x: number, z: number): number {
-  const [e, n] = worldToMetres(x, z);
-  const [lon, lat] = toLonLat(e, n);
-  const land = sampleTerrainHeight(lon, lat) / SCALE;
-  const inside = insideCoast(x, z);
-  // Beach: a soft shelf over the last few units, then a drop to the sea floor.
+/** Beach shelf over the last few units of land, then a drop to the sea floor. */
+function shore(land: number, inside: number): number {
   const beach = Math.min(1, Math.max(0, inside / 14));
   const shelf = 0.25 + beach * 0.35;
   const ground = Math.max(land, shelf) * beach + (1 - beach) * shelf;
   if (inside >= 0) return ground;
   return Math.max(-4, SEA_LEVEL - 0.1 + inside * 0.35);
+}
+
+/** Ground height of the main (city) island alone. The sample terrain is in metres. */
+export function mainHeightAt(x: number, z: number): number {
+  const [e, n] = worldToMetres(x, z);
+  const [lon, lat] = toLonLat(e, n);
+  return shore(sampleTerrainHeight(lon, lat) / SCALE, insideCoast(x, z));
+}
+
+/* ------------------------------------------------------ hanok village island */
+
+/** Centre of the small island south of the city, home of the hanok village. */
+export const HANOK = { x: 0, z: 668 } as const;
+export function hanokCoast(theta: number): number {
+  return 152 + 16 * Math.sin(3 * theta + 1.1) + 9 * Math.sin(5 * theta + 0.4);
+}
+/** Positive inside the village island, negative over the sea (world units). */
+export function insideHanok(x: number, z: number): number {
+  const dx = x - HANOK.x;
+  const dz = z - HANOK.z;
+  return hanokCoast(Math.atan2(-dz, dx)) - Math.hypot(dx, dz);
+}
+/** A low wooded hill behind the village (south), like a village sheltered by its back hill. */
+export const BACK_HILL = { x: 30, z: 770, h: 13, r: 38 } as const;
+/** Lotus pond on the west side of the village. */
+export const POND = { x: -60, z: 665, rx: 17, rz: 12 } as const;
+/** Positive inside the pond, by roughly that many units. */
+export function pondInside(x: number, z: number): number {
+  const k = Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
+  return (1 - k) * Math.min(POND.rx, POND.rz);
+}
+export function hanokHeightAt(x: number, z: number): number {
+  const d2 = (x - BACK_HILL.x) ** 2 + (z - BACK_HILL.z) ** 2;
+  const land = 1 + BACK_HILL.h * Math.exp(-d2 / (2 * BACK_HILL.r * BACK_HILL.r));
+  const pond = pondInside(x, z);
+  const dip = pond > -1 ? Math.min(1, (pond + 1) / 3) * 0.9 : 0;
+  return shore(land, insideHanok(x, z)) - dip;
+}
+
+/** Stone bridge from the city's south shore to the village gate. */
+export const BRIDGE = { x: 0, z0: 398, z1: 532, half: 6.5 } as const;
+/** Positive on the bridge deck by how far from its edge; -Infinity off its span. */
+export function bridgeInside(x: number, z: number): number {
+  if (z < BRIDGE.z0 || z > BRIDGE.z1) return -Infinity;
+  return BRIDGE.half - Math.abs(x - BRIDGE.x);
+}
+const DECK_START = mainHeightAt(BRIDGE.x, BRIDGE.z0);
+const DECK_END = hanokHeightAt(BRIDGE.x, BRIDGE.z1);
+export function deckHeight(z: number): number {
+  const t = Math.min(1, Math.max(0, (z - BRIDGE.z0) / (BRIDGE.z1 - BRIDGE.z0)));
+  return DECK_START + (DECK_END - DECK_START) * t + 2.4 * Math.sin(Math.PI * t);
+}
+
+/** How far inside walkable land (either island or the bridge) a point is; negative over water. */
+export function landMargin(x: number, z: number): number {
+  return Math.max(insideCoast(x, z), insideHanok(x, z), bridgeInside(x, z));
+}
+
+/** Ground height in world units: the bridge deck, the village island or the city island. */
+export function heightAt(x: number, z: number): number {
+  if (bridgeInside(x, z) > -1.5) return deckHeight(z);
+  if (insideHanok(x, z) > insideCoast(x, z)) return hanokHeightAt(x, z);
+  return mainHeightAt(x, z);
+}
+
+export type Region = '프로젝트 캠퍼스' | '샘플시 도심' | '전망 언덕' | '바닷가' | '돌다리' | '한옥 마을' | '바다';
+export function regionAt(x: number, z: number): Region {
+  if (bridgeInside(x, z) > 0) return '돌다리';
+  if (insideHanok(x, z) > 0) return '한옥 마을';
+  if (insideCoast(x, z) <= 0) return '바다';
+  if (Math.abs(x) < 100 && Math.abs(z) < 100) return '프로젝트 캠퍼스';
+  const hill = metresToWorld(3000, 3000);
+  if (Math.hypot(x - hill[0], z - hill[1]) < 85) return '전망 언덕';
+  if (Math.abs(x) < 300 && Math.abs(z) < 300) return '샘플시 도심';
+  return '바닷가';
 }
 
 export interface Box {
@@ -289,7 +359,14 @@ export function buildIsland(seed = 20261218): Island {
       }
     }
   }
-  return { buildings, trees, roads, parks };
+  // Keep the promenade to the bridge clear (filtered afterwards so the seeded layout is unchanged).
+  const promenade = (x: number, z: number, pad: number) => Math.abs(x - BRIDGE.x) < 7 + pad && z > 40 && z < BRIDGE.z0 + 6;
+  return {
+    buildings: buildings.filter((b) => !promenade(b.x, b.z, b.hx + 1)),
+    trees: trees.filter((t) => !promenade(t.x, t.z, 1)),
+    roads,
+    parks,
+  };
 }
 
 /** Landmark whose card should show for a visitor at (x, z), if any. */

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { coastRadius } from './sampleData';
-import { LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, type Island, type Landmark } from './island';
+import { BRIDGE, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, mainHeightAt, type Island, type Landmark } from './island';
 
 export const GROUND_HALF = 540;
 const ACCENT = '#4f46e5';
@@ -105,7 +105,7 @@ function paintGround(island: Island, size: number, cx = 0, cz = 0, half = GROUND
   for (const [w, col] of [[5.2, '#ddd7cc'], [4, PAVE]] as const) {
     g.strokeStyle = col;
     g.lineWidth = px * w;
-    for (const end of [...LANDMARKS.map((l) => l.door), [0, 46] as const]) {
+    for (const end of [...LANDMARKS.map((l) => l.door), [BRIDGE.x, BRIDGE.z0 + 2] as const]) {
       g.beginPath();
       g.moveTo(tx(0), tz(0));
       g.lineTo(tx(end[0]), tz(end[1]));
@@ -153,7 +153,8 @@ function groundMesh(island: Island, anisotropy: number): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(GROUND_HALF * 2, GROUND_HALF * 2, segs, segs);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  // The city island only: the bridge and the village island have meshes of their own.
+  for (let i = 0; i < pos.count; i++) pos.setY(i, mainHeightAt(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
   const tex = new THREE.CanvasTexture(paintGround(island, 2048));
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -185,6 +186,7 @@ function campusDecal(island: Island, anisotropy: number, size: number): THREE.Me
 
 function buildingMeshes(island: Island): THREE.Group {
   const group = new THREE.Group();
+  group.name = 'buildings';
   const n = island.buildings.length;
   const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lambert('#ffffff'), n);
   const roof = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lambert('#ffffff'), n);
@@ -640,13 +642,15 @@ export interface WorldScene {
   scene: THREE.Scene;
   ground: THREE.Mesh;
   sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  sea: THREE.Mesh;
   animated: Animated[];
 }
 
 export function buildScene(island: Island, opts: { anisotropy: number; lowPower: boolean }): WorldScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#d4eaf7');
-  scene.fog = new THREE.Fog('#d4eaf7', 260, 900);
+  scene.fog = new THREE.Fog('#d4eaf7', 280, 1000);
 
   const hemi = new THREE.HemisphereLight('#ffffff', '#a9c99a', 1.9);
   scene.add(hemi);
@@ -684,8 +688,9 @@ export function buildScene(island: Island, opts: { anisotropy: number; lowPower:
   scene.add(pl);
   animated.push(pl);
   for (const obj of landmarkObjects()) {
+    obj.name = 'landmark';
     scene.add(obj);
     animated.push(obj);
   }
-  return { scene, ground, sun, animated };
+  return { scene, ground, sun, hemi, sea, animated };
 }
