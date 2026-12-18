@@ -1017,12 +1017,14 @@ function start(): void {
 
   let lastPrompt = '';
   function frame(): void {
-    const dt = Math.min(0.05, clock.getDelta());
+    const rawDt = clock.getDelta();
+    const dt = Math.min(0.05, rawDt);
     const t = clock.elapsedTime;
     playTime += dt;
     // Day clock; fast-forward toward dusk when the lantern mission needs it.
     if (clockTarget !== null) {
-      dayClock = Math.min(clockTarget, dayClock + dt * DAY_LENGTH * 0.12);
+      // Real time, not the capped frame step, so dusk comes in about 4 s even on slow devices.
+      dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * 0.12);
       if (dayClock >= clockTarget) clockTarget = null;
     } else if (!reduceMotion) dayClock += dt;
     nightNow = applyDaylight();
