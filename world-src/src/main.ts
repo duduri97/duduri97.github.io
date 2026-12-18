@@ -16,6 +16,13 @@ import {
   updateMission, type MissionKey, type MissionRun,
 } from './missions';
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
+import {
+  BREAD_MATS, CHAPTERS, FATHER_HOME, FEAST, LOST_SHEEP, chapterAt, chapterDef, currentStep, isUnlocked, nextChapter, nextPhase,
+  setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory, warmth, type ChapterKey, type StoryEvent, type StoryRun,
+} from './story';
+import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView, sheepView, storyMarkers } from './story-view';
+
+type Mode = 'tour' | 'story';
 
 declare global {
   interface Window {
@@ -37,6 +44,12 @@ declare global {
       night(): number;
       nextCoin(): [number, number] | null;
       camera(): { x: number; y: number; z: number };
+      mode(): Mode;
+      setMode(m: Mode): void;
+      story(): { key: ChapterKey; step: number } | null;
+      storyDone(): ChapterKey[];
+      storyTarget(): [number, number] | null;
+      father(): [number, number];
     };
   }
 }
@@ -145,6 +158,15 @@ function start(): void {
   let clockTarget: number | null = null;
   let region: Region = regionAt(player.x, player.z);
   let regionShownAt = -10;
+  const MODE_KEY = 'duduri97-world-mode';
+  const STORY_KEY = 'duduri97-world-story';
+  let mode: Mode = load<Mode>(MODE_KEY, 'tour') === 'story' ? 'story' : 'tour';
+  const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => CHAPTERS.some((c) => c.key === k));
+  let story: StoryRun | null = null;
+  let father: [number, number] = [...FATHER_HOME];
+  /** 'wait' at the gate, 'run' toward the walker, 'walk' beside him, 'feast' at the table. */
+  let fatherMode: 'wait' | 'run' | 'walk' | 'feast' = 'wait';
+  let bleatAt = 0;
 
   /* --------------------------------------------------------- avatar */
   let avatar: Character = makeCharacter(charKind);
@@ -157,11 +179,37 @@ function start(): void {
     scene.remove(avatar);
     avatar = makeCharacter(kind);
     scene.add(avatar);
-    avatar.add(parcel);
+    avatar.add(parcel, carry);
     document.querySelectorAll<HTMLButtonElement>('.pick-item').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.char === kind)));
   }
   avatar.add(parcel);
   parcel.position.set(0, 1.25, -0.62);
+  /** What the walker holds during a chapter: the lunch basket, a lantern, the lost sheep. */
+  const carry = new THREE.Group();
+  avatar.add(carry);
+  const basketHeld = lunchBasket();
+  basketHeld.position.set(0.55, 0.55, 0.25);
+  const lanternHeld = handLantern();
+  lanternHeld.position.set(0.35, 0.85, 0.2);
+
+  /* ------------------------------------------------------------ story */
+  const seaV = seaPathView();
+  const breadV = breadView();
+  const sheepV = sheepView();
+  const fatherV = fatherView();
+  const feastV = feastView();
+  const storyMk = storyMarkers();
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk);
+  // Scenes of chapters already finished stay as they ended.
+  if (storyDone.includes('bread')) {
+    BREAD_MATS.forEach((_, i) => breadV.setShared(i, true));
+    breadV.setBaskets(true);
+  }
+  if (storyDone.includes('sheep')) sheepV.setLostAt('fold');
+  if (storyDone.includes('home')) {
+    feastV.visible = true;
+    fatherMode = 'feast';
+  }
 
   /* -------------------------------------------------------- villagers */
   const npcViews = NPCS.map((n) => {
@@ -219,13 +267,27 @@ function start(): void {
         `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${visited.has(l.key) ? '봤어요' : '가기 →'}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
-    const done = MISSIONS.filter((m) => best[m.key]).length;
-    $('side-count').textContent = `${done}/${MISSIONS.length}`;
-    $('side-list').innerHTML = MISSIONS.map((m) => {
-      const now = mission?.key === m.key;
-      const stars = best[m.key] ? '★'.repeat(best[m.key]!) + '☆'.repeat(3 - best[m.key]!) : '';
-      return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? '진행 중' : stars || '시작점 →'}</span></button></li>`;
-    }).join('');
+    $('mode-switch').textContent = mode === 'story' ? '🗺️ 미니 미션' : '📖 이야기 여정';
+    if (mode === 'story') {
+      $('side-title').textContent = '📖 이야기 여정';
+      $('side-count').textContent = `${storyDone.length}/${CHAPTERS.length}`;
+      $('side-list').innerHTML = CHAPTERS.map((c) => {
+        const now = story?.key === c.key;
+        const done = storyDone.includes(c.key);
+        const open = isUnlocked(c.key, storyDone);
+        const note = now ? '진행 중' : done ? c.motif : open ? '시작점 →' : '🔒';
+        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${c.no}장 ${c.title}<span class="stars">${note}</span></button></li>`;
+      }).join('');
+    } else {
+      const done = MISSIONS.filter((m) => best[m.key]).length;
+      $('side-title').textContent = '미니 미션';
+      $('side-count').textContent = `${done}/${MISSIONS.length}`;
+      $('side-list').innerHTML = MISSIONS.map((m) => {
+        const now = mission?.key === m.key;
+        const stars = best[m.key] ? '★'.repeat(best[m.key]!) + '☆'.repeat(3 - best[m.key]!) : '';
+        return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? '진행 중' : stars || '시작점 →'}</span></button></li>`;
+      }).join('');
+    }
     $('coin-count').textContent = `🪙 ${coinsTaken.size}/${COIN_COUNT}`;
   }
   $('quest-list').addEventListener('click', (e) => {
@@ -233,10 +295,40 @@ function start(): void {
     if (btn) goTo(btn.dataset.go as LandmarkKey);
   });
   $('side-list').addEventListener('click', (e) => {
+    const ch = (e.target as HTMLElement).closest('button[data-chapter]') as HTMLButtonElement | null;
+    if (ch && !story) {
+      const c = chapterDef(ch.dataset.chapter as ChapterKey);
+      walkToPoint(c.start[0], c.start[1], `${c.emoji} ${c.no}장 ${c.title}`);
+      return;
+    }
     const btn = (e.target as HTMLElement).closest('button[data-mission]') as HTMLButtonElement | null;
     if (!btn || mission) return;
     const m = MISSIONS.find((d) => d.key === btn.dataset.mission)!;
     walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
+  });
+  function setMode(m: Mode): void {
+    if (m === mode) return;
+    if (mission) endMission();
+    if (story) endStory(false);
+    mode = m;
+    save(MODE_KEY, m);
+    document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+    destination = null;
+    if (m === 'story') pointToNextChapter();
+    renderQuest();
+  }
+  function pointToNextChapter(): void {
+    const next = nextChapter(storyDone);
+    if (!next) return;
+    const c = chapterDef(next);
+    destination = { x: c.start[0], z: c.start[1], label: `${c.emoji} ${c.no}장 ${c.title}` };
+  }
+  $('mode-switch').addEventListener('click', () => {
+    setMode(mode === 'story' ? 'tour' : 'story');
+    if (!$('intro').hidden) return;
+    if (mode === 'story') banner('story', '이야기 여정', '📖 네 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.');
+    else toast('🗺️ 미니 미션으로 바꿨어요', 1500);
+    canvas.focus();
   });
   $('quest').addEventListener('click', (e) => {
     if (innerWidth <= 760 && !(e.target as HTMLElement).closest('button')) $('quest').classList.toggle('open');
@@ -280,7 +372,7 @@ function start(): void {
   }
 
   let bannerTimer = 0;
-  function banner(kind: 'start' | 'ok' | 'fail' | 'region', kicker: string, title: string, sub = ''): void {
+  function banner(kind: 'start' | 'ok' | 'fail' | 'region' | 'story', kicker: string, title: string, sub = '', ms = 2900): void {
     const b = $('banner');
     b.className = `banner ${kind}`;
     $('banner-kicker').textContent = kicker;
@@ -290,7 +382,7 @@ function start(): void {
     void b.offsetWidth;
     b.hidden = false;
     clearTimeout(bannerTimer);
-    bannerTimer = window.setTimeout(() => (b.hidden = true), 2900);
+    bannerTimer = window.setTimeout(() => (b.hidden = true), ms);
   }
 
   function showCard(l: Landmark | null): void {
@@ -368,7 +460,14 @@ function start(): void {
   type Action = { label: string; run(): void } | null;
   function currentAction(): Action {
     if (talking) return { label: '다음', run: nextLine };
-    if (!mission) {
+    if (story) {
+      const lab = riding === null ? storyActAt(story, player.x, player.z) : null;
+      if (lab) return { label: lab, run: () => tickStory(true) };
+    } else if (mode === 'story' && !mission && riding === null) {
+      const c = chapterAt(player.x, player.z, storyDone);
+      if (c) return { label: `${c.emoji} ${c.no}장 시작`, run: () => beginChapter(c.key) };
+    }
+    if (!mission && !story && mode === 'tour') {
       const m = markerAt(player.x, player.z);
       if (m) return { label: `${m.emoji} ${m.title} 시작`, run: () => beginMission(m.key) };
     }
@@ -443,6 +542,19 @@ function start(): void {
   }
   function renderRun(): void {
     const box = $('run');
+    box.classList.toggle('story', !!story);
+    if (story) {
+      const c = chapterDef(story.key);
+      box.hidden = false;
+      box.innerHTML = `<span>${c.emoji} ${c.no}장 ${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
+      $('run-p').textContent = storyHint();
+      $('run-stop').addEventListener('click', () => {
+        toast('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.', 2200);
+        endStory(false);
+        canvas.focus();
+      });
+      return;
+    }
     if (!mission) {
       box.hidden = true;
       box.innerHTML = '';
@@ -485,6 +597,205 @@ function start(): void {
     } else {
       banner('fail', 'MISSION FAILED', '아쉬워요!', `${ev.reason}. 시작점에서 다시 도전해요.`);
       endMission();
+    }
+  }
+
+  /* -------------------------------------------------------------- story */
+  function dropCarry(): void {
+    carry.remove(basketHeld, lanternHeld);
+    if (sheepV.lost.parent === carry) sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
+  }
+  /** Puts a chapter's scene back the way it was before it started (or as it ended, if done before). */
+  function resetScene(key: ChapterKey): void {
+    if (key === 'sea') {
+      setSeaPathOpen(false);
+      seaV.setOpen(false);
+    } else if (key === 'bread') {
+      const was = storyDone.includes('bread');
+      BREAD_MATS.forEach((_, i) => breadV.setShared(i, was));
+      breadV.setBaskets(was);
+    } else if (key === 'sheep') {
+      sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
+    } else {
+      const was = storyDone.includes('home');
+      feastV.visible = was;
+      fatherMode = was ? 'feast' : 'wait';
+      father = [...FATHER_HOME];
+    }
+  }
+  function beginChapter(key: ChapterKey): void {
+    const c = chapterDef(key);
+    if (riding !== null) dismount();
+    story = startStory(key, playTime);
+    destination = null;
+    target = null;
+    route = [];
+    resetScene(key);
+    if (key === 'bread') {
+      BREAD_MATS.forEach((_, i) => breadV.setShared(i, false));
+      breadV.setBaskets(false);
+      carry.add(basketHeld);
+    }
+    if (key === 'sheep') {
+      sheepV.setLostAt('hill');
+      carry.add(lanternHeld);
+    }
+    if (key === 'home') {
+      feastV.visible = false;
+      fatherMode = 'wait';
+      father = [...FATHER_HOME];
+    }
+    const d = daylight(dayClock);
+    if (c.time === 'night' && d.night < 0.6) {
+      clockTarget = nextPhase(dayClock, 0.86, DAY_LENGTH);
+      toast('🌙 밤이 되는 중이에요…', 2200);
+    } else if (c.time === 'before-dawn' && !(d.phase > 0.05 && d.phase < 0.18)) {
+      clockTarget = nextPhase(dayClock, 0.1, DAY_LENGTH);
+      toast('🌌 새벽이 오기 전, 어두운 밤이에요…', 2200);
+    }
+    bleatAt = playTime + 1.5;
+    banner('story', `${c.no}장 · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
+    window.portalBeacon?.trackAction();
+    renderQuest();
+    renderRun();
+  }
+  function endStory(finished: boolean): void {
+    if (!story) return;
+    const key = story.key;
+    story = null;
+    dropCarry();
+    if (!finished) resetScene(key);
+    renderQuest();
+    renderRun();
+  }
+  function bleat(volume: number): void {
+    try {
+      audio ??= new AudioContext();
+      const now = audio.currentTime;
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(520, now);
+      o.frequency.linearRampToValueAtTime(430, now + 0.45);
+      const lfo = audio.createOscillator();
+      const lg = audio.createGain();
+      lfo.frequency.value = 22;
+      lg.gain.value = 30;
+      lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.05 * volume), now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      o.connect(g).connect(audio.destination);
+      o.start(now);
+      lfo.start(now);
+      o.stop(now + 0.52);
+      lfo.stop(now + 0.52);
+    } catch {
+      /* no audio */
+    }
+  }
+  /** Where the pin and the yellow line point during a chapter (nothing while searching). */
+  function storyPin(): [number, number] | null {
+    if (!story) return null;
+    const s = currentStep(story);
+    if (s.hidden) return null;
+    if (s.targets.includes('father')) return father;
+    return storyTarget(story, player.x, player.z);
+  }
+  /** Chapters whose start markers show: the open ones not done yet, or all once the journey is over. */
+  function openChapters(): Set<ChapterKey> {
+    const open = CHAPTERS.filter((c) => isUnlocked(c.key, storyDone) && !storyDone.includes(c.key)).map((c) => c.key);
+    return new Set(open.length ? open : CHAPTERS.map((c) => c.key));
+  }
+  function storyHint(): string {
+    if (!story) return '';
+    const s = currentStep(story);
+    if (story.key === 'sheep' && story.step === 0) {
+      const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
+      return w > 0.88 ? '바로 옆이에요!' : w > 0.7 ? '메에— 아주 가까워요' : w > 0.45 ? '메에— 소리가 커져요' : w > 0.2 ? '메에… 멀리서 들려요' : '소리가 안 들려요';
+    }
+    if (story.key === 'bread' && story.step === 0) return `${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
+    return s.hint;
+  }
+  function applyStory(ev: StoryEvent): void {
+    const c = chapterDef(ev.key);
+    switch (ev.effect) {
+      case 'sea-open':
+        setSeaPathOpen(true);
+        seaV.setOpen(true);
+        banner('story', '홍해를 건너다', '🌊 바다가 갈라졌어요!', '양옆에 물이 벽처럼 섰어요. 마른 땅을 밟고 건너요.');
+        break;
+      case 'sea-close':
+        setSeaPathOpen(false);
+        seaV.setOpen(false);
+        break;
+      case 'share': {
+        let best = 0;
+        BREAD_MATS.forEach(([x, z], i) => {
+          if (Math.hypot(x - player.x, z - player.z) < Math.hypot(BREAD_MATS[best][0] - player.x, BREAD_MATS[best][1] - player.z)) best = i;
+        });
+        breadV.setShared(best, true);
+        if (ev.kind === 'step') toast(`🍞 나눴어요 (${ev.done}/${ev.total}) · 바구니는 그대로 떡 5개, 물고기 2마리`, 2200);
+        break;
+      }
+      case 'baskets':
+        breadV.setBaskets(true);
+        carry.remove(basketHeld);
+        break;
+      case 'carry':
+        carry.add(sheepV.lost);
+        sheepV.lost.position.set(0, 1.55, -0.35);
+        sheepV.lost.rotation.set(0, Math.PI / 2, 0);
+        sheepV.lost.scale.setScalar(0.62);
+        bleat(1);
+        banner('story', '잃은 양 한 마리', '🐑 찾았다!', '어깨에 메고 우리로 돌아가요.');
+        break;
+      case 'fold':
+        carry.remove(lanternHeld);
+        sheepV.setLostAt('fold');
+        break;
+      case 'father-run':
+        fatherMode = 'run';
+        toast('🏮 저 멀리 대문에서 누군가 달려와요', 2600);
+        break;
+      case 'embrace':
+        fatherMode = 'walk';
+        setEmote(1);
+        banner('story', '돌아온 아들', '🤗 아버지가 꼭 안아 줘요', '"어서 오너라. 잔치를 열자꾸나."');
+        break;
+      case 'feast':
+        fatherMode = 'feast';
+        feastV.visible = true;
+        village.lanterns.forEach((_, i) => vview.setLantern(i, true));
+        break;
+    }
+    if (ev.kind === 'done') {
+      if (!storyDone.includes(ev.key)) storyDone.push(ev.key);
+      save(STORY_KEY, storyDone);
+      endStory(true);
+      const all = storyDone.length >= CHAPTERS.length;
+      banner('ok', `${c.no}장 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
+      window.portalBeacon?.trackAction();
+      if (all) window.setTimeout(() => toast('📖 이야기 여정 1부를 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
+      else pointToNextChapter();
+    }
+  }
+  function tickStory(act = false): void {
+    if (!story) return;
+    const ev = updateStory(story, player.x, player.z, playTime, { act, father });
+    if (ev) applyStory(ev);
+    if (!story) return;
+    const p = $('run-p');
+    if (p) p.textContent = storyHint();
+    const t = $('run-t');
+    if (t) {
+      const s = playTime - story.startedAt;
+      t.textContent = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    }
+    if (story.key === 'sheep' && story.step === 0 && playTime > bleatAt) {
+      const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
+      bleatAt = playTime + 2.6 - w * 1.4;
+      if (w > 0.15) bleat(w * w);
     }
   }
 
@@ -733,6 +1044,12 @@ function start(): void {
       const t = nextTarget(mission, village, player.x, player.z);
       if (t) return { pts: waypointsTo(t[0], t[1]), label: '' };
     }
+    if (story) {
+      const t = storyPin();
+      if (!t) return null;
+      // The sea path is its own crossing: no detour over the bridge.
+      return { pts: story.key === 'sea' ? [t] : waypointsTo(t[0], t[1]), label: '' };
+    }
     if (destination) {
       if (target) return { pts: [target, ...route], label: destination.label };
       return { pts: waypointsTo(destination.x, destination.z), label: destination.label };
@@ -829,7 +1146,14 @@ function start(): void {
       mctx.textBaseline = 'middle';
       mctx.fillText(text, pos[0], pos[1] + 1);
     };
-    if (!mission) for (const m of MISSIONS) if (Math.hypot(m.start[0] - player.x, m.start[1] - player.z) < MINI_R * 1.6) badge(clampRim(toMini(...m.start), 18), '#eab308', m.emoji, 13);
+    if (!mission && mode === 'tour') for (const m of MISSIONS) if (Math.hypot(m.start[0] - player.x, m.start[1] - player.z) < MINI_R * 1.6) badge(clampRim(toMini(...m.start), 18), '#eab308', m.emoji, 13);
+    if (!story && mode === 'story') {
+      for (const k of openChapters()) {
+        const c = chapterDef(k);
+        if (Math.hypot(c.start[0] - player.x, c.start[1] - player.z) < MINI_R * 2.5) badge(clampRim(toMini(...c.start), 18), '#7c3aed', c.emoji, 13);
+      }
+    }
+    if (story?.key === 'home' && fatherMode !== 'wait') badge(clampRim(toMini(...father), 14), '#78716c', '🏠', 10);
     for (const l of LANDMARKS) badge(clampRim(toMini(l.x, l.z), 20), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no));
     // North marker on the rim.
     const nPos = clampRim(toMini(player.x, player.z - MINI_R * 3), 13);
@@ -886,7 +1210,8 @@ function start(): void {
       bctx.textBaseline = 'middle';
       bctx.fillText(text, pos[0], pos[1] + 1);
     };
-    for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
+    if (mode === 'tour') for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
+    else for (const k of openChapters()) dot(toBig(...chapterDef(k).start), '#7c3aed', chapterDef(k).emoji, 15);
     for (const l of LANDMARKS) dot(toBig(l.x, l.z), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no), 15);
     const [px, pz] = toBig(player.x, player.z);
     bctx.beginPath();
@@ -915,9 +1240,16 @@ function start(): void {
       const [x, z] = toBig(l.x, l.z);
       if (Math.hypot(cx - x, cz - z) < 22) return goTo(l.key);
     }
+    if (mode === 'story') {
+      for (const k of openChapters()) {
+        const c = chapterDef(k);
+        const [x, z] = toBig(...c.start);
+        if (Math.hypot(cx - x, cz - z) < 22 && !story) return walkToPoint(c.start[0], c.start[1], `${c.emoji} ${c.no}장 ${c.title}`);
+      }
+    }
     for (const m of MISSIONS) {
       const [x, z] = toBig(...m.start);
-      if (Math.hypot(cx - x, cz - z) < 22 && !mission) return walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
+      if (mode === 'tour' && Math.hypot(cx - x, cz - z) < 22 && !mission) return walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
     }
     const wx = cx / BIG_K + MAP_X0;
     const wz = cz / BIG_K + MAP_Z0;
@@ -1116,11 +1448,41 @@ function start(): void {
     }
 
     tickMission();
+    tickStory();
     coinView.update(t, coinsTaken);
-    markers.update(t, mission?.key ?? null);
+    markers.visible = mode === 'tour';
+    markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
-    const next = mission ? nextTarget(mission, village, player.x, player.z) : null;
+    const next = mission ? nextTarget(mission, village, player.x, player.z) : storyPin();
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
+
+    // Story scenes.
+    const storyOn = mode === 'story';
+    breadV.visible = sheepV.visible = storyOn;
+    feastV.visible = storyOn && (fatherMode === 'feast' || storyDone.includes('home'));
+    storyMk.update(t, story || !storyOn ? new Set() : openChapters());
+    seaV.update(t, dt);
+    if (storyOn) {
+      breadV.update(t);
+      sheepV.update(t);
+    }
+    const fatherShown = storyOn && (story?.key === 'home' || fatherMode === 'feast');
+    fatherV.visible = fatherShown;
+    if (fatherShown) {
+      const before = father;
+      let fs = 0;
+      // Real time, like the dusk fast-forward: he reaches the bridge in ~7 s on any device.
+      const fdt = Math.min(0.5, rawDt);
+      if (fatherMode === 'run') father = updateFather(father, [player.x, player.z], fdt);
+      else if (fatherMode === 'walk' && Math.hypot(father[0] - player.x, father[1] - player.z) > 2.4) father = updateFather(father, [player.x, player.z], fdt, 8);
+      else if (fatherMode === 'feast') father = [FEAST[0] - 2.5, FEAST[1] + 2];
+      fs = Math.hypot(father[0] - before[0], father[1] - before[1]) / Math.max(fdt, 1e-3);
+      fatherV.position.set(father[0], heightAt(father[0], father[1]), father[1]);
+      const face = fs > 0.3 ? Math.atan2(father[0] - before[0], father[1] - before[1]) : fatherMode === 'wait' ? Math.PI : Math.atan2(player.x - father[0], player.z - father[1]);
+      const dTurn = Math.atan2(Math.sin(face - fatherV.rotation.y), Math.cos(face - fatherV.rotation.y));
+      fatherV.rotation.y += dTurn * Math.min(1, dt * 8);
+      fatherV.animate(t, { speed: fs, grounded: true, emote: story?.key === 'home' && story.step === 2 && fs < 0.3 ? 1 : 0, riding: false, landed: 9 });
+    }
 
     sun.position.set(player.x + 60, player.y + 110, player.z + 40);
     sun.target.position.set(player.x, player.y, player.z);
@@ -1141,9 +1503,10 @@ function start(): void {
     if (reg !== region && reg !== '바다') {
       region = reg;
       $('region').textContent = reg;
-      if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스')) {
+      if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스' || reg === '바닷길')) {
         regionShownAt = playTime;
-        if (!mission) banner('region', 'AREA', reg, reg === '한옥 마을' ? '기와지붕 사이로 청사초롱이 걸린 마을' : '');
+        if (!mission && !story) banner('region', 'AREA', reg, reg === '한옥 마을' ? '기와지붕 사이로 청사초롱이 걸린 마을' : '');
+        else if (reg === '바닷길') banner('region', 'AREA', '🌊 바닷길', '양옆으로 바닷물이 벽처럼 섰어요');
       }
     }
 
@@ -1217,7 +1580,22 @@ function start(): void {
       const i = coins.findIndex((_, k) => !coinsTaken.has(k));
       return i < 0 ? null : [coins[i].x, coins[i].z];
     },
+    mode: () => mode,
+    setMode,
+    story: () => (story ? { key: story.key, step: story.step } : null),
+    storyDone: () => [...storyDone],
+    storyTarget: () => {
+      if (!story) return null;
+      const s = currentStep(story);
+      if (s.targets.includes('father')) return father;
+      return storyTarget(story, player.x, player.z);
+    },
+    father: () => father,
   };
+  document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+    b.addEventListener('click', () => setMode(b.dataset.mode as Mode));
+  });
 
   document.querySelectorAll<HTMLButtonElement>('.pick-item').forEach((b) => {
     b.addEventListener('click', () => setCharacter(b.dataset.char as CharKind));
@@ -1237,7 +1615,10 @@ function start(): void {
     canvas.focus();
     window.__world!.ready = true;
     window.portalBeacon?.trackAction();
-    if (!startLm) banner('region', 'WELCOME', '프로젝트 캠퍼스', '스쿠터를 타고 섬을 둘러보세요 🛴');
+    if (mode === 'story') {
+      pointToNextChapter();
+      banner('story', '이야기 여정', '📖 네 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.', 4000);
+    } else if (!startLm) banner('region', 'WELCOME', '프로젝트 캠퍼스', '스쿠터를 타고 섬을 둘러보세요 🛴');
   });
   if (startLm) enter.click();
 }

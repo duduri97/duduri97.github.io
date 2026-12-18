@@ -14,8 +14,8 @@
     <meta property="og:image" content="https://duduri97.github.io/assets/cards/world.webp" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>d</text></svg>" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous" />
-    <script type="module" crossorigin src="./assets/index-CIFdNr4P.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CVB34vsR.css">
+    <script type="module" crossorigin src="./assets/index-CmkaQpqT.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DTLQ8lft.css">
   </head>
   <body>
     <header class="d-bar" id="bar">
@@ -51,7 +51,7 @@
           <strong>프로젝트 5곳 둘러보기 <b id="quest-count">0/5</b></strong>
         </div>
         <ol class="quest-list" id="quest-list"></ol>
-        <div class="side-head"><strong>미니 미션</strong><small id="side-count">0/3</small></div>
+        <div class="side-head"><strong id="side-title">미니 미션</strong><small id="side-count">0/3</small><button type="button" class="mode-switch" id="mode-switch">📖 이야기 여정</button></div>
         <ol class="side-list" id="side-list"></ol>
       </section>
 
@@ -107,6 +107,10 @@
             <button type="button" role="radio" class="pick-item" data-char="hanbok" aria-checked="true"><span class="pick-face" aria-hidden="true">👧</span><b>한복 꼬마</b><small>색동 저고리</small></button>
             <button type="button" role="radio" class="pick-item" data-char="robot" aria-checked="false"><span class="pick-face" aria-hidden="true">🤖</span><b>측량 로봇</b><small>안테나 반짝</small></button>
             <button type="button" role="radio" class="pick-item" data-char="cat" aria-checked="false"><span class="pick-face" aria-hidden="true">🐱</span><b>고양이 택배원</b><small>꼬리 살랑</small></button>
+          </div>
+          <div class="modes" role="radiogroup" aria-label="무엇을 할까요">
+            <button type="button" role="radio" class="mode-item" data-mode="tour" aria-checked="true"><b>🗺️ 프로젝트 둘러보기</b><small>건물 5곳 · 엽전 · 미니 미션</small></button>
+            <button type="button" role="radio" class="mode-item" data-mode="story" aria-checked="false"><b>📖 이야기 여정</b><small>성경 이야기 네 장면 · 약 10분</small></button>
           </div>
           <ul class="intro-keys">
             <li><kbd>WASD</kbd> 이동</li>

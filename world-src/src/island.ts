@@ -105,20 +105,42 @@ export function deckHeight(z: number): number {
 }
 
 /** How far inside walkable land (either island or the bridge) a point is; negative over water. */
+/**
+ * A path through the sea east of the bridge (story chapter "홍해를 건너다"). It is plain sea
+ * until the story opens it; then it counts as land with a sandy floor just above the water.
+ */
+export const SEA_PATH = { x: 72, z0: 404, z1: 570, half: 4.5 } as const;
+let seaPathOpen = false;
+export function setSeaPathOpen(open: boolean): void {
+  seaPathOpen = open;
+}
+export function isSeaPathOpen(): boolean {
+  return seaPathOpen;
+}
+/** Positive on the open sea path by how far from its edge; -Infinity when closed or off its span. */
+export function seaPathInside(x: number, z: number): number {
+  if (!seaPathOpen || z < SEA_PATH.z0 || z > SEA_PATH.z1) return -Infinity;
+  return SEA_PATH.half - Math.abs(x - SEA_PATH.x);
+}
+/** The parted sea floor sits a little above the water so the walker stays dry. */
+export const SEA_FLOOR = SEA_LEVEL + 0.3;
+
 export function landMargin(x: number, z: number): number {
-  return Math.max(insideCoast(x, z), insideHanok(x, z), bridgeInside(x, z));
+  return Math.max(insideCoast(x, z), insideHanok(x, z), bridgeInside(x, z), seaPathInside(x, z));
 }
 
 /** Ground height in world units: the bridge deck, the village island or the city island. */
 export function heightAt(x: number, z: number): number {
   if (bridgeInside(x, z) > -1.5) return deckHeight(z);
-  if (insideHanok(x, z) > insideCoast(x, z)) return hanokHeightAt(x, z);
-  return mainHeightAt(x, z);
+  const land = insideHanok(x, z) > insideCoast(x, z) ? hanokHeightAt(x, z) : mainHeightAt(x, z);
+  if (seaPathInside(x, z) > -1.5) return Math.max(land, SEA_FLOOR);
+  return land;
 }
 
-export type Region = '프로젝트 캠퍼스' | '샘플시 도심' | '전망 언덕' | '바닷가' | '돌다리' | '한옥 마을' | '바다';
+export type Region = '프로젝트 캠퍼스' | '샘플시 도심' | '전망 언덕' | '바닷가' | '돌다리' | '바닷길' | '한옥 마을' | '바다';
 export function regionAt(x: number, z: number): Region {
   if (bridgeInside(x, z) > 0) return '돌다리';
+  if (seaPathInside(x, z) > 0 && insideCoast(x, z) <= 0 && insideHanok(x, z) <= 0) return '바닷길';
   if (insideHanok(x, z) > 0) return '한옥 마을';
   if (insideCoast(x, z) <= 0) return '바다';
   if (Math.abs(x) < 100 && Math.abs(z) < 100) return '프로젝트 캠퍼스';

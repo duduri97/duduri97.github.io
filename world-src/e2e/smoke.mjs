@@ -143,6 +143,103 @@ try {
   }
   await page.close();
 
+  // Story journey: choose it on the intro, then walk the four chapters in order.
+  const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(sp);
+  await sp.goto(BASE, { waitUntil: 'load' });
+  await sp.waitForFunction(() => window.__world, null, { timeout: 60000 });
+  await sp.waitForSelector('#enter:not([disabled])');
+  await sp.click('.mode-item[data-mode="story"]');
+  await sp.click('#enter');
+  if ((await sp.evaluate(() => window.__world.mode())) !== 'story') fail('story mode not chosen');
+  if (!(await sp.textContent('#side-list'))?.includes('홍해를 건너다')) fail('chapter list not shown');
+  if (!(await sp.isDisabled('#side-list button[data-chapter="bread"]'))) fail('chapter 2 should be locked');
+  console.log('PASS choose the story journey');
+  const sw = (ms) => sp.waitForTimeout(ms);
+  const at = async (x, z) => {
+    await sp.evaluate(([a, b]) => window.__world.warpTo(a, b), [x, z]);
+    await sw(250);
+  };
+  const toTarget = async () => {
+    const t = await sp.evaluate(() => window.__world.storyTarget());
+    if (!t) fail('no story target');
+    await at(t[0], t[1]);
+  };
+  const step = (key, n) => sp.waitForFunction(([k, s]) => window.__world.story()?.key === k && window.__world.story()?.step === s, [key, n], { timeout: 30000 });
+  const finished = (key) => sp.waitForFunction((k) => !window.__world.story() && window.__world.storyDone().includes(k), key, { timeout: 30000 });
+
+  // 1. 홍해: start, raise the staff, the path appears, walk across.
+  await at(72, 394);
+  await sp.keyboard.press('KeyE');
+  await step('sea', 0);
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('sea', 1);
+  await at(72, 490);
+  await sw(2600);
+  const mid = await sp.evaluate(() => ({ r: window.__world.region(), p: window.__world.player() }));
+  if (mid.r !== '바닷길' || mid.p.y < -0.3) fail(`sea path not walkable ${JSON.stringify(mid)}`);
+  if (process.env.E2E_SHOTS) await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sea.png` });
+  await toTarget();
+  await finished('sea');
+  console.log('PASS chapter 1: the sea parts and the walker crosses');
+
+  // 2. 오병이어: share at five mats, then gather the baskets with the kid.
+  await at(-6, 584);
+  await sp.keyboard.press('KeyE');
+  await step('bread', 0);
+  for (let i = 0; i < 5; i++) {
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await sw(150);
+  }
+  await step('bread', 1);
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await finished('bread');
+  if (process.env.E2E_SHOTS) {
+    await at(-4, 572);
+    await sw(1500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-bread.png` });
+  }
+  console.log('PASS chapter 2: five mats shared, twelve baskets');
+
+  // 3. 잃은 양: night falls, find the hidden sheep, carry it to the fold.
+  await at(-7, 744);
+  await sp.keyboard.press('KeyE');
+  await step('sheep', 0);
+  if (await sp.evaluate(() => window.__world.storyTarget()) === null) {
+    /* hidden on purpose: the walker follows the bleating */
+  }
+  await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
+  await at(62, 784);
+  await step('sheep', 1);
+  if (process.env.E2E_SHOTS) {
+    await sw(1500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sheep.png` });
+  }
+  await toTarget();
+  await finished('sheep');
+  console.log('PASS chapter 3: the lost sheep is found at night');
+
+  // 4. 돌아온 아들: the father runs out over the bridge, then the feast in the yard.
+  await at(-3, 300);
+  await sp.keyboard.press('KeyE');
+  await step('home', 0);
+  await toTarget();
+  await step('home', 1);
+  await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
+  await toTarget();
+  await finished('home');
+  if (!(await sp.textContent('#side-count'))?.includes('4/4')) fail('journey count');
+  if (process.env.E2E_SHOTS) {
+    await at(0, 578);
+    await sw(2500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-feast.png` });
+  }
+  console.log('PASS chapter 4: the father runs to meet him, feast in the yard');
+  await sp.close();
+
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   watch(phone);
   await phone.goto(BASE, { waitUntil: 'load' });

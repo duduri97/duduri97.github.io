@@ -44,6 +44,8 @@ export interface AnimState {
 
 export interface Character extends THREE.Group {
   kind: CharKind;
+  /** The head group, so story props (a gat, a lamp) can sit on it. */
+  head: THREE.Group;
   animate(t: number, s: AnimState): void;
 }
 
@@ -175,6 +177,7 @@ export function makeCharacter(kind: CharKind, palette: Palette = PALETTES[kind])
     face(head, '#1f1a17', '#fecdd3');
   }
   body.add(head);
+  g.head = head;
   const rig = new THREE.Group();
   rig.add(body, ...legs, ...arms);
   g.add(rig);
