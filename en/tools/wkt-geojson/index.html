@@ -27,6 +27,7 @@
       .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
       #mapStage { width: 100%; height: 360px; border-radius: 12px; border: 1px solid rgba(56,189,248,0.4); background: #0b1326; z-index: 1; }
       .mode-chip.active { background: #0ea5e9; color: #082f49; border-color: #38bdf8; }
+      .osm-dark { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88); }
     </style>
     <script type="application/ld+json">
       {
@@ -142,7 +143,7 @@
         const mapStageEl = document.getElementById('mapStage'), mapHintEl = document.getElementById('mapHint');
         if (window.L) {
           map = L.map('mapStage').setView([37.5665, 126.9780], 16);
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(map);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: 'osm-dark', maxZoom: 19 }).addTo(map);
           featureLayer = L.layerGroup().addTo(map);
           map.on('click', (e) => {
             if (drawMode === 'VIEW') return;

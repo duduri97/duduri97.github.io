@@ -43,6 +43,7 @@
         display: none;
       }
       .mode-chip.active { background: #0ea5e9; color: #082f49; border-color: #38bdf8; }
+      .osm-dark { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88); }
     </style>
     <script type="application/ld+json">
       {
@@ -266,8 +267,8 @@
 
         if (window.L) {
           map = L.map('mapStage', { zoomControl: true }).setView([37.5665, 126.9780], 16);
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: 'osm-dark',
             maxZoom: 19,
           }).addTo(map);
           featureLayer = L.layerGroup().addTo(map);
