@@ -72,7 +72,7 @@
         color: var(--text);
         line-height: 1.6;
       }
-      .wrap { max-width: 1100px; margin: 0 auto; padding: 18px 20px 64px; }
+      .wrap { max-width: 1200px; margin: 0 auto; padding: 18px 20px 64px; }
 
       /* Unified Top Portal Nav Bar */
       .portal-gnb {
@@ -388,7 +388,45 @@
         .portal-gnb a { flex:none; }
         .portal-hero { padding:16px; }
       }
+      /* Hero 2-column: main search + quick tool panel (portal main pattern) */
+      .portal-hero { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 22px; align-items: start; }
+      .quick-panel { background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 14px; padding: 14px; }
+      .quick-panel h2 { margin: 0 0 10px; font-size: 14px; }
+      .quick-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .quick-list a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); color: #e2e8f0; text-decoration: none; font-size: 13px; }
+      .quick-list a::after { content: '›'; margin-left: auto; color: #64748b; font-size: 16px; }
+      .quick-list a:hover, .quick-list a:focus-visible { border-color: var(--accent); background: rgba(14, 165, 233, 0.14); }
+      .quick-ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: rgba(56, 189, 248, 0.16); font-size: 14px; flex: none; }
+
+      /* Work cases (problem -> cause/action -> verified result) */
+      .cases { margin: 4px 0 24px; scroll-margin-top: 16px; }
+      .cases-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; margin-bottom: 12px; }
+      .cases-head h2 { margin: 0; font-size: 19px; }
+      .cases-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+      .cases-links { display: flex; gap: 8px; flex-wrap: wrap; }
+      .case-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .case-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+      .case-tag { font-size: 11px; font-weight: 700; color: var(--accent-2); }
+      .case-card h3 { margin: 0; font-size: 15px; line-height: 1.4; word-break: keep-all; }
+      .case-card p { margin: 0; font-size: 12.5px; color: var(--muted); word-break: keep-all; }
+      .case-foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding-top: 4px; }
+      .case-result { font-size: 12px; font-weight: 700; color: #a7f3d0; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 999px; padding: 3px 10px; }
+      .case-link { font-size: 12px; color: var(--accent); text-decoration: none; }
+      .case-link:hover, .case-link:focus-visible { text-decoration: underline; }
+
+      /* Category tiles with icon + count badge */
+      .cat-tile { position: relative; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 14px 10px 12px; }
+      .cat-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; font-style: normal; background: rgba(56, 189, 248, 0.14); }
+      .cat-tile .cat-count { position: absolute; top: 8px; left: calc(50% + 12px); }
+      @media (max-width: 900px) {
+        .portal-hero { grid-template-columns: minmax(0, 1fr); }
+        .case-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 560px) {
+        .case-grid { grid-template-columns: minmax(0, 1fr); }
+      }
     </style>
+    <link rel="stylesheet" href="./assets/tool-shell.css?v=20261218" />
   </head>
   <body>
     <main class="wrap">
@@ -410,6 +448,7 @@
       </nav>
       <!-- 1. Portal Hero Visual + Live Autocomplete Search + Hashtags -->
       <section class="portal-hero" aria-label="공간정보 통합검색">
+        <div class="hero-main">
         <span class="pill">설치 없이 브라우저에서 실행</span>
         <h1><em>무료 좌표 변환기와</em> GIS·백엔드 도구</h1>
         <p class="lead">
@@ -436,15 +475,79 @@
           <button type="button" class="hashtag" data-tag="HikariCP">#HikariCP</button>
           <button type="button" class="hashtag" data-tag="AES">#AES-256-GCM</button>
         </div>
+        </div>
+        <aside class="quick-panel" aria-labelledby="quickTitle">
+          <h2 id="quickTitle">자주 찾는 도구</h2>
+          <ul class="quick-list">
+            <li><a href="./tools/crs-converter/"><span class="quick-ico" aria-hidden="true">🧭</span>좌표 변환기</a></li>
+            <li><a href="./tools/crs-converter/#csv"><span class="quick-ico" aria-hidden="true">📄</span>엑셀 좌표 일괄 변환</a></li>
+            <li><a href="./tools/wkt-geojson/"><span class="quick-ico" aria-hidden="true">📐</span>WKT ↔ GeoJSON</a></li>
+            <li><a href="./tools/explain-analyzer/"><span class="quick-ico" aria-hidden="true">📈</span>EXPLAIN 실행계획 진단</a></li>
+            <li><a href="./tools/geojson-qa/"><span class="quick-ico" aria-hidden="true">📊</span>GeoJSON·CSV 품질 검사</a></li>
+            <li><a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface"><span class="quick-ico" aria-hidden="true">🌐</span>2D·3D 디지털 트윈</a></li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- Work cases from the public-sector spatial platform (clean-room summary) -->
+      <section class="cases" id="cases" aria-labelledby="casesTitle">
+        <div class="cases-head">
+          <div>
+            <h2 id="casesTitle">실무에서 해결한 문제</h2>
+            <p>공공 공간정보 플랫폼 백엔드(Java · Spring Boot). 회사·발주처 정보는 빼고 직접 겪은 문제와 확인 결과만 적었습니다.</p>
+          </div>
+          <div class="cases-links">
+            <a class="cta secondary" href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub에서 자세히 ↗</a>
+            <a class="cta secondary" href="https://www.linkedin.com/in/%EA%B8%B0%EB%82%A8-%EA%B9%80-382b7236b/" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+          </div>
+        </div>
+        <div class="case-grid">
+          <article class="case-card">
+            <span class="case-tag">게이트웨이 · HTTP 캐시</span>
+            <h3>3D 영상 지도 검은 화면 (502)</h3>
+            <p>게이트웨이가 <code>304</code> 응답을 만들며 연결을 반납하지 않아 <code>CLOSE_WAIT</code>가 쌓이고 연결 풀 32개가 고갈됐습니다. 해당 경로의 조건부 응답 헤더를 지워 본문을 끝까지 전달하게 했습니다.</p>
+            <div class="case-foot"><span class="case-result">40회 모두 200 · CLOSE_WAIT 0</span></div>
+          </article>
+          <article class="case-card">
+            <span class="case-tag">인증 · SSO</span>
+            <h3>행정포털 SSO 로그인 뒤 404</h3>
+            <p>포털이 복귀 경로 값에 경로가 아닌 <code>"1"</code>을 보냈습니다. 경로 형식일 때만 따르고 나머지는 기본 화면으로 보내며, 이용 동의 뒤 복귀 주소도 함께 정리했습니다.</p>
+            <div class="case-foot"><span class="case-result">사례 단위 시험 추가 · 운영 연동</span></div>
+          </article>
+          <article class="case-card">
+            <span class="case-tag">개발보안 · 정적분석</span>
+            <h3>담당 모듈 정적분석 지적 363건</h3>
+            <p>null 역참조·정수 오버플로·빈 catch·오류 상세 노출 등을 고쳤습니다. 도구가 못 잡은 설계 약점(첨부파일 소유자 검사, 비밀번호 변경 시도 제한)도 추가로 막았습니다.</p>
+            <div class="case-foot"><span class="case-result">350건 조치 · 13건 근거 소명</span></div>
+          </article>
+          <article class="case-card">
+            <span class="case-tag">DB · 연결 풀</span>
+            <h3>로그인·권한 API의 DB 연결 대기 초과</h3>
+            <p>하루 최대 140건. 서비스별 지표로 한 서비스에서만 생긴다는 것을 특정하고, 서비스별 풀 합계를 PgBouncer·DB 연결 한도와 함께 산정했습니다.</p>
+            <div class="case-foot"><span class="case-result">HikariCP 풀 5 → 10</span><a class="case-link" href="./tools/hikaricp-calculator/">계산기로 재현 →</a></div>
+          </article>
+          <article class="case-card">
+            <span class="case-tag">보안 · 암호화</span>
+            <h3>OpenAPI 키 평문 저장</h3>
+            <p><code>AES-256-GCM</code> 암호화 저장으로 바꾸고 기존 평문 키를 이관했습니다. 비밀값은 상수시간으로 비교하고, 재발급·만료 차단·목록 마스킹을 넣었습니다.</p>
+            <div class="case-foot"><span class="case-result">단위·통합 시험 124건 통과</span><a class="case-link" href="./tools/crypto-blind-index/">암호화 도구 →</a></div>
+          </article>
+          <article class="case-card">
+            <span class="case-tag">SQL 튜닝 · 이전 프로젝트</span>
+            <h3>전자고지 발송 이력 조회 지연</h3>
+            <p>함수로 가공한 조건 때문에 인덱스를 쓰지 못하던 조회를 실행 계획으로 분석하고, 조건과 복합 인덱스를 조정했습니다.</p>
+            <div class="case-foot"><span class="case-result">18.6초 → 0.02초</span><a class="case-link" href="./tools/explain-analyzer/">실행계획 진단기 →</a></div>
+          </article>
+        </div>
       </section>
 
       <!-- 2. Portal Category Strip -->
       <nav class="cat-strip" aria-label="공간정보 및 도구 분류">
-        <button type="button" class="cat-tile active" data-cat="ALL"><strong>전체 카탈로그</strong><span>6</span></button>
-        <button type="button" class="cat-tile" data-cat="지하시설물"><strong>지하시설물 · 3D</strong><span>2</span></button>
-        <button type="button" class="cat-tile" data-cat="좌표·분석"><strong>좌표변환 · 분석</strong><span>2</span></button>
-        <button type="button" class="cat-tile" data-cat="DB·SRE"><strong>DB · SRE 성능</strong><span>1</span></button>
-        <button type="button" class="cat-tile" data-cat="보안·인증"><strong>보안 · 암호화</strong><span>1</span></button>
+        <button type="button" class="cat-tile active" data-cat="ALL"><i class="cat-ico" aria-hidden="true">🗂️</i><strong>전체 카탈로그</strong><span class="cat-count">6</span></button>
+        <button type="button" class="cat-tile" data-cat="지하시설물"><i class="cat-ico" aria-hidden="true">🏗️</i><strong>지하시설물 · 3D</strong><span class="cat-count">2</span></button>
+        <button type="button" class="cat-tile" data-cat="좌표·분석"><i class="cat-ico" aria-hidden="true">🧭</i><strong>좌표변환 · 분석</strong><span class="cat-count">2</span></button>
+        <button type="button" class="cat-tile" data-cat="DB·SRE"><i class="cat-ico" aria-hidden="true">📈</i><strong>DB · SRE 성능</strong><span class="cat-count">1</span></button>
+        <button type="button" class="cat-tile" data-cat="보안·인증"><i class="cat-ico" aria-hidden="true">🔐</i><strong>보안 · 암호화</strong><span class="cat-count">1</span></button>
       </nav>
 
       <!-- 3. 3-Tab 0-Click Dev Workbench -->
@@ -530,20 +633,20 @@
           <h3>업데이트 소식</h3>
           <ul class="board-list">
             <li>
-              <a href="https://github.com/duduri97/spatial-openapi-sdk/releases/tag/v2.5.0" target="_blank" rel="noreferrer">
-                [v2.5.0] 6종 공간분석 동시성 큐 · 2단계 파일 커밋 · 화이트리스트 Playground
-              </a>
-              <span class="board-date">2026-12-11 · spatial-openapi-sdk</span>
-            </li>
-            <li>
-              <a href="https://github.com/duduri97/realtime-3d-twin/releases/tag/v2.2.0" target="_blank" rel="noreferrer">
-                [v2.2.0] dFdx/dFdy 백색 입체 GLSL 셰이더 · 시계열 VRAM · 커스텀 GeoJSON 3D 보기
+              <a href="https://github.com/duduri97/realtime-3d-twin/releases/tag/v2.7.0" target="_blank" rel="noreferrer">
+                [v2.7.0] 지하관망 BFS 밸브 차단 시뮬레이터
               </a>
               <span class="board-date">2026-12-11 · realtime-3d-twin</span>
             </li>
             <li>
-              <a href="https://github.com/duduri97/sql-tuning-lab/releases/tag/v2.3.0" target="_blank" rel="noreferrer">
-                [v2.3.0] 폭주 로그 10m→5s 재귀 이분할 · Writable-CTE 불변 차단 원장
+              <a href="https://github.com/duduri97/spatial-openapi-sdk/releases/tag/v2.6.0" target="_blank" rel="noreferrer">
+                [v2.6.0] 한시 권한 위임(Role Proxy) · IPv4 CIDR · 업무시간 접근 정책
+              </a>
+              <span class="board-date">2026-12-11 · spatial-openapi-sdk</span>
+            </li>
+            <li>
+              <a href="https://github.com/duduri97/sql-tuning-lab/releases/tag/v2.4.0" target="_blank" rel="noreferrer">
+                [v2.4.0] TMP→SERVICE 스테이징 품질 게이트 · Dry-Run · 스냅샷 롤백
               </a>
               <span class="board-date">2026-12-11 · sql-tuning-lab</span>
             </li>
@@ -599,7 +702,7 @@
         </div>
         <div id="ltab-repos" class="link-grid">
           <a class="link-tile" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">
-            <strong>spatial-openapi-sdk</strong><small>MVT 11k TPS · 동적 CSP · 보안 가드레일 · JaCoCo 88.3%</small>
+            <strong>spatial-openapi-sdk</strong><small>MVT 11k TPS · 동적 CSP · 보안 가드레일 · JaCoCo 87.9%</small>
           </a>
           <a class="link-tile" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">
             <strong>sql-tuning-lab</strong><small>10m→5s 재귀 이분할 · Writable-CTE 원장 · BRIN · 파티셔닝</small>
@@ -710,7 +813,7 @@
             category: '보안·인증',
             crs: 'Web Crypto / JCA 21',
             count: 'ID/PW · SSO · Email OTP',
-            metric: 'JaCoCo 88.3% · 35/35 JUnit',
+            metric: 'JaCoCo 87.9% · 39/39 JUnit',
             desc: '랜덤 96-bit IV 재암호화 시 암호문 변경 + Blind Index 유지, SSO 일회성 Nonce 409 차단, 동적 CSP 임베드 및 보안 49 가드레일을 제공합니다.',
             url: 'https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=auth',
             tags: ['AES', 'GCM', 'BlindIndex', 'SSO', 'OTP', 'CSP', '보안'],
@@ -1000,6 +1103,7 @@
         }
       }
     </script>
+    <script src="./assets/tool-shell.js?v=20261218"></script>
     <script src="./assets/portal-beacon.js?v=20261214"></script>
   </body>
 </html>

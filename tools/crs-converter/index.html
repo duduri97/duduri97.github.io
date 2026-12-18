@@ -25,6 +25,7 @@
     <link rel="alternate" hreflang="x-default" href="https://duduri97.github.io/en/tools/crs-converter/" />
     <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="../../assets/tool-common.css" />
+    <link rel="stylesheet" href="../../assets/tool-shell.css?v=20261218" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -89,7 +90,7 @@
     </style>
   </head>
   <body>
-    <div class="wrap">
+    <div class="wrap wrap-wide">
       <nav class="portal-gnb" aria-label="통합 포털 네비게이션">
         <div class="portal-gnb-links">
           <a href="../../">🏠 포털 홈</a>
@@ -105,6 +106,10 @@
         </div>
         <span class="portal-dwell" id="dwellBadge">화면 표시 0초 · 클릭 0</span>
       </nav>
+      <div class="tool-layout">
+        <aside class="tool-lnb" aria-label="도구 메뉴"></aside>
+        <div class="tool-content">
+          <nav class="tool-crumb" aria-label="현재 위치"></nav>
 
       <header class="hero">
         <span class="pill">설치 없이 브라우저에서 변환</span>
@@ -214,7 +219,10 @@
       <footer>
         <a href="../../">공간정보 · 백엔드 오픈 포털</a> · <a href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">GitHub Source</a> · <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">기술 블로그</a>
       </footer>
+        </div>
+      </div>
     </div>
+    <script src="../../assets/tool-shell.js?v=20261218"></script>
     <script src="../../assets/portal-beacon.js?v=20261214"></script>
     <script>
       (function () {
