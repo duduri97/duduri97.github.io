@@ -3,6 +3,7 @@
  * shapes, the parcel box and street lamps. Procedural meshes only.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 import { BRIDGE, heightAt } from './island';
 import { glowTexture } from './hanok';
 import { MISSIONS, ERROR_SPOTS, type MissionKey } from './missions';
@@ -52,15 +53,20 @@ export function scooterMesh(color = '#4f46e5'): ScooterView {
   front.position.z = 0.85;
   const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14).rotateZ(Math.PI / 2);
   const wheels = [0.85, -0.85].map((z) => {
-    const w = mesh(wheelGeo, dark);
+    const w = new THREE.Group();
+    w.add(mesh(wheelGeo, dark));
     w.position.set(0, 0.3, z);
     const hub = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 8).rotateZ(Math.PI / 2), trim);
     w.add(hub);
-    return w;
+    return bake(w);
   });
+  // Everything but the lamp, the wheels and the turning front is one piece.
+  bake(front, { keep: [lamp] });
   front.add(wheels[0]);
   wheels[0].position.set(0, 0.3, 0);
-  g.add(deck, grip, rearGuard, front, wheels[1]);
+  const frame = new THREE.Group();
+  frame.add(deck, grip, rearGuard);
+  g.add(bake(frame), front, wheels[1]);
   const beam = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff1b8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   beam.scale.setScalar(2.4);
   beam.position.set(0, 1.25, 1.2);
@@ -73,6 +79,7 @@ export function scooterMesh(color = '#4f46e5'): ScooterView {
   g.setHeadlight = (on) => {
     lampMat.emissiveIntensity = 0.2 + on * 1.5;
     beam.material.opacity = on * 0.9;
+    beam.visible = on > 0.01;
   };
   return g;
 }
@@ -252,6 +259,7 @@ export function twistedShapes(): ShapesView {
   const g = new THREE.Group() as ShapesView;
   const knotMat = lambert('#f97316', { emissive: '#c2410c', emissiveIntensity: 0.5, flatShading: true });
   const fixedMat = lambert('#4f46e5', { emissive: '#312e81', emissiveIntensity: 0.4 });
+  const posts = new THREE.Group();
   const items = ERROR_SPOTS.map(([x, z]) => {
     const y = heightAt(x, z);
     const post = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.4, 6), lambert('#71717a'));
@@ -261,9 +269,11 @@ export function twistedShapes(): ShapesView {
     const cube = mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), fixedMat);
     cube.position.set(x, y + 2, z);
     cube.visible = false;
-    g.add(post, knot, cube);
+    posts.add(post);
+    g.add(knot, cube);
     return { knot, cube, y };
   });
+  g.add(bake(posts));
   g.update = (t, fixed, active) => {
     items.forEach((it, i) => {
       const done = fixed.has(i);
@@ -288,7 +298,7 @@ export function parcelMesh(): THREE.Group {
   const tile = mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), lambert('#a5b4fc'));
   tile.position.y = 0.31;
   g.add(box, tape, tile);
-  return g;
+  return bake(g);
 }
 
 /* ----------------------------------------------------------- street lamps */
@@ -301,7 +311,8 @@ export interface LampsView extends THREE.Group {
 export function promenadeLamps(): LampsView {
   const g = new THREE.Group() as LampsView;
   const glowTex = glowTexture();
-  const mats: THREE.MeshLambertMaterial[] = [];
+  // All lamps brighten together, so they share one bulb material.
+  const mat = lambert('#fef3c7', { emissive: '#ffd27a', emissiveIntensity: 1 });
   const glows: THREE.Sprite[] = [];
   for (let z = 60; z < BRIDGE.z0 - 4; z += 34) {
     for (const sx of [-1, 1]) {
@@ -309,8 +320,6 @@ export function promenadeLamps(): LampsView {
       const y = heightAt(x, z);
       const pole = mesh(new THREE.CylinderGeometry(0.09, 0.12, 4, 6), lambert('#3f3f46'));
       pole.position.set(x, y + 2, z);
-      const mat = lambert('#fef3c7', { emissive: '#ffd27a', emissiveIntensity: 0 });
-      mats.push(mat);
       const bulb = mesh(new THREE.SphereGeometry(0.32, 10, 8), mat, false);
       bulb.position.set(x, y + 4.1, z);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -320,9 +329,13 @@ export function promenadeLamps(): LampsView {
       g.add(pole, bulb, glow);
     }
   }
+  bake(g);
   g.setNight = (n) => {
-    mats.forEach((m) => (m.emissiveIntensity = n * 1.8));
-    glows.forEach((s) => (s.material.opacity = n * 0.75));
+    mat.emissiveIntensity = n * 1.8;
+    for (const s of glows) {
+      s.material.opacity = n * 0.75;
+      s.visible = n > 0.01;
+    }
   };
   return g;
 }

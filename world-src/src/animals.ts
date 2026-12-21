@@ -3,6 +3,8 @@
  * Samaritan's donkey). Same chunky 2-3 heads-tall style as the characters; procedural only.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
+import { tooFar } from './characters';
 
 export type AnimalKind = 'sheep' | 'cow' | 'hen' | 'rabbit' | 'deer' | 'duck' | 'dog' | 'donkey';
 /** The seven pairs that board the ark, in the order of NOAH_ANIMALS. */
@@ -72,6 +74,7 @@ export function animal(kind: AnimalKind): Animal {
     head.add(ball(0.26, L.head, 0, 0, 0));
     const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6).rotateX(Math.PI / 2), mat(kind === 'duck' ? '#f97316' : '#f59e0b'));
     beak.position.set(0, -0.03, 0.27);
+    beak.castShadow = true;
     if (kind === 'duck') beak.scale.set(1.8, 0.6, 1);
     head.add(beak);
     if (kind === 'hen') head.add(ball(0.08, '#dc2626', 0, 0.24, 0.02, 0.8, 1.2, 1.6));
@@ -93,6 +96,7 @@ export function animal(kind: AnimalKind): Animal {
         const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), mat('#fef3c7'));
         horn.position.set(sx * 0.22, 0.32, -0.05);
         horn.rotation.z = -sx * 0.5;
+        horn.castShadow = true;
         head.add(horn);
       }
     }
@@ -126,11 +130,17 @@ export function animal(kind: AnimalKind): Animal {
     if (kind !== 'sheep') for (const sx of [-1, 1]) head.add(ball(0.05, '#18181b', sx * 0.16, 0.08, 0.3));
   }
   if (L.bird) for (const sx of [-1, 1]) head.add(ball(0.04, '#18181b', sx * 0.13, 0.06, 0.2));
+  bake(body, { key: `${kind}|body` });
+  bake(head, { key: `${kind}|head` });
   body.add(head);
-  g.add(body, ...legs);
+  const rig = new THREE.Group();
+  rig.add(body, ...legs);
+  g.add(rig);
   g.scale.setScalar(L.size);
   const phase = Math.random() * 6;
   g.animate = (t, moving) => {
+    rig.visible = !tooFar(g);
+    if (!rig.visible) return;
     const k = Math.min(1, moving);
     body.position.y = Math.abs(Math.sin(t * 9 + phase)) * 0.08 * k + Math.sin(t * 1.5 + phase) * 0.015;
     head.rotation.x = Math.sin(t * 0.9 + phase) * 0.12 * (1 - k);

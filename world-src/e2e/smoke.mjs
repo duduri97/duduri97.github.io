@@ -37,12 +37,17 @@ try {
   if (await page.isVisible('#intro')) fail('intro did not close');
   if ((await page.evaluate(() => window.__world.character())) !== 'cat') fail('character choice not applied');
   console.log('PASS pick a character and enter');
+  const guide = () => page.evaluate(() => (document.getElementById('guide').hidden ? null : document.getElementById('guide-n').textContent));
+  await page.waitForFunction(() => document.getElementById('guide-n').textContent === '1/3', null, { timeout: 30000 });
 
   const start = await page.evaluate(() => window.__world.player());
   await page.keyboard.down('KeyW');
   await page.waitForFunction((z0) => window.__world.player().z < z0 - 1.5, start.z, { timeout: 30000 });
   await page.keyboard.up('KeyW');
-  console.log('PASS walk with W');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => document.getElementById('guide-n').textContent === '2/3', null, { timeout: 60000 });
+  await page.keyboard.up('KeyW');
+  console.log('PASS walk with W, and the first-minute guide moves on');
 
   // Quest list → auto-walk toward the control centre along the footpath.
   const before = await page.evaluate(() => window.__world.player());
@@ -90,7 +95,9 @@ try {
   await page.keyboard.up('KeyW');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => !window.__world.riding(), null, { timeout: 30000 });
-  console.log('PASS ride the scooter and step off');
+  if ((await guide()) !== null) fail('the guide should be over after building and scooter');
+  if ((await page.evaluate(() => localStorage.getItem('duduri97-world-guide'))) !== '1') fail('the guide would come back');
+  console.log('PASS ride the scooter and step off, guide finished');
 
   // Talk to a villager.
   await page.evaluate(() => window.__world.warpTo(11, 22));

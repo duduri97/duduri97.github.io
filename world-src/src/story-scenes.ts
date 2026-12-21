@@ -4,6 +4,7 @@
  * donkey and the inn by the village gate. Procedural meshes only, like story-view.ts.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 import { LANDMARKS, SEA_LEVEL, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character, type Palette } from './characters';
 import { glowTexture, roofGeometry } from './hanok';
@@ -88,6 +89,7 @@ export function creationView(): CreationView {
     c.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9);
     clouds.add(c);
   }
+  bake(clouds);
   place(d2, clouds, 0, y0 + 12.5, 0);
   const spout = mesh(
     new THREE.CylinderGeometry(0.25, 1.3, 3.6, 18, 1, true),
@@ -121,6 +123,7 @@ export function creationView(): CreationView {
       bloom.position.y = 0.55;
       o.add(stem, bloom);
     }
+    bake(o, { key: `day3|${i % 3 === 0 ? `tree${i % 2}` : `flower${i % flowerColors.length}`}` });
     place(d3, o, x, heightAt(x, z), z, i % 3 === 0 ? 1 : 1.3);
   }
 
@@ -252,6 +255,7 @@ export function noahView(): NoahView {
   const win = mesh(new THREE.BoxGeometry(8, 0.7, 0.05), lambert('#292524'), false);
   win.position.set(0, 4.4, -0.22);
   ark.add(lower, upper, rail, cabin, roof, win);
+  bake(ark);
   ark.position.set(ax, SEA_LEVEL - 0.3, az);
   g.add(ark);
   const deckY = SEA_LEVEL - 0.3 + 2.7;
@@ -375,6 +379,7 @@ function stoneJar(): THREE.Group & { surface: THREE.Mesh } {
   const band = mesh(new THREE.TorusGeometry(0.6, 0.04, 6, 18).rotateX(Math.PI / 2), lambert('#78716c'), false);
   band.position.y = 0.85;
   j.add(band);
+  bake(j, { key: 'stone-jar' });
   j.surface = mesh(new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#60a5fa' }), false);
   j.surface.position.y = 1.4;
   j.surface.visible = false;
@@ -390,7 +395,7 @@ export function waterBucket(): THREE.Group {
   const handle = mesh(new THREE.TorusGeometry(0.27, 0.02, 4, 12, Math.PI), lambert('#57534e'), false);
   handle.position.y = 0.2;
   b.add(water, handle);
-  return b;
+  return bake(b, { key: 'bucket' });
 }
 
 export function wineCup(): THREE.Group {
@@ -399,7 +404,7 @@ export function wineCup(): THREE.Group {
   const wine = mesh(new THREE.CircleGeometry(0.12, 10).rotateX(-Math.PI / 2), lambert('#9f1239'), false);
   wine.position.y = 0.09;
   c.add(wine);
-  return c;
+  return bake(c, { key: 'cup' });
 }
 
 /** Six stone jars by the pond, a wedding table with the couple, and the one who runs the feast. */
@@ -447,6 +452,8 @@ export function canaView(): CanaView {
     cup.position.set(x, 0.92, -0.35);
     feast.add(cup);
   }
+  bake(table);
+  bake(feast);
   feast.visible = false;
   table.add(feast);
   table.position.set(tx, ty, tz);

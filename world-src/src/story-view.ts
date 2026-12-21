@@ -3,6 +3,7 @@
  * father in his gat and the feast table, plus purple chapter markers. Procedural meshes only.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 import { SEA_FLOOR, SEA_LEVEL, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character } from './characters';
 import { BREAD_MATS, CHAPTERS, FATHER_HOME, FEAST, FOLD, LOST_SHEEP, SEA_PATH, STORY_KID, type ChapterKey } from './story';
@@ -30,7 +31,8 @@ export function seaPathView(): SeaView {
   const g = new THREE.Group() as SeaView;
   const len = SEA_PATH.z1 - SEA_PATH.z0 + 8;
   const midZ = (SEA_PATH.z0 + SEA_PATH.z1) / 2;
-  const floor = mesh(new THREE.PlaneGeometry(SEA_PATH.half * 2 + 1.5, len).rotateX(-Math.PI / 2), lambert('#cdb98f'), false);
+  const floor = new THREE.Group();
+  floor.add(mesh(new THREE.PlaneGeometry(SEA_PATH.half * 2 + 1.5, len).rotateX(-Math.PI / 2), lambert('#cdb98f'), false));
   floor.position.set(SEA_PATH.x, SEA_FLOOR + 0.02, midZ);
   // Wet ripples on the floor: a few darker stripes.
   for (let i = 0; i < 18; i++) {
@@ -38,6 +40,7 @@ export function seaPathView(): SeaView {
     s.position.set(0, 0.01, -len / 2 + (i + 0.5) * (len / 18));
     floor.add(s);
   }
+  bake(floor);
   const H = 7;
   const water = new THREE.MeshPhongMaterial({ color: '#1f6fae', transparent: true, opacity: 0.82, shininess: 90, specular: '#bfe6ff' });
   const foam = new THREE.MeshPhongMaterial({ color: '#4fa3d9', transparent: true, opacity: 0.85, shininess: 60 });
@@ -49,6 +52,7 @@ export function seaPathView(): SeaView {
     const crest = mesh(new THREE.BoxGeometry(0.35, 0.4, len).translate(-side * 1.45, H + 0.05, 0), lambert('#f0f9ff'), false);
     w.add(crest);
     w.add(body, top);
+    bake(w);
     w.position.set(SEA_PATH.x + side * (SEA_PATH.half + 1.6), SEA_LEVEL, midZ);
     return w;
   });
@@ -103,7 +107,7 @@ function basket(): THREE.Group {
   fill.position.y = 0.3;
   fill.scale.y = 0.5;
   b.add(body, rim, fill);
-  return b;
+  return bake(b, { key: 'basket' });
 }
 
 /** The lunch basket the walker carries while sharing. */
@@ -118,13 +122,14 @@ export function breadView(): BreadView {
   const g = new THREE.Group() as BreadView;
   const meals: THREE.Group[] = [];
   const people: { c: Character; i: number }[] = [];
+  const mats = new THREE.Group();
   BREAD_MATS.forEach(([x, z], i) => {
     const y = heightAt(x, z);
     const mat = mesh(new THREE.BoxGeometry(3.4, 0.06, 2.4), lambert('#e3cf98'));
     mat.position.set(x, y + 0.03, z);
     const edge = mesh(new THREE.BoxGeometry(3.5, 0.05, 2.5), lambert('#b45309'), false);
     edge.position.set(x, y + 0.01, z);
-    g.add(edge, mat);
+    mats.add(edge, mat);
     for (const side of [-1, 1]) {
       const look = VILLAGER_PALETTES[(i * 2 + (side > 0 ? 1 : 0)) % VILLAGER_PALETTES.length];
       const c = makeCharacter(look.kind, look.palette);
@@ -143,11 +148,13 @@ export function breadView(): BreadView {
     const fish = mesh(new THREE.ConeGeometry(0.15, 0.6, 6).rotateZ(Math.PI / 2), lambert('#d97706'));
     fish.position.set(0.7, 0.1, 0.2);
     meal.add(plate, cake, fishDish, fish);
+    bake(meal, { key: 'meal' });
     meal.position.set(x - 0.2, y + 0.08, z);
     meal.visible = false;
     g.add(meal);
     meals.push(meal);
   });
+  g.add(bake(mats));
   const baskets = new THREE.Group();
   for (let i = 0; i < 12; i++) {
     const a = Math.PI * 0.15 + (i / 11) * Math.PI * 0.7;
@@ -157,6 +164,7 @@ export function breadView(): BreadView {
     b.position.set(bx, heightAt(bx, bz), bz);
     baskets.add(b);
   }
+  bake(baskets);
   baskets.visible = false;
   g.add(baskets);
   const happy = new Set<number>();
@@ -197,6 +205,8 @@ function sheep(): THREE.Group {
     leg.position.set(x, 0.22, z);
     s.add(leg);
   }
+  bake(s, { key: 'flock-sheep' });
+  // Last child: the flock nods with it.
   s.add(head);
   return s;
 }
@@ -234,6 +244,7 @@ export function sheepView(): SheepView {
       g.add(rail);
     }
   }
+  bake(g);
   const flock: THREE.Group[] = [];
   for (let i = 0; i < 14; i++) {
     const s = sheep();
@@ -277,7 +288,7 @@ export function handLantern(): THREE.Group {
   const band = mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.12, 10), lambert('#2563eb', { emissive: '#1d4ed8', emissiveIntensity: 0.6 }), false);
   band.position.set(0.6, 0.18, 0);
   g.add(stick, shade, band);
-  return g;
+  return bake(g, { key: 'hand-lantern' });
 }
 
 /* -------------------------------------------------------- the father */
@@ -331,6 +342,7 @@ export function feastView(): THREE.Group {
     l.position.set(x - 3.6 + i * 1.2, y + 3.25, z + 4);
     g.add(l);
   }
+  bake(g);
   g.visible = false;
   return g;
 }

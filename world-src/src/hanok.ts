@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {
   BACK_HILL, BRIDGE, HANOK, POND, SEA_LEVEL, deckHeight, hanokCoast, hanokHeightAt, pondInside,
 } from './island';
+import { bake } from './batch';
 import { HOUSE_HX, HOUSE_HZ, type Village } from './village';
 
 export interface Animated {
@@ -323,6 +324,7 @@ function gate(v: Village): THREE.Group {
   const signText = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.7), new THREE.MeshBasicMaterial({ map: textTexture('한옥 마을', '#fcd34d', '#1f2a44'), transparent: true }));
   signText.position.set(0, 3.55, 0.49);
   g.add(beam, roof, sign, signText);
+  bake(g);
   g.name = 'gate';
   g.position.set(v.gate.x, y - 0.05, v.gate.z);
   return g;
@@ -372,6 +374,7 @@ function pavilion(v: Village): THREE.Group {
   const top = mesh(new THREE.SphereGeometry(0.4, 10, 8), lambert('#2f343b'));
   top.position.y = 7.6;
   g.add(beam, roof, top);
+  bake(g);
   g.name = 'pavilion';
   g.position.set(p.x, y - 0.05, p.z);
   return g;
@@ -415,6 +418,7 @@ function pond(): THREE.Group & Animated {
   arch.position.set(POND.x, water.position.y - 0.1, POND.z);
   arch.castShadow = true;
   g.add(arch);
+  bake(g, { keep: flowers });
   g.update = (t) => flowers.forEach((f, i) => (f.position.y = water.position.y + 0.3 + Math.sin(t * 1.5 + i) * 0.04));
   return g;
 }
@@ -444,7 +448,7 @@ function jars(v: Village): THREE.Group {
       g.add(body, top);
     }
   }
-  return g;
+  return bake(g);
 }
 
 /** Sotdae: a tall wooden pole with a small carved bird on top. */
@@ -465,9 +469,10 @@ function sotdae(v: Village): THREE.Group & Animated {
     bird.add(body, head, beak);
     bird.position.set(s.x, y + h + 0.15, s.z);
     bird.rotation.y = (s.x * 3) % 6.28;
-    birds.push(bird);
+    birds.push(bake(bird));
     g.add(pole, bird);
   }
+  bake(g, { keep: birds });
   g.update = (t) => birds.forEach((b, i) => (b.rotation.z = Math.sin(t * 0.8 + i) * 0.05));
   return g;
 }
@@ -490,6 +495,7 @@ function bigTree(v: Village): THREE.Group {
   const rope = mesh(new THREE.TorusGeometry(1.15, 0.08, 5, 18).rotateX(Math.PI / 2), lambert('#f5e7c6'));
   rope.position.y = 2.2;
   g.add(rope);
+  bake(g);
   g.position.set(v.bigTree.x, y - 0.1, v.bigTree.z);
   return g;
 }
@@ -547,6 +553,7 @@ function lanterns(v: Village): { group: THREE.Group & Animated; mats: THREE.Mesh
   const red = new THREE.CylinderGeometry(0.36, 0.36, 0.42, 10);
   const blue = new THREE.CylinderGeometry(0.36, 0.3, 0.4, 10);
   const lanternsAt: THREE.Group[] = [];
+  const posts = new THREE.Group();
   for (const l of v.lanterns) {
     const g = new THREE.Group();
     const y = H(l.x, l.z);
@@ -570,13 +577,20 @@ function lanterns(v: Village): { group: THREE.Group & Animated; mats: THREE.Mesh
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb36b', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.scale.setScalar(4.5);
     glow.position.set(0.8, 2.6, 0);
+    glow.visible = false;
     glows.push(glow);
-    g.add(p, a, lantern, glow);
+    g.add(lantern, glow);
     g.position.set(l.x, y - 0.05, l.z);
     g.rotation.y = (l.x > 0 ? 0 : Math.PI);
     lanternsAt.push(lantern);
+    const stand = new THREE.Group();
+    stand.add(p, a);
+    stand.position.copy(g.position);
+    stand.rotation.copy(g.rotation);
+    posts.add(stand);
     group.add(g);
   }
+  group.add(bake(posts));
   group.update = (t) => lanternsAt.forEach((l, i) => (l.rotation.z = Math.sin(t * 1.2 + i) * 0.06));
   return { group, mats, glows };
 }
@@ -670,7 +684,8 @@ function bridge(): THREE.Group {
     pier.position.set(BRIDGE.x, top - h / 2, z);
     g.add(pier);
   }
-  return g;
+  // The deck stays its own mesh: clicks on the ground are tested against it by name.
+  return bake(g, { keep: [deckMesh] });
 }
 
 /** Little wooden boats moored either side of the bridge, bobbing on the swell. */
@@ -693,6 +708,7 @@ function boats(): THREE.Group & Animated {
     sail.position.set(0, 1.8, 0.7);
     sail.rotation.y = Math.PI / 2;
     boat.add(hull, seat, mast, sail);
+    bake(boat);
     boat.position.set(x, SEA_LEVEL + 0.1, z);
     boat.rotation.y = rot;
     list.push(boat);
@@ -723,6 +739,7 @@ export function buildVillageView(v: Village, opts: { anisotropy: number; lowPowe
     l.mats[i * 2].emissiveIntensity = on;
     l.mats[i * 2 + 1].emissiveIntensity = on * 0.8;
     l.glows[i].material.opacity = lit[i] ? night * 0.85 : 0;
+    l.glows[i].visible = l.glows[i].material.opacity > 0.01;
   };
   return {
     group,

@@ -4,6 +4,7 @@
  * for the villagers.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 
 export type CharKind = 'hanbok' | 'robot' | 'cat';
 
@@ -47,6 +48,15 @@ export interface Character extends THREE.Group {
   /** The head group, so story props (a gat, a lamp) can sit on it. */
   head: THREE.Group;
   animate(t: number, s: AnimState): void;
+}
+
+/** Where the walker is, and how far away people are still drawn. main.ts keeps it current. */
+export const viewer = { x: 0, z: 0, far: Infinity };
+
+/** Too far to make out: skip drawing and animating. Uses the place from the last frame. */
+export function tooFar(o: THREE.Object3D): boolean {
+  const e = o.matrixWorld.elements;
+  return Math.hypot(e[12] - viewer.x, e[14] - viewer.z) > viewer.far;
 }
 
 const mats = new Map<string, THREE.Material>();
@@ -176,15 +186,23 @@ export function makeCharacter(kind: CharKind, palette: Palette = PALETTES[kind])
     head.add(skull, muzzle, nose, cap, brim);
     face(head, '#1f1a17', '#fecdd3');
   }
+  const bulb = head.getObjectByName('bulb');
+  const tail = body.getObjectByName('tail');
+  // Each part that moves as one piece becomes one mesh; people in the same clothes share them.
+  const key = `${kind}|${Object.values(palette).join()}`;
+  bake(body, { keep: tail ? [tail] : [], key: `${key}|body` });
+  bake(head, { keep: bulb ? [bulb] : [], key: `${key}|head` });
+  legs.forEach((l) => bake(l, { key: `${key}|leg` }));
+  arms.forEach((a) => bake(a, { key: `${key}|arm` }));
   body.add(head);
   g.head = head;
   const rig = new THREE.Group();
   rig.add(body, ...legs, ...arms);
   g.add(rig);
 
-  const bulb = head.getObjectByName('bulb');
-  const tail = body.getObjectByName('tail');
   g.animate = (t, s) => {
+    rig.visible = !tooFar(g);
+    if (!rig.visible) return;
     const k = Math.min(1, s.speed / 9);
     const cadence = 7 + s.speed * 0.5;
     let swing = s.grounded ? Math.sin(t * cadence) * 0.75 * k : 0.4;

@@ -137,6 +137,9 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .side-list .story-more { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; padding: 6px 6px 2px; border-top: 1px dashed var(--d-line); font-size: 12px; font-weight: 700; color: #6d28d9; }
 .side-list .story-more small { font-size: 11px; font-weight: 500; color: var(--d-muted); }
 .hud-run.story { border: 1.5px solid #c4b5fd; }
+.hud-run.guide { border: 1.5px solid #fde047; }
+.hud-run.guide[hidden] { display: none; }
+.hud-run.guide b { font: 700 12px var(--d-mono); padding: 2px 8px; border-radius: var(--d-r-pill); background: #facc15; color: #422006; }
 .hud-run .p { font-weight: 500; color: var(--d-ink-2); }
 .banner.story strong { color: #6d28d9; }
 .pick-item b { font-size: 13px; }
@@ -211,6 +214,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 @media (min-width: 761px) { .hud-run:not([hidden]) ~ .toast { top: 62px; } }
 @media (prefers-reduced-motion: reduce) { .hud-card, .toast, .talk, .coin-count.bump { animation: none; } .banner { animation-duration: 0.01s; animation-delay: 2.6s; animation-name: none; } }
 @media (max-width: 1100px) { .hud-help { display: none; } }
+/* The key list would cover the lower edge of an open project card. */
+.hud-card:not([hidden]) ~ .hud-help { display: none; }
 
 @media (max-width: 760px) {
   .hud-quest { top: 10px; left: 10px; width: auto; right: 104px; padding: 8px 10px 6px; }

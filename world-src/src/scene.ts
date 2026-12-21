@@ -3,6 +3,7 @@
  * the five project landmarks and the walker. Everything is procedural; no image or model files.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 import { coastRadius } from './sampleData';
 import { BRIDGE, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, mainHeightAt, type Island, type Landmark } from './island';
 
@@ -267,6 +268,7 @@ function clouds(): THREE.Group & Animated {
     cloud.position.set(Math.cos(a) * d, 70 + ((i * 17) % 35), Math.sin(a) * d);
     group.add(cloud);
   }
+  for (const c of [...group.children]) bake(c);
   group.update = (_t, dt) => {
     for (const c of group.children) {
       c.position.x += dt * 2.2;
@@ -366,6 +368,7 @@ function controlCentre(l: Landmark): THREE.Group & Animated {
     pit.add(pipe);
   });
   g.add(pit);
+  bake(g, { keep: [band, dish] });
   g.update = (t) => {
     (band.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.75 + Math.sin(t * 2.4) * 0.2;
     dish.rotation.y = t * 0.4;
@@ -403,6 +406,8 @@ function inspectionHouse(l: Landmark): THREE.Group & Animated {
     g.add(s);
     shapes.push(s);
   }
+  bake(check);
+  bake(g, { keep: [check, ...shapes] });
   g.update = (t) => {
     check.rotation.y = Math.sin(t * 0.8) * 0.4;
     shapes.forEach((s, i) => {
@@ -428,20 +433,25 @@ function tileFactory(l: Landmark): THREE.Group & Animated {
   chimney.position.set(l.hx - 3, 10, -l.hz + 3);
   g.add(chimney);
   // Map tiles rising out of the chimney.
-  const tiles: THREE.Mesh[] = [];
+  bake(g);
   const shades = ['#818cf8', '#a5b4fc', '#6366f1', '#c7d2fe'];
-  for (let i = 0; i < 14; i++) {
-    const tile = mesh(new THREE.BoxGeometry(1.5, 0.18, 1.5), lambert(shades[i % shades.length]), false);
-    g.add(tile);
-    tiles.push(tile);
-  }
+  const N = 14;
+  const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.18, 1.5), lambert('#ffffff'), N);
+  tiles.receiveShadow = true;
+  tiles.frustumCulled = false; // they rise far above where the first frame put them
+  for (let i = 0; i < N; i++) tiles.setColorAt(i, new THREE.Color(shades[i % shades.length]));
+  g.add(tiles);
+  const tile = new THREE.Object3D();
   g.update = (t) => {
-    tiles.forEach((tile, i) => {
-      const k = ((t * 0.35 + i / tiles.length) % 1 + 1) % 1;
+    for (let i = 0; i < N; i++) {
+      const k = ((t * 0.35 + i / N) % 1 + 1) % 1;
       tile.position.set(l.hx - 3 + Math.sin(i * 2.1 + k * 3) * k * 3, 15 + k * 16, -l.hz + 3 + Math.cos(i * 1.3) * k * 3);
       tile.rotation.set(k * 2 + i, k * 3, 0);
       tile.scale.setScalar(1 - k * 0.6);
-    });
+      tile.updateMatrix();
+      tiles.setMatrixAt(i, tile.matrix);
+    }
+    tiles.instanceMatrix.needsUpdate = true;
   };
   return g;
 }
@@ -477,8 +487,10 @@ function library(l: Landmark): THREE.Group & Animated {
     link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
     tree.add(link);
   }
+  bake(tree);
   tree.position.set(l.hx + 5, 0.8, l.hz - 1);
   g.add(tree);
+  bake(g, { keep: [tree] });
   g.update = (t) => {
     tree.rotation.y = Math.sin(t * 0.5) * 0.6;
   };
@@ -513,6 +525,7 @@ function lookout(l: Landmark): THREE.Group & Animated {
   board.rotation.y = -Math.PI / 4;
   g.add(board);
   g.add(telescope, at(mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 5), lambert('#71717a')), -5, 0.7, 4));
+  bake(g, { keep: [globe] });
   g.update = (t) => {
     globe.rotation.y = t * 0.5;
   };
@@ -562,6 +575,8 @@ function plaza(): THREE.Group & Animated {
     bench.rotation.y = -a + Math.PI / 2;
     g.add(bench);
   }
+  bake(pin);
+  bake(g, { keep: [pin] });
   g.update = (t) => {
     pin.position.y = y + 0.8 + Math.sin(t * 1.6) * 0.25;
     pin.rotation.y = t * 0.6;

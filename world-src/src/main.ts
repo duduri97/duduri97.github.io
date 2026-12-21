@@ -9,7 +9,7 @@ import { BoxIndex, blocked, createPlayer, inputVelocity, step, steerTo, type Pla
 import { buildScene } from './scene';
 import { buildVillageView } from './hanok';
 import { NPCS, NPC_REACH, buildVillage, npcInReach, routeAcross, worldColliders, type Npc } from './village';
-import { PALETTES, VILLAGER_PALETTES, makeCharacter, type CharKind, type Character } from './characters';
+import { PALETTES, VILLAGER_PALETTES, makeCharacter, viewer, type CharKind, type Character } from './characters';
 import { SCOOTER_SPOTS, createScooter, dismountSpot, driveStep, nearestScooter, type Scooter } from './vehicle';
 import {
   COIN_COUNT, DAY_LENGTH, MISSIONS, MORNING, coinsInReach, daylight, markerAt, nextDusk, nextTarget, placeCoins, startMission,
@@ -26,12 +26,16 @@ import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView
 import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup } from './story-scenes';
 import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
+import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 
 type Mode = 'tour' | 'story';
+/** What the visit counter hears from the world: only these names plus a building or story name. */
+type WorldEvent = 'world_card_opened' | 'world_project_opened' | 'world_story_started' | 'world_story_completed' | 'world_guide_completed';
+const track = (event: WorldEvent, item: string) => window.portalBeacon?.trackWorld?.(event, item);
 
 declare global {
   interface Window {
-    portalBeacon?: { trackAction(): void };
+    portalBeacon?: { trackAction(): void; trackWorld?(event: WorldEvent, item: string): void };
     __world?: {
       ready: boolean;
       player(): { x: number; z: number; y: number };
@@ -183,6 +187,11 @@ function start(): void {
   let gustTold = false;
   /** 0 clear … 1 storm: darkens the sky (요나). */
   let gloom = 0;
+  /** The first-minute guide, for someone who has not been here before. */
+  const GUIDE_KEY = 'duduri97-world-guide';
+  let guide: Guide | null =
+    !startLm && !visited.size && !storyDone.length && !load<number>(GUIDE_KEY, 0) ? newGuide(player.x, player.z) : null;
+  let guideStep: GuideStep | null = null;
   /** A finished extra story whose people are still on stage. */
   let linger: { key: ChapterKey; until: number } | null = null;
 
@@ -481,6 +490,7 @@ function start(): void {
       </div>
       ${coarse ? '' : '<span class="hint"><kbd>Enter</kbd> 로 열기 · 계속 걸으면 닫혀요</span>'}`;
     card.hidden = false;
+    track('world_card_opened', l.key);
     if (destination && Math.hypot(destination.x - l.door[0], destination.z - l.door[1]) < 2) destination = null;
     if (!visited.has(l.key)) {
       visited.add(l.key);
@@ -495,6 +505,47 @@ function start(): void {
       }
     }
   }
+
+  $('card').addEventListener('click', (e) => {
+    if (current && (e.target as HTMLElement).closest('[data-open]')) track('world_project_opened', current.key);
+  });
+
+  /* ------------------------------------------------ the first minute */
+  function endGuide(completed: boolean): void {
+    if (!guide) return;
+    guide = null;
+    guideStep = null;
+    save(GUIDE_KEY, 1);
+    $('guide').hidden = true;
+    if (!completed) return;
+    track('world_guide_completed', mode);
+    if (mode === 'tour') toast('👍 이제 자유롭게 다녀요. 남쪽 돌다리를 건너면 한옥 마을이에요 🏯', 4500);
+  }
+  function tickGuide(): void {
+    if (!guide || $('intro').hidden === false) return;
+    const step = updateGuide(guide, mode, { x: player.x, z: player.z, yaw, nearBuilding: !!current, riding: riding !== null, inStory: !!story });
+    if (!step) return endGuide(true);
+    const show = !mission && !story;
+    if (step !== guideStep || $('guide').hidden === show) {
+      guideStep = step;
+      const all = GUIDE_STEPS[mode];
+      $('guide-n').textContent = `${all.indexOf(step) + 1}/${all.length}`;
+      $('guide-text').textContent = guideText(step, coarse, guide.building);
+      $('guide').hidden = !show;
+    }
+  }
+  /** Where the yellow pin and line point during the guide. */
+  function guideTarget(): [number, number] | null {
+    if (!guide || mission || story) return null;
+    if (guideStep === 'building') return guide.building?.door ?? null;
+    if (guideStep !== 'scooter') return null;
+    const s = [...scooters].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
+    return [s.x, s.z];
+  }
+  $('guide-skip').addEventListener('click', () => {
+    endGuide(false);
+    canvas.focus();
+  });
 
   /* ------------------------------------------------------ talk & act */
   function openTalk(n: Npc): void {
@@ -774,6 +825,7 @@ function start(): void {
     bleatAt = playTime + 1.5;
     banner('story', `${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
+    track('world_story_started', key);
     renderQuest();
     renderRun();
   }
@@ -781,6 +833,7 @@ function start(): void {
     if (!story) return;
     const key = story.key;
     story = null;
+    if (finished) track('world_story_completed', key);
     dropCarry();
     enterZone(chapterDef(key), null);
     if (!finished || key === 'water') resetScene(key);
@@ -1343,7 +1396,8 @@ function start(): void {
       if (target) return { pts: [target, ...route], label: destination.label };
       return { pts: waypointsTo(destination.x, destination.z), label: destination.label };
     }
-    return null;
+    const g = guideTarget();
+    return g && { pts: waypointsTo(g[0], g[1]), label: '' };
   }
 
   function drawMinimap(): void {
@@ -1596,6 +1650,8 @@ function start(): void {
   let miniClock = 0;
   let nightNow = 0;
   const clock = new THREE.Clock();
+  // People this far away are a dozen pixels tall at most; past it they are not drawn or animated.
+  viewer.far = lowPower ? 95 : 150;
 
   const camRay = new THREE.Raycaster();
   const occluders: THREE.Object3D[] = [];
@@ -1724,6 +1780,8 @@ function start(): void {
       v.setSpeed(s.speed * dt * 20, i === riding ? steerNow : 0);
     });
 
+    viewer.x = player.x;
+    viewer.z = player.z;
     // Villagers: idle, and turn to face whoever talks to them.
     NPCS.forEach((n, i) => {
       const c = npcViews[i];
@@ -1759,7 +1817,7 @@ function start(): void {
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
-    const next = mission ? nextTarget(mission, village, player.x, player.z) : storyPin();
+    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? guideTarget());
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
 
     // Story scenes.
@@ -1848,6 +1906,8 @@ function start(): void {
       current = near;
       showCard(near);
     }
+
+    tickGuide();
 
     // Region banner when crossing into a new area.
     const reg = regionAt(player.x, player.z);

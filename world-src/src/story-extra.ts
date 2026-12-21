@@ -5,6 +5,7 @@
  * never drawn as a person, only as light.
  */
 import * as THREE from 'three';
+import { bake } from './batch';
 import { SEA_LEVEL, ZONES, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character } from './characters';
 import { glowTexture } from './hanok';
@@ -65,6 +66,7 @@ export function zacchaeusView(): ZacchaeusView {
     pad.position.set(x, ty + y - 0.12, z);
     g.add(limb, pad);
   }
+  bake(g);
 
   const people = new THREE.Group();
   const spots: [number, number][] = [...NEIGHBOURS.slice(0, 3), [14.3, 601.4], [22, 603.2], [NEIGHBOURS[3][0], NEIGHBOURS[3][1]]];
@@ -108,6 +110,7 @@ export function zacchaeusView(): ZacchaeusView {
     b.position.set(-1 + i * 0.5, 0.64, i % 2 ? 0.2 : -0.2);
     table.add(b);
   }
+  bake(table);
   table.position.set(ZAC_GATE[0], heightAt(...ZAC_GATE), ZAC_GATE[1] - 1.1);
   g.add(table);
 
@@ -119,6 +122,7 @@ export function zacchaeusView(): ZacchaeusView {
       c.position.set((i % 2) * 0.12, 0.06 + i * 0.1, (i % 3) * 0.05);
       p.add(c);
     }
+    bake(p, { key: 'coin-pile' });
     p.position.set(x + 0.7, heightAt(x, z), z + 0.5);
     p.visible = false;
     g.add(p);
@@ -189,6 +193,7 @@ function sailBoat(color: string, scale = 1): THREE.Group {
   sail.rotation.y = Math.PI / 2;
   sail.position.set(0.35, 4.3, 0);
   b.add(hull, deck, mast, sail);
+  bake(b);
   b.scale.setScalar(scale);
   return b;
 }
@@ -360,6 +365,7 @@ function greatFish(): THREE.Group & { tail: THREE.Group } {
     f.add(white, black, fin);
   }
   f.tail = new THREE.Group();
+  bake(f);
   for (const s of [-1, 1]) {
     const fl = mesh(new THREE.ConeGeometry(1.6, 5.4, 5), skin);
     fl.scale.z = 0.35;
@@ -367,6 +373,7 @@ function greatFish(): THREE.Group & { tail: THREE.Group } {
     fl.position.set(2, 1.4, s * 1.9);
     f.tail.add(fl);
   }
+  bake(f.tail);
   f.tail.position.set(8.6, 0.8, 0);
   f.add(f.tail);
   return f;
@@ -416,7 +423,9 @@ export function jonahView(): JonahView {
   mast.position.set(1.4, sz.y + 5, -2.5);
   const furled = mesh(new THREE.CylinderGeometry(0.3, 0.3, 4.6, 8).rotateZ(Math.PI / 2), lambert('#f5ead0'));
   furled.position.set(1.4, sz.y + 8.6, -2.5);
-  ship.add(mast, furled);
+  ship.add(mast);
+  bake(ship);
+  ship.add(furled);
   const sailors = [2, 1].map((lk, i) => {
     const c = villager(lk);
     c.position.set(-5.2, sz.y, i ? 1.9 : -1.9);
@@ -481,6 +490,7 @@ export function jonahView(): JonahView {
   oar.position.set(3.5, 0.12, 4.9);
   oar.rotation.y = 0.5;
   inside.add(barrel, oar);
+  bake(inside);
   inside.position.set(bz.x, bz.y, bz.z);
   const lamps = BELLY_LAMPS.map(([x, z]) => {
     const side = z > bz.z ? 1 : -1;

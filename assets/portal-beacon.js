@@ -110,7 +110,7 @@
     let activeTime = 0;
     let emitted = 0;
 
-    send = (event) => {
+    send = (event, scenario = 'none') => {
       try {
         fetch(ENDPOINT, {
           method: 'POST',
@@ -120,7 +120,7 @@
             source,
             environment,
             entry,
-            scenario: 'none',
+            scenario,
           }),
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
@@ -204,6 +204,14 @@
         copySent = true;
         send('qa_crs_result_copied');
       }
+    },
+    /** The world: which building or story, counted once per page. */
+    trackWorld(event, item) {
+      if (!send || !location.pathname.startsWith('/world/') || document.visibilityState !== 'visible') return;
+      const key = `${event}:${item}`;
+      if (outcomes.has(key)) return;
+      outcomes.add(key);
+      send(event, item);
     },
     openCommandPalette() {
       openPalette();
