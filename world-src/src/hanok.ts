@@ -480,6 +480,8 @@ function bigTree(v: Village): THREE.Group {
   trunk.position.y = 2.5;
   g.add(trunk);
   const leaf = lambert('#5f9f55', { flatShading: true });
+  // Named so the story can thin the leaves out while someone sits up in the tree.
+  leaf.name = 'big-tree-leaf';
   for (const [x, yy, z, r] of [[0, 7, 0, 4.2], [2.6, 6, 1.2, 2.8], [-2.4, 6.3, -1, 3], [0.6, 8.6, -1.4, 2.6], [-1, 6, 2.4, 2.4]]) {
     const b = mesh(new THREE.IcosahedronGeometry(r, 1), leaf);
     b.position.set(x, yy, z);

@@ -1,17 +1,18 @@
 /**
  * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village). Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
+ * islands (from the creation at the campus plaza to the feast in the hanok village), plus three
+ * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
  * The lines are written for this world; no translation text is quoted. Each chapter ends with
  * one line naming the chapter it is based on.
  */
-import { BRIDGE, SEA_PATH } from './island';
+import { BRIDGE, SEA_PATH, type ZoneKey } from './island';
 import { GATE_Z } from './village';
 
-export { SEA_PATH, isSeaPathOpen, seaPathInside, setSeaPathOpen } from './island';
+export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -20,7 +21,10 @@ export type StoryEffect =
   | 'share' | 'baskets'
   | 'bandage' | 'mount' | 'inn'
   | 'carry' | 'fold'
-  | 'father-run' | 'embrace' | 'feast';
+  | 'father-run' | 'embrace' | 'feast'
+  | 'blocked' | 'climb' | 'see' | 'down' | 'welcome' | 'repay' | 'fourfold'
+  | 'sail' | 'calm' | 'ashore'
+  | 'storm' | 'swallow' | 'lamp' | 'three-days' | 'spit' | 'city';
 type Point = [number, number];
 
 export interface StoryStep {
@@ -36,6 +40,8 @@ export interface StoryStep {
   each?: StoryEffect;
   /** Emitted when the step is complete. */
   effect?: StoryEffect;
+  /** The place out at sea this step is played in; the walker is moved there (or back ashore). */
+  zone?: ZoneKey;
 }
 
 export interface ChapterDef {
@@ -51,6 +57,8 @@ export interface ChapterDef {
   intro: string;
   outro: string;
   steps: StoryStep[];
+  /** Not one of the eight: open from the start, counted apart. */
+  extra?: boolean;
 }
 
 /* ------------------------------------------------------------ places */
@@ -189,19 +197,96 @@ export const CHAPTERS: ChapterDef[] = [
   },
 ];
 
+/* ---------------------------------------------------- extra stories */
+
+/** 삭개오: behind the crowd on the lane, the foot of the zelkova, his gate, four neighbours. */
+export const CROWD_BACK: Point = [14.6, 598];
+export const TREE_FOOT: Point = [13, 592.4];
+/** Where the walker stands after each bough (world x, height above the ground, z). */
+export const BOUGHS: [number, number, number][] = [
+  [15.1, 1.5, 590.6],
+  [11.2, 3, 591.2],
+  [13.2, 4.6, 593.6],
+];
+export const ZAC_GATE: Point = [26, 602.4];
+export const NEIGHBOURS: Point[] = [
+  [12.5, 602.6],
+  [16, 602.9],
+  [19.5, 602.6],
+  [31.5, 602.8],
+];
+/** 물 위를 걷다: the boat on the west shore, the light far out on the water. */
+export const BOAT_DOCK: Point = [-127.5, 668];
+export const SEA_LIGHT: Point = [-240, 668];
+export const SEA_BOAT: Point = [-172, 668];
+/** 요나: the pier on the east shore, the bow where the fish waits, three lamps, the city. */
+export const JONAH_PIER: Point = [163, 668];
+export const JONAH_FISH: Point = [235, 668];
+export const BELLY_LAMPS: Point[] = [
+  [410, 671.5],
+  [420, 664.5],
+  [430, 671.5],
+];
+export const BELLY_HEART: Point = [436, 668];
+export const CITY: Point = [72, 680];
+
+export const EXTRAS: ChapterDef[] = [
+  {
+    key: 'zacchaeus', no: 9, emoji: '🌳', title: '삭개오', motif: '누가복음 19장', time: 'dusk', extra: true,
+    start: [15, 578],
+    intro: '귀한 손님이 등불 행렬과 함께 마을을 지나간대요. 키 작은 삭개오도 꼭 보고 싶어요.',
+    outro: '가진 것을 나누고, 속여 받은 것은 네 배로 갚았어요. 온 집에 웃음이 돌아왔어요.',
+    steps: [
+      { targets: [CROWD_BACK], reach: 2.4, hint: '구경꾼들 뒤로 가 봐요', effect: 'blocked' },
+      { targets: [TREE_FOOT, TREE_FOOT, TREE_FOOT], reach: 4, act: '🌳 가지 딛고 오르기', hint: '느티나무에 올라가요', each: 'climb', effect: 'see' },
+      { targets: [TREE_FOOT], reach: 4, act: '👇 내려가기', hint: '행렬이 나무 아래 멈췄어요', effect: 'down' },
+      { targets: [ZAC_GATE], reach: 2.8, act: '🚪 집으로 모시기', hint: '손님을 집으로 모셔요', effect: 'welcome' },
+      { targets: NEIGHBOURS, reach: 2, act: '🪙 네 배로 갚기', hint: '이웃에게 엽전을 돌려줘요', each: 'repay', effect: 'fourfold' },
+    ],
+  },
+  {
+    key: 'water', no: 10, emoji: '🌊', title: '물 위를 걷다', motif: '마태복음 14장', time: 'night', extra: true,
+    start: [-116, 668],
+    intro: '바람 부는 밤, 배를 타고 호수로 나가요. 저 멀리 물 위에 빛이 보여요.',
+    outro: '바람이 멎고 물결이 잔잔해졌어요. 모두 무사히 뭍으로 돌아왔어요.',
+    steps: [
+      { targets: [BOAT_DOCK], reach: 3, act: '⛵ 배에 타기', hint: '서쪽 바닷가의 배로 가요', effect: 'sail' },
+      { targets: [SEA_LIGHT], reach: 4, hint: '불빛을 바라보며 물 위를 걸어요', effect: 'calm', zone: 'water' },
+      { targets: [SEA_BOAT], reach: 5, act: '⛵ 배에 오르기', hint: '바람이 멎었어요. 함께 배로 돌아가요', effect: 'ashore', zone: 'water' },
+    ],
+  },
+  {
+    key: 'jonah', no: 11, emoji: '🐋', title: '요나와 큰 물고기', motif: '요나 1~3장', time: 'any', extra: true,
+    start: [150, 668],
+    intro: '가라는 곳 말고 반대쪽으로 가는 배를 탔어요. 그런데 하늘이 심상치 않아요.',
+    outro: '도시 사람들이 귀를 기울이고 마음을 돌이켰어요. 멀리 돌아왔지만 늦지 않았어요.',
+    steps: [
+      { targets: [JONAH_PIER], reach: 3, act: '⛵ 배에 타기', hint: '동쪽 바닷가의 배로 가요', effect: 'storm' },
+      { targets: [JONAH_FISH], reach: 2.6, act: '🐋 물고기 입속으로', hint: '폭풍이 몰아쳐요! 뱃머리로 가요', effect: 'swallow', zone: 'ship' },
+      { targets: BELLY_LAMPS, reach: 2.4, act: '🏮 등불 켜기', hint: '깜깜한 뱃속, 하루에 하나씩 등불을 켜요', each: 'lamp', effect: 'three-days', zone: 'belly' },
+      { targets: [BELLY_HEART], reach: 2.8, act: '🙏 마음 돌이키기', hint: '가장 안쪽 빛으로 가요', effect: 'spit', zone: 'belly' },
+      { targets: [CITY], reach: 4, hint: '이번에는 가라는 도시로 걸어가요', effect: 'city' },
+    ],
+  },
+];
+/** The eight chapters and the extra stories. */
+export const ALL_CHAPTERS: ChapterDef[] = [...CHAPTERS, ...EXTRAS];
+
 export const CHAPTER_REACH = 3;
 
-/** "여는 장" for the creation, "N장" for the rest. */
+/** "여는 장" for the creation, "N장" for the rest, "덧붙인 이야기" for the extras. */
 export function chapterLabel(c: ChapterDef): string {
+  if (c.extra) return '덧붙인 이야기';
   return c.no === 0 ? '여는 장' : `${c.no}장`;
 }
 
 export function chapterDef(key: ChapterKey): ChapterDef {
-  return CHAPTERS.find((c) => c.key === key)!;
+  return ALL_CHAPTERS.find((c) => c.key === key)!;
 }
 
-/** A chapter opens once every chapter before it is done. */
+/** A chapter opens once every chapter before it is done; the extra stories are always open. */
 export function isUnlocked(key: ChapterKey, done: ChapterKey[]): boolean {
+  if (EXTRAS.some((c) => c.key === key)) return true;
   const i = CHAPTERS.findIndex((c) => c.key === key);
   return CHAPTERS.slice(0, i).every((c) => done.includes(c.key));
 }
@@ -210,9 +295,23 @@ export function nextChapter(done: ChapterKey[]): ChapterKey | null {
   return CHAPTERS.find((c) => !done.includes(c.key))?.key ?? null;
 }
 
+/**
+ * Chapters whose start markers show: the next chapter and the extras not done yet. Once the
+ * eight are over they all show again to be replayed, and so do the extras once all are done.
+ */
+export function openChapters(done: ChapterKey[]): Set<ChapterKey> {
+  const left = (list: ChapterDef[]) => {
+    const open = list.filter((c) => isUnlocked(c.key, done) && !done.includes(c.key));
+    return (open.length ? open : list).map((c) => c.key);
+  };
+  const extrasLeft = EXTRAS.some((c) => !done.includes(c.key));
+  const all = !extrasLeft && nextChapter(done) === null;
+  return new Set([...left(CHAPTERS), ...(extrasLeft || all ? left(EXTRAS) : [])]);
+}
+
 /** The open chapter whose start the walker stands on, if any. */
 export function chapterAt(x: number, z: number, done: ChapterKey[]): ChapterDef | null {
-  return CHAPTERS.find((c) => isUnlocked(c.key, done) && Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
+  return ALL_CHAPTERS.find((c) => isUnlocked(c.key, done) && Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
 }
 
 /* ------------------------------------------------------------- runs */
@@ -331,4 +430,28 @@ export function nextPhase(clock: number, phase: number, dayLength: number): numb
   const base = Math.floor(clock / dayLength) * dayLength;
   const at = base + phase * dayLength;
   return at > clock ? at : at + dayLength;
+}
+
+/* ------------------------------------------------ walking on the water */
+
+/** Camera yaw that looks from one spot toward another (forward = away from the camera). */
+export function yawToward(from: Point, to: Point): number {
+  return Math.atan2(from[0] - to[0], from[1] - to[1]);
+}
+/** How far (0…π) the view is turned away from a spot. */
+export function gazeAngle(yaw: number, me: Point, to: Point): number {
+  const d = yaw - yawToward(me, to);
+  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+}
+export const GAZE_LIMIT = 0.78;
+/** Depth 0 (on the water) … 1 (caught by the hand): down in ~3 s looking away, up twice as fast. */
+export function sinkStep(depth: number, angle: number, dt: number, limit = GAZE_LIMIT): number {
+  const d = angle > limit ? depth + dt / 3.2 : depth - dt / 1.6;
+  return Math.min(1, Math.max(0, d));
+}
+/** Wind that turns the view (rad/s): one gust every 8 s, left and right in turn. */
+export function gustPush(t: number): number {
+  const k = ((t % 8) - 4) / 2.2;
+  if (k <= 0 || k >= 1) return 0;
+  return (Math.floor(t / 8) % 2 ? -1 : 1) * 0.6 * Math.sin(Math.PI * k);
 }

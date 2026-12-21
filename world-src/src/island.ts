@@ -125,8 +125,45 @@ export function seaPathInside(x: number, z: number): number {
 /** The parted sea floor sits a little above the water so the walker stays dry. */
 export const SEA_FLOOR = SEA_LEVEL + 0.3;
 
+/**
+ * Places out at sea that exist only while a story is played there: the water the walker crosses
+ * toward the light, the deck of the ship, and the inside of the great fish. At most one is open,
+ * and none touches the land, so nobody can stroll out to sea or drift ashore. The outer 2.5 units
+ * of each rectangle are out of reach (the same shore margin as on land).
+ */
+export type ZoneKey = 'water' | 'ship' | 'belly';
+export interface StoryZone {
+  name: '물 위' | '배 위' | '물고기 뱃속';
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+  /** Height of the flat floor. */
+  y: number;
+  /** Where the walker is put when the place opens. */
+  spawn: [number, number];
+}
+export const ZONES: Record<ZoneKey, StoryZone> = {
+  water: { name: '물 위', x: -206, z: 668, hx: 42, hz: 26, y: SEA_LEVEL + 0.05, spawn: [-171, 668] },
+  ship: { name: '배 위', x: 230, z: 668, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [226, 668] },
+  belly: { name: '물고기 뱃속', x: 420, z: 668, hx: 21, hz: 7.5, y: SEA_LEVEL + 0.6, spawn: [404, 668] },
+};
+let openZone: ZoneKey | null = null;
+export function setStoryZone(key: ZoneKey | null): void {
+  openZone = key;
+}
+export function storyZone(): ZoneKey | null {
+  return openZone;
+}
+/** Positive inside the open story place by how far from its edge; -Infinity when none is open. */
+export function zoneInside(x: number, z: number): number {
+  if (!openZone) return -Infinity;
+  const o = ZONES[openZone];
+  return Math.min(o.hx - Math.abs(x - o.x), o.hz - Math.abs(z - o.z));
+}
+
 export function landMargin(x: number, z: number): number {
-  return Math.max(insideCoast(x, z), insideHanok(x, z), bridgeInside(x, z), seaPathInside(x, z));
+  return Math.max(insideCoast(x, z), insideHanok(x, z), bridgeInside(x, z), seaPathInside(x, z), zoneInside(x, z));
 }
 
 /** Ground height in world units: the bridge deck, the village island or the city island. */
@@ -134,14 +171,16 @@ export function heightAt(x: number, z: number): number {
   if (bridgeInside(x, z) > -1.5) return deckHeight(z);
   const land = insideHanok(x, z) > insideCoast(x, z) ? hanokHeightAt(x, z) : mainHeightAt(x, z);
   if (seaPathInside(x, z) > -1.5) return Math.max(land, SEA_FLOOR);
+  if (openZone && zoneInside(x, z) > 0) return ZONES[openZone].y;
   return land;
 }
 
-export type Region = '프로젝트 캠퍼스' | '샘플시 도심' | '전망 언덕' | '바닷가' | '돌다리' | '바닷길' | '한옥 마을' | '바다';
+export type Region = '프로젝트 캠퍼스' | '샘플시 도심' | '전망 언덕' | '바닷가' | '돌다리' | '바닷길' | '한옥 마을' | '바다' | StoryZone['name'];
 export function regionAt(x: number, z: number): Region {
   if (bridgeInside(x, z) > 0) return '돌다리';
   if (seaPathInside(x, z) > 0 && insideCoast(x, z) <= 0 && insideHanok(x, z) <= 0) return '바닷길';
   if (insideHanok(x, z) > 0) return '한옥 마을';
+  if (openZone && zoneInside(x, z) > 0) return ZONES[openZone].name;
   if (insideCoast(x, z) <= 0) return '바다';
   if (Math.abs(x) < 100 && Math.abs(z) < 100) return '프로젝트 캠퍼스';
   const hill = metresToWorld(3000, 3000);

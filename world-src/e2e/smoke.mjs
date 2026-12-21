@@ -318,6 +318,104 @@ try {
     await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-feast.png` });
   }
   console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
+
+  // The three extra stories: open in any order, counted apart from the eight.
+  const shot = async (name, ms = 1500) => {
+    if (!process.env.E2E_SHOTS) return;
+    await sw(ms);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
+  };
+  const here = () => sp.evaluate(() => ({ r: window.__world.region(), p: window.__world.player(), sunk: window.__world.sunk() }));
+
+  // 삭개오: blocked by the crowd, up the tree, down again, coins back to four neighbours.
+  await startAt(15, 578, 'zacchaeus');
+  await toTarget();
+  await step('zacchaeus', 1);
+  await shot('extra-crowd');
+  await toTarget();
+  const low = (await here()).p.y;
+  for (let i = 0; i < 6 && (await sp.evaluate(() => window.__world.story()?.step === 1)); i++) {
+    await sp.keyboard.press('KeyE');
+    await sw(500);
+  }
+  await step('zacchaeus', 2);
+  await sp.waitForFunction((y) => window.__world.player().y > y + 4, low, { timeout: 30000 });
+  await shot('extra-tree', 5000);
+  await sp.keyboard.press('KeyE');
+  await step('zacchaeus', 3);
+  if ((await here()).p.y > low + 1) fail('did not come down from the tree');
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('zacchaeus', 4);
+  await shot('extra-gate');
+  await actThrough('zacchaeus');
+  await shot('extra-repaid', 800);
+  console.log('PASS extra story: up the zelkova tree and coins paid back fourfold');
+
+  // 물 위를 걷다: stopping midway brings the walker ashore; looking away sinks; the light calms the sea.
+  await startAt(-116, 668, 'water');
+  await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('water', 1);
+  if ((await here()).r !== '물 위') fail('not out on the water');
+  await sp.click('#run-stop');
+  await sp.waitForFunction(() => window.__world.region() === '한옥 마을', null, { timeout: 30000 });
+  await startAt(-116, 668, 'water');
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('water', 1);
+  await shot('extra-water', 1200);
+  await at(-205, 668);
+  await sp.evaluate(() => window.__world.lookAt(-100, 668));
+  await sp.waitForFunction(() => window.__world.sunk() > 0.4, null, { timeout: 60000 });
+  await shot('extra-sinking', 0);
+  await sp.waitForFunction(() => window.__world.sunk() < 0.1 && window.__world.player().x > -175, null, { timeout: 60000 });
+  await sp.evaluate(() => window.__world.lookAt(-240, 668));
+  const wx = (await here()).p.x;
+  await sp.keyboard.down('KeyW');
+  await sp.waitForFunction((x) => window.__world.player().x < x - 6, wx, { timeout: 60000 });
+  await sp.keyboard.up('KeyW');
+  await toTarget();
+  await step('water', 2);
+  await shot('extra-calm', 2500);
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await finished('water');
+  if ((await here()).r !== '한옥 마을') fail('not back ashore');
+  console.log('PASS extra story: on the water toward the light, caught when sinking, back ashore');
+
+  // 요나: ship, storm, the belly with three lamps, ashore and into the city.
+  await startAt(150, 668, 'jonah');
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('jonah', 1);
+  if ((await here()).r !== '배 위') fail('not on the ship');
+  await shot('extra-storm', 6000);
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('jonah', 2);
+  if ((await here()).r !== '물고기 뱃속') fail('not inside the fish');
+  await shot('extra-belly-dark');
+  for (let i = 0; i < 8 && (await sp.evaluate(() => window.__world.story()?.step === 2)); i++) {
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await sw(250);
+  }
+  await step('jonah', 3);
+  await at(406, 668);
+  await sp.evaluate(() => window.__world.lookAt(440, 668));
+  await shot('extra-belly');
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('jonah', 4);
+  if ((await here()).r !== '한옥 마을') fail('not back on land');
+  await toTarget();
+  await finished('jonah');
+  await shot('extra-city');
+  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('3/3')) fail('extra story count');
+  console.log('PASS extra story: the great fish, three lamps and the city');
   await sp.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

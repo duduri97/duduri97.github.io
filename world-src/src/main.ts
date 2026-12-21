@@ -17,12 +17,14 @@ import {
 } from './missions';
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
-  BREAD_MATS, CANA_JARS, CHAPTERS, FATHER_HOME, FEAST, LOST_SHEEP, NOAH_ANIMALS, chapterAt, chapterDef, chapterLabel, currentStep,
-  followChain, isUnlocked, nextChapter, nextPhase, setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory,
-  warmth, type ChapterKey, type StoryEvent, type StoryRun,
+  ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
+  NOAH_ANIMALS, SEA_LIGHT, TREE_FOOT, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
+  isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
+  storyZone, updateFather, updateStory, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
 import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView, sheepView, storyMarkers } from './story-view';
 import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup } from './story-scenes';
+import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 
 type Mode = 'tour' | 'story';
@@ -53,6 +55,9 @@ declare global {
       storyDone(): ChapterKey[];
       storyTarget(): [number, number] | null;
       father(): [number, number];
+      /** Turns the view toward a spot, and how far the walker has sunk (extra story on the water). */
+      lookAt(x: number, z: number): void;
+      sunk(): number;
     };
   }
 }
@@ -164,12 +169,22 @@ function start(): void {
   const MODE_KEY = 'duduri97-world-mode';
   const STORY_KEY = 'duduri97-world-story';
   let mode: Mode = load<Mode>(MODE_KEY, 'tour') === 'story' ? 'story' : 'tour';
-  const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => CHAPTERS.some((c) => c.key === k));
+  const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => ALL_CHAPTERS.some((c) => c.key === k));
   let story: StoryRun | null = null;
   let father: [number, number] = [...FATHER_HOME];
   /** 'wait' at the gate, 'run' toward the walker, 'walk' beside him, 'feast' at the table. */
   let fatherMode: 'wait' | 'run' | 'walk' | 'feast' = 'wait';
   let bleatAt = 0;
+  /** Up in the zelkova tree: which bough the walker stands on (삭개오). */
+  let bough: number | null = null;
+  /** 0 on the water … 1 up to the neck, while walking toward the light (물 위를 걷다). */
+  let sunk = 0;
+  let waterSince = 0;
+  let gustTold = false;
+  /** 0 clear … 1 storm: darkens the sky (요나). */
+  let gloom = 0;
+  /** A finished extra story whose people are still on stage. */
+  let linger: { key: ChapterKey; until: number } | null = null;
 
   /* --------------------------------------------------------- avatar */
   let avatar: Character = makeCharacter(charKind);
@@ -210,7 +225,15 @@ function start(): void {
   const noahV = noahView();
   const canaV = canaView();
   const samV = samaritanView();
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV);
+  const zacV = zacchaeusView();
+  const waterV = waterView();
+  const jonahV = jonahView();
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV);
+  const treeLeaf: THREE.MeshLambertMaterial[] = [];
+  vview.group.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+    if (m?.name === 'big-tree-leaf' && !treeLeaf.includes(m)) treeLeaf.push(m);
+  });
   /** Pairs trailing the walker to the ark (indices into NOAH_ANIMALS), and where each one is. */
   let followers: number[] = [];
   let chainPos: [number, number][] = [];
@@ -236,8 +259,23 @@ function start(): void {
       samV.setStage(done ? 'inn' : 'lying');
       donkeyAt = null;
     }
+    if (key === 'zacchaeus') {
+      zacV.setActive(false);
+      zacV.setStage(done ? 'home' : 'before');
+      NEIGHBOURS.forEach((_, i) => zacV.setRepaid(i, done));
+      bough = null;
+    }
+    if (key === 'water') {
+      waterV.setStage('shore');
+      sunk = 0;
+    }
+    if (key === 'jonah') {
+      jonahV.setActive(false);
+      jonahV.setStage('pier');
+      noahV.setRain(false);
+    }
   }
-  for (const k of ['creation', 'noah', 'cana', 'samaritan'] as ChapterKey[]) settleScene(k, storyDone.includes(k));
+  for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
   // Scenes of chapters already finished stay as they ended.
   if (storyDone.includes('bread')) {
     BREAD_MATS.forEach((_, i) => breadV.setShared(i, true));
@@ -308,14 +346,16 @@ function start(): void {
     $('mode-switch').textContent = mode === 'story' ? '🗺️ 미니 미션' : '📖 이야기 여정';
     if (mode === 'story') {
       $('side-title').textContent = '📖 이야기 여정';
-      $('side-count').textContent = `${storyDone.length}/${CHAPTERS.length}`;
-      $('side-list').innerHTML = CHAPTERS.map((c) => {
+      $('side-count').textContent = `${CHAPTERS.filter((c) => storyDone.includes(c.key)).length}/${CHAPTERS.length}`;
+      const row = (c: (typeof CHAPTERS)[number]) => {
         const now = story?.key === c.key;
         const done = storyDone.includes(c.key);
         const open = isUnlocked(c.key, storyDone);
         const note = now ? '진행 중' : done ? c.motif : open ? '시작점 →' : '🔒';
-        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${chapterLabel(c)} ${c.title}<span class="stars">${note}</span></button></li>`;
-      }).join('');
+        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}<span class="stars">${note}</span></button></li>`;
+      };
+      const extraDone = EXTRAS.filter((c) => storyDone.includes(c.key)).length;
+      $('side-list').innerHTML = `${CHAPTERS.map(row).join('')}<li class="story-more"><span>덧붙인 이야기</span><small>${extraDone}/${EXTRAS.length} · 순서 없이</small></li>${EXTRAS.map(row).join('')}`;
     } else {
       const done = MISSIONS.filter((m) => best[m.key]).length;
       $('side-title').textContent = '미니 미션';
@@ -356,7 +396,7 @@ function start(): void {
     renderQuest();
   }
   function pointToNextChapter(): void {
-    const next = nextChapter(storyDone);
+    const next = nextChapter(storyDone) ?? EXTRAS.find((c) => !storyDone.includes(c.key))?.key;
     if (!next) return;
     const c = chapterDef(next);
     destination = { x: c.start[0], z: c.start[1], label: `${c.emoji} ${chapterLabel(c)} ${c.title}` };
@@ -584,7 +624,7 @@ function start(): void {
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
-      box.innerHTML = `<span>${c.emoji} ${chapterLabel(c)} ${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
+      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
       $('run-p').textContent = storyHint();
       $('run-stop').addEventListener('click', () => {
         toast('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.', 2200);
@@ -643,6 +683,26 @@ function start(): void {
     carry.remove(basketHeld, lanternHeld, bucketHeld, cupHeld);
     if (sheepV.lost.parent === carry) sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
   }
+  /** Moves the walker to another place, with the camera already behind him. */
+  function placeAt(x: number, z: number, face?: [number, number]): void {
+    player = createPlayer(x, z);
+    target = null;
+    route = [];
+    keys.clear();
+    if (face) {
+      yaw = yawToward([x, z], face);
+      player.heading = yaw + Math.PI;
+    }
+    first = true;
+  }
+  /** Opens the place out at sea a step is played in, or brings the walker back ashore. */
+  function enterZone(c: ReturnType<typeof chapterDef>, zone: ReturnType<typeof storyZone>): void {
+    if (storyZone() === zone) return;
+    setStoryZone(zone);
+    sunk = 0;
+    if (zone) placeAt(...ZONES[zone].spawn, zone === 'water' ? SEA_LIGHT : [ZONES[zone].x + 200, ZONES[zone].z]);
+    else placeAt(...c.start, [0, c.start[1]]);
+  }
   /** Puts a chapter's scene back the way it was before it started (or as it ended, if done before). */
   function resetScene(key: ChapterKey): void {
     if (key === 'sea') {
@@ -666,6 +726,8 @@ function start(): void {
   function beginChapter(key: ChapterKey): void {
     const c = chapterDef(key);
     if (riding !== null) dismount();
+    if (linger) settleScene(linger.key, true);
+    linger = null;
     story = startStory(key, playTime);
     destination = null;
     target = null;
@@ -681,6 +743,9 @@ function start(): void {
       carry.add(lanternHeld);
     }
     if (key === 'creation' || key === 'cana') settleScene(key, false);
+    if (c.extra) settleScene(key, false);
+    if (key === 'zacchaeus') zacV.setActive(true);
+    if (key === 'jonah') jonahV.setActive(true);
     if (key === 'noah') {
       settleScene('noah', false);
       noahV.setRain(true);
@@ -717,7 +782,10 @@ function start(): void {
     const key = story.key;
     story = null;
     dropCarry();
-    if (!finished) resetScene(key);
+    enterZone(chapterDef(key), null);
+    if (!finished || key === 'water') resetScene(key);
+    // The people of an extra story stay for a last wave, then the scene settles.
+    else if (chapterDef(key).extra) linger = { key, until: playTime + 9 };
     renderQuest();
     renderRun();
   }
@@ -749,16 +817,11 @@ function start(): void {
   }
   /** Where the pin and the yellow line point during a chapter (nothing while searching). */
   function storyPin(): [number, number] | null {
-    if (!story) return null;
+    if (!story || bough !== null) return null;
     const s = currentStep(story);
     if (s.hidden) return null;
     if (s.targets.includes('father')) return father;
     return storyTarget(story, player.x, player.z);
-  }
-  /** Chapters whose start markers show: the open ones not done yet, or all once the journey is over. */
-  function openChapters(): Set<ChapterKey> {
-    const open = CHAPTERS.filter((c) => isUnlocked(c.key, storyDone) && !storyDone.includes(c.key)).map((c) => c.key);
-    return new Set(open.length ? open : CHAPTERS.map((c) => c.key));
   }
   function storyHint(): string {
     if (!story) return '';
@@ -774,6 +837,8 @@ function start(): void {
       return `${s.hint} · 항아리 ${filled}/6`;
     }
     if (story.key === 'bread' && story.step === 0) return `${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
+    if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? '가라앉고 있어요! 불빛 쪽으로 눈을 돌려요' : s.hint;
+    if (s.targets.length > 1) return `${s.hint} (${story.done.size}/${s.targets.length})`;
     return s.hint;
   }
   function applyStory(ev: StoryEvent): void {
@@ -894,15 +959,90 @@ function start(): void {
         feastV.visible = true;
         village.lanterns.forEach((_, i) => vview.setLantern(i, true));
         break;
+      // 삭개오
+      case 'blocked':
+        toast('👀 키 큰 이웃들에 가려 하나도 안 보여요. 저 느티나무라면…', 3200);
+        break;
+      case 'climb':
+      case 'see':
+        bough = ev.kind === 'step' ? ev.done - 1 : null;
+        target = null;
+        route = [];
+        if (ev.effect === 'climb') toast(`🌳 영차! (${(bough ?? 0) + 1}/3)`, 1000);
+        else {
+          zacV.setStage('passing');
+          yaw = yawToward([BOUGHS[2][0], BOUGHS[2][2]], [22, 606]);
+          pitch = 0.42;
+          banner('story', '삭개오', '🏮 등불 행렬이 보여요!', '환한 빛이 마을 길을 따라 다가와요.');
+        }
+        break;
+      case 'down':
+        bough = null;
+        placeAt(16.8, 596.3, [40, 597.5]);
+        zacV.setStage('stopped');
+        banner('story', '삭개오', '"어서 내려오너라"', '"오늘은 네 집에 머물고 싶구나."');
+        break;
+      case 'welcome':
+        zacV.setStage('home');
+        toast('🍚 손님을 맞아 밥상을 차렸어요. 이제 이웃에게 갚을 차례예요', 2800);
+        break;
+      case 'repay':
+      case 'fourfold': {
+        const j = NEIGHBOURS.findIndex((p) => p === ev.at);
+        if (j >= 0) zacV.setRepaid(j, true);
+        if (ev.kind === 'step') toast(`🪙 한 닢은 네 닢으로 (${ev.done}/${ev.total})`, 1600);
+        break;
+      }
+      // 물 위를 걷다
+      case 'sail':
+        waterV.setStage('sea');
+        waterSince = playTime;
+        gustTold = false;
+        banner('story', '물 위를 걷다', '✨ 물 위에 빛이 있어요', '불빛을 화면 가운데 두고 걸어요. 눈을 돌리면 가라앉아요.', 4200);
+        break;
+      case 'calm':
+        sunk = 0;
+        waterV.setStage('calm');
+        banner('story', '물 위를 걷다', '🤝 두려워하지 않아도 돼요', '바람이 멎었어요. 함께 배로 돌아가요.');
+        break;
+      case 'ashore':
+        break;
+      // 요나와 큰 물고기
+      case 'storm':
+        jonahV.setStage('storm');
+        noahV.setRain(true);
+        banner('story', '요나와 큰 물고기', '⛈️ 폭풍이 몰아쳐요!', '뱃머리 앞으로 커다란 물고기가 떠올라요.');
+        break;
+      case 'swallow':
+        jonahV.setStage('belly');
+        noahV.setRain(false);
+        banner('story', '요나와 큰 물고기', '🐋 물고기 뱃속', '깜깜하지만 다친 데는 없어요. 등불을 켜 볼까요?');
+        break;
+      case 'lamp':
+      case 'three-days': {
+        const j = BELLY_LAMPS.findIndex((p) => p === ev.at);
+        if (j >= 0) jonahV.setLamp(j, true);
+        toast(ev.effect === 'three-days' ? '🏮 셋째 날. 안쪽에서 따뜻한 빛이 비쳐요' : `🏮 ${ev.kind === 'step' && ev.done === 2 ? '둘째' : '첫째'} 날이 지나요`, 2000);
+        break;
+      }
+      case 'spit':
+        jonahV.setStage('ashore');
+        banner('story', '요나와 큰 물고기', '🏖️ 다시 땅을 밟았어요', '물고기가 바닷가에 내려 주고 돌아가요.');
+        break;
+      case 'city':
+        jonahV.setStage('city');
+        break;
     }
+    if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
     if (ev.kind === 'done') {
       if (!storyDone.includes(ev.key)) storyDone.push(ev.key);
       save(STORY_KEY, storyDone);
       endStory(true);
-      const all = storyDone.length >= CHAPTERS.length;
+      const all = !c.extra && nextChapter(storyDone) === null;
       banner('ok', `${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
       if (all) window.setTimeout(() => toast('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast('📖 덧붙인 이야기 세 편도 모두 만났어요. 고마워요!', 5000), 5400);
       else pointToNextChapter();
     }
   }
@@ -922,6 +1062,29 @@ function start(): void {
       const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
       bleatAt = playTime + 2.6 - w * 1.4;
       if (w > 0.15) bleat(w * w);
+    }
+  }
+
+  /**
+   * On the water: the wind turns the view, looking away from the light sinks the walker, and when
+   * it gets too deep a hand pulls him out next to the boat. Nothing to lose, just try again.
+   */
+  function tickWater(dt: number): void {
+    if (story?.key !== 'water' || story.step !== 1) return;
+    const me: [number, number] = [player.x, player.z];
+    const since = playTime - waterSince;
+    const wind = reduceMotion ? 0 : gustPush(since);
+    yaw += wind * dt;
+    if (wind && !gustTold) {
+      gustTold = true;
+      toast(coarse ? '💨 바람이 불어요! 화면을 끌어 불빛을 다시 봐요' : '💨 바람이 불어요! 마우스로 끌어 불빛을 다시 봐요', 3000);
+    }
+    sunk = sinkStep(sunk, gazeAngle(yaw, me, SEA_LIGHT), dt, coarse ? 1.05 : GAZE_LIMIT);
+    if (sunk >= 1) {
+      sunk = 0;
+      waterSince = playTime;
+      placeAt(...ZONES.water.spawn, SEA_LIGHT);
+      toast('🤝 손을 내밀어 건져 주었어요. 불빛을 보며 다시 걸어 봐요', 3400);
     }
   }
 
@@ -1274,9 +1437,9 @@ function start(): void {
     };
     if (!mission && mode === 'tour') for (const m of MISSIONS) if (Math.hypot(m.start[0] - player.x, m.start[1] - player.z) < MINI_R * 1.6) badge(clampRim(toMini(...m.start), 18), '#eab308', m.emoji, 13);
     if (!story && mode === 'story') {
-      for (const k of openChapters()) {
+      for (const k of openChapters(storyDone)) {
         const c = chapterDef(k);
-        if (Math.hypot(c.start[0] - player.x, c.start[1] - player.z) < MINI_R * 2.5) badge(clampRim(toMini(...c.start), 18), '#7c3aed', c.emoji, 13);
+        if (Math.hypot(c.start[0] - player.x, c.start[1] - player.z) < MINI_R * (c.extra ? 1 : 2.5)) badge(clampRim(toMini(...c.start), 18), '#7c3aed', c.emoji, 13);
       }
     }
     if (story?.key === 'home' && fatherMode !== 'wait') badge(clampRim(toMini(...father), 14), '#78716c', '🏠', 10);
@@ -1337,7 +1500,7 @@ function start(): void {
       bctx.fillText(text, pos[0], pos[1] + 1);
     };
     if (mode === 'tour') for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
-    else for (const k of openChapters()) dot(toBig(...chapterDef(k).start), '#7c3aed', chapterDef(k).emoji, 15);
+    else for (const k of openChapters(storyDone)) dot(toBig(...chapterDef(k).start), '#7c3aed', chapterDef(k).emoji, 15);
     for (const l of LANDMARKS) dot(toBig(l.x, l.z), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no), 15);
     const [px, pz] = toBig(player.x, player.z);
     bctx.beginPath();
@@ -1367,7 +1530,7 @@ function start(): void {
       if (Math.hypot(cx - x, cz - z) < 22) return goTo(l.key);
     }
     if (mode === 'story') {
-      for (const k of openChapters()) {
+      for (const k of openChapters(storyDone)) {
         const c = chapterDef(k);
         const [x, z] = toBig(...c.start);
         if (Math.hypot(cx - x, cz - z) < 22 && !story) return walkToPoint(c.start[0], c.start[1], `${c.emoji} ${chapterLabel(c)} ${c.title}`);
@@ -1390,15 +1553,16 @@ function start(): void {
   const seaMat = sea.material as THREE.MeshPhongMaterial;
   const SEA_DAY = new THREE.Color('#7cc6e2');
   const SEA_NIGHT = new THREE.Color('#1e3a5f');
+  const STORM_SKY = new THREE.Color('#4b5563');
   let lastSky = '';
   function applyDaylight(): number {
     const d = daylight(dayClock);
-    sky.copy(DAY_SKY).lerp(DUSK_SKY, d.dusk * 0.85).lerp(NIGHT_SKY, d.night);
+    sky.copy(DAY_SKY).lerp(DUSK_SKY, d.dusk * 0.85).lerp(NIGHT_SKY, d.night).lerp(STORM_SKY, gloom * 0.8 * (1 - d.night));
     (scene.background as THREE.Color).copy(sky);
     (scene.fog as THREE.Fog).color.copy(sky);
-    sun.intensity = 0.15 + 2.3 * d.sun;
+    sun.intensity = 0.15 + 2.3 * d.sun * (1 - 0.65 * gloom);
     sun.color.set('#fff6e8').lerp(new THREE.Color('#ffb070'), d.dusk);
-    hemi.intensity = 0.5 + 1.4 * d.sun;
+    hemi.intensity = 0.5 + 1.4 * d.sun * (1 - 0.35 * gloom);
     hemi.color.set('#ffffff').lerp(new THREE.Color('#7d8ad6'), d.night);
     hemi.groundColor.set('#a9c99a').lerp(new THREE.Color('#2b3350'), d.night);
     seaMat.color.copy(SEA_DAY).lerp(SEA_NIGHT, d.night);
@@ -1436,10 +1600,11 @@ function start(): void {
   const camRay = new THREE.Raycaster();
   const occluders: THREE.Object3D[] = [];
   scene.traverse((o) => {
-    if (['buildings', 'landmark', 'houses', 'gate', 'pavilion'].includes(o.name)) occluders.push(o);
+    if (['buildings', 'landmark', 'houses', 'gate', 'pavilion', 'belly'].includes(o.name)) occluders.push(o);
   });
   function placeCamera(dt: number): void {
-    const d = riding !== null ? Math.max(dist, 16) : dist;
+    // Closer up in the tree and inside the fish, so the scene is not hidden behind the camera.
+    const d = riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
     const pt = riding !== null ? Math.min(pitch, 0.32) : pitch;
     const cx = player.x + Math.sin(yaw) * Math.cos(pt) * d;
     const cz = player.z + Math.cos(yaw) * Math.cos(pt) * d;
@@ -1485,6 +1650,7 @@ function start(): void {
       dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * 0.12);
       if (dayClock >= clockTarget) clockTarget = null;
     } else if (!reduceMotion) dayClock += dt;
+    gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
     nightNow = applyDaylight();
 
     if (keys.has('q')) yaw += dt * 1.8;
@@ -1506,6 +1672,15 @@ function start(): void {
         const diff = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
         yaw += diff * Math.min(1, dt * 2.5);
       }
+    } else if (bough !== null) {
+      // Up in the tree: hop to the bough and stay until E takes the walker down.
+      const [bx, up, bz] = BOUGHS[bough];
+      const k = 1 - Math.exp(-dt * 9);
+      const y = heightAt(TREE_FOOT[0], TREE_FOOT[1]) + up;
+      player = { ...player, x: player.x + (bx - player.x) * k, z: player.z + (bz - player.z) * k, y: player.y + (y - player.y) * k, vy: 0, grounded: true, moving: false };
+      if (bough === 2) player.heading = 0.35;
+      jumpQueued = false;
+      target = null;
     } else {
       const run = runToggle || keys.has('shift') || Math.hypot(joy.x, joy.y) > 0.95;
       let [vx, vz] = inputVelocity({ forward: fwd, right, run, jump: false, yaw });
@@ -1513,6 +1688,10 @@ function start(): void {
         const v = steerTo(player, target, run || autoRun);
         if (v) [vx, vz] = v;
         else target = route.shift() ?? null;
+      }
+      if (sunk > 0) {
+        vx *= 1 - 0.7 * sunk;
+        vz *= 1 - 0.7 * sunk;
       }
       const before = [player.x, player.z];
       player = step(player, vx, vz, jumpQueued && !emote, dt, colliders);
@@ -1533,7 +1712,7 @@ function start(): void {
 
     // Avatar and scooters.
     const ride = riding !== null ? scooters[riding] : null;
-    avatar.position.set(player.x, player.y + (ride ? 0.55 : 0), player.z);
+    avatar.position.set(player.x, player.y + (ride ? 0.55 : 0) - sunk * 1.5, player.z);
     const turn = player.heading - avatar.rotation.y;
     avatar.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * (ride ? 20 : 12));
     if (ride) avatar.position.add(tmp.set(-Math.sin(ride.heading) * 0.25, 0, -Math.cos(ride.heading) * 0.25));
@@ -1575,6 +1754,7 @@ function start(): void {
 
     tickMission();
     tickStory();
+    tickWater(dt);
     coinView.update(t, coinsTaken);
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
@@ -1586,7 +1766,7 @@ function start(): void {
     const storyOn = mode === 'story';
     breadV.visible = sheepV.visible = storyOn;
     feastV.visible = storyOn && (fatherMode === 'feast' || storyDone.includes('home'));
-    storyMk.update(t, story || !storyOn ? new Set() : openChapters());
+    storyMk.update(t, story || !storyOn ? new Set() : openChapters(storyDone));
     seaV.update(t, dt);
     creationV.visible = noahV.visible = canaV.visible = samV.visible = storyOn;
     if (storyOn) {
@@ -1615,7 +1795,25 @@ function start(): void {
         samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
       } else samV.update(t, null, 0, 0);
     }
+    zacV.visible = waterV.visible = jonahV.visible = storyOn;
+    if (linger && playTime > linger.until) {
+      settleScene(linger.key, true);
+      linger = null;
+    }
+    const thin = bough !== null ? 0.12 : story?.key === 'zacchaeus' && story.step >= 3 ? 0.3 : 1;
+    for (const m of treeLeaf) {
+      m.opacity += (thin - m.opacity) * Math.min(1, dt * 6);
+      const see = m.opacity < 0.98;
+      if (m.transparent !== see) {
+        m.transparent = see;
+        m.depthWrite = !see;
+        m.needsUpdate = true;
+      }
+    }
     if (storyOn) {
+      zacV.update(t, dt);
+      waterV.update(t, dt, avatar.position, sunk);
+      jonahV.update(t, dt);
       breadV.update(t);
       sheepV.update(t);
     }
@@ -1744,6 +1942,10 @@ function start(): void {
       return storyTarget(story, player.x, player.z);
     },
     father: () => father,
+    lookAt: (x, z) => {
+      yaw = yawToward([player.x, player.z], [x, z]);
+    },
+    sunk: () => sunk,
   };
   document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => {
     b.setAttribute('aria-checked', String(b.dataset.mode === mode));
