@@ -34,6 +34,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   will-change: transform;
 }
 .lm-label b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--d-accent); color: #fff; font-size: 12px; }
+.lm-label.say { padding: 6px 12px; border-radius: 14px 14px 14px 4px; }
 .lm-label.done b { background: var(--d-ok); }
 .lm-label small { font-weight: 500; color: var(--d-muted); }
 
@@ -209,7 +210,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .touch-btns { position: absolute; right: 18px; bottom: 30px; display: grid; gap: 10px; }
 .touch-btns button { width: 72px; height: 72px; border-radius: 50%; border: 1px solid var(--d-line); background: var(--d-glass); box-shadow: var(--d-shadow); font-weight: 700; font-size: 13px; color: var(--d-ink); touch-action: manipulation; }
 .touch-btns button[aria-pressed='true'] { background: var(--d-accent); color: #fff; border-color: var(--d-accent); }
-.touch-btns button.act { background: #facc15; border-color: #eab308; color: #422006; font-size: 15px; }
+.touch-btns button.act { background: #facc15; border-color: #eab308; color: #422006; font-size: 15px; padding: 0 4px; word-break: keep-all; }
 
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 /* Below the running mission or story, not on top of it. */
@@ -251,8 +252,23 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .hud-card h2 { font-size: 16px; }
   .hud-card p { font-size: 13px; }
   .lm-label { font-size: 11px; padding: 3px 8px 3px 4px; }
+  .lm-label.say { padding: 4px 9px; }
   .lm-label b { width: 18px; height: 18px; font-size: 10px; }
   .lm-label small { display: none; }
+}
+
+/* A phone held sideways has little height: keep the middle of the view free while a story runs. */
+@media (max-height: 480px) and (pointer: coarse) {
+  .hud-map { top: 10px; right: 10px; bottom: auto; width: 92px; height: 92px; border-width: 2px; }
+  .map-region, .hud-help { display: none; }
+  .touch-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; width: 150px; gap: 8px; bottom: 14px; right: 14px; }
+  .touch-btns button { width: 64px; height: 64px; font-size: 12px; }
+  .hud-quest { max-height: calc(100% - 160px); }
+  .hud-quest:has(~ .hud-run.story:not([hidden])) { display: none; }
+  .hud-run.story { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; top: 10px; left: 10px; transform: none; width: min(38vw, 320px); border-radius: 16px; white-space: nowrap; font-size: 13px; }
+  .hud-run.story[hidden] { display: none; }
+  .hud-run.story .p { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
+  .hud-run.story:not([hidden]) ~ .toast { top: auto; bottom: 12px; max-width: 46vw; font-size: 13px; text-align: center; }
 }
 
 /* Inside a building: the thirty-second tries. */

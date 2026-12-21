@@ -357,7 +357,7 @@ try {
   }
   console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
 
-  // The three extra stories: open in any order, counted apart from the eight.
+  // The six extra stories: open in any order, counted apart from the eight.
   const shot = async (name, ms = 1500) => {
     if (!process.env.E2E_SHOTS) return;
     await sw(ms);
@@ -451,9 +451,102 @@ try {
   await toTarget();
   await finished('jonah');
   await shot('extra-city');
-  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('3/3')) fail('extra story count');
   console.log('PASS extra story: the great fish, three lamps and the city');
+
+  // E as soon as the button offers it: some steps wait until what just happened has been seen.
+  // Three frames first, or a slow screen still shows the button of the place just left.
+  const press = async () => {
+    await sp.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+    await sp.waitForSelector('#btn-act:not([hidden])', { state: 'attached', timeout: 60000 });
+    await sp.keyboard.press('KeyE');
+    await sw(250);
+  };
+  // 씨 뿌리는 사람: four soils, a wrong pick that costs nothing, the good soil, three sheaves.
+  await startAt(-48, 718, 'sower');
+  for (const [x, z] of [[-60, 727], [-36, 727], [-60, 744], [-36, 744]]) {
+    await at(x, z);
+    await press();
+  }
+  await step('sower', 1);
+  await at(-36, 727);
+  await press();
+  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the rocky ground was taken for the good soil');
+  if (!(await sp.textContent('#toast'))?.includes('흙이 얕아요')) fail('nothing said about the rocky ground');
+  await at(-60, 744);
+  await press();
+  await step('sower', 2);
+  for (let i = 0; i < 3; i++) {
+    await toTarget();
+    await press();
+  }
+  await finished('sower');
+  await shot('extra-sower');
+  console.log('PASS extra story: only the good soil bears a harvest');
+
+  // 바벨탑: a brick let go too early falls off, six at the right moment, then find who understands.
+  await startAt(-128, 412, 'babel');
+  await toTarget();
+  const crane = (good) =>
+    sp.waitForFunction(
+      (g) => {
+        const w = window.__world;
+        if (document.getElementById('btn-act').hidden || (g ? !w.crane().good : Math.abs(w.crane().off) < 3)) return false;
+        w.act();
+        return true;
+      },
+      good,
+      { polling: 'raf', timeout: 60000 },
+    );
+  const words = () => sp.evaluate(() => [...document.querySelectorAll('.lm-label.say')].map((e) => e.textContent));
+  await crane(false);
+  if ((await sp.textContent('#run-p')) !== '벽돌이 초록빛일 때 놓아요 (0/6층)') fail('a missed brick was counted');
+  const clear = await words();
+  for (let i = 0; i < 6; i++) {
+    await crane(true);
+    if (i === 3) {
+      await sw(1200);
+      const now = await words();
+      if (!clear[0] || now[0] === clear[0]) fail(`the words did not change: ${clear} / ${now}`);
+      await shot('extra-babel', 200);
+    }
+  }
+  await step('babel', 1);
+  await at(-150, 422);
+  await press();
+  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the wrong group ended the story');
+  await at(-165, 411);
+  await press();
+  await finished('babel');
+  console.log('PASS extra story: the tower, words falling apart, one neighbour who understands');
+
+  // 요셉의 창고: too little is stored, then three sacks a year, then three handed out, then the brothers.
+  await startAt(120, 403, 'joseph');
+  const ring = async (n) => {
+    await at(115, 394);
+    while ((await sp.evaluate(() => window.__world.sacks())) !== n) await press();
+    await at(125, 394);
+    await press();
+  };
+  // The years pass in front of the storehouse; the hint asks again when they are over.
+  const asks = (text) => sp.waitForFunction((t) => document.getElementById('run-p')?.textContent.startsWith(t), text, { timeout: 60000 });
+  await ring(1);
+  await asks('🌾 풍년');
+  await asks('거둔 10자루');
+  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 0) fail('one sack a year was enough');
+  await ring(3);
+  await step('joseph', 1);
+  await asks('거둔 3자루');
+  await ring(3);
+  await step('joseph', 2);
+  for (let i = 0; i < 3; i++) {
+    await toTarget();
+    await press();
+  }
+  await finished('joseph');
+  await shot('extra-joseph');
+  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/6')) fail('extra story count');
+  console.log('PASS extra story: seven good years kept, seven lean ones shared');
   await sp.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

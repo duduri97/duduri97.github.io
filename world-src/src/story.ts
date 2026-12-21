@@ -1,6 +1,6 @@
 /**
  * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village), plus three
+ * islands (from the creation at the campus plaza to the feast in the hanok village), plus six
  * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
@@ -12,7 +12,7 @@ import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -24,7 +24,10 @@ export type StoryEffect =
   | 'father-run' | 'embrace' | 'feast'
   | 'blocked' | 'climb' | 'see' | 'down' | 'welcome' | 'repay' | 'fourfold'
   | 'sail' | 'calm' | 'ashore'
-  | 'storm' | 'swallow' | 'lamp' | 'three-days' | 'spit' | 'city';
+  | 'storm' | 'swallow' | 'lamp' | 'three-days' | 'spit' | 'city'
+  | 'sow' | 'sown' | 'field' | 'reap' | 'harvest'
+  | 'brick' | 'babble' | 'scatter'
+  | 'stored' | 'shared' | 'give' | 'reunion';
 type Point = [number, number];
 
 export interface StoryStep {
@@ -33,6 +36,12 @@ export interface StoryStep {
   reach: number;
   /** When set, the walker presses E at the spot; the label shows on the prompt. */
   act?: string;
+  /** A label for each target, when the places have different names. */
+  acts?: string[];
+  /** Other places where E does something (a wrong pick, one more sack) without finishing the step. */
+  others?: { at: Point; act: string }[];
+  /** Seconds after the step begins before E works, so what just happened can be seen. */
+  wait?: number;
   /** Not shown on the minimap or as a pin (the walker searches). */
   hidden?: boolean;
   hint: string;
@@ -230,6 +239,51 @@ export const BELLY_LAMPS: Point[] = [
 export const BELLY_HEART: Point = [436, 668];
 export const CITY: Point = [72, 680];
 
+/** 씨 뿌리는 사람: four kinds of ground behind the village; only one lets the seed live. */
+export interface Soil {
+  key: 'path' | 'rock' | 'thorn' | 'good';
+  at: Point;
+  act: string;
+  /** What becomes of the seed there. */
+  fate: string;
+}
+export const SOILS: Soil[] = [
+  { key: 'path', at: [-60, 727], act: '🌱 길가에 심기', fate: '🐦 단단한 길이라 씨가 묻히지 않아요. 새들이 와서 먹어 버렸어요' },
+  { key: 'rock', at: [-36, 727], act: '🌱 돌밭에 심기', fate: '🪨 싹은 금방 나지만 흙이 얕아요. 해가 뜨자 말라 버려요' },
+  { key: 'good', at: [-60, 744], act: '🌱 흙밭에 심기', fate: '🌱 부드럽고 깊은 흙이에요. 천천히, 튼튼하게 자라요' },
+  { key: 'thorn', at: [-36, 744], act: '🌱 덤불에 심기', fate: '🌿 가시덤불이 함께 자라 싹을 덮어 버려요' },
+];
+export const GOOD_SOIL = SOILS[2];
+export const SOIL_REACH = 4.5;
+export const SHEAVES: Point[] = [
+  [-63, 742.5],
+  [-60, 746.5],
+  [-57, 742.5],
+];
+/** 바벨탑: the tower on the south-west shore, where the crane is worked, and who says what afterwards. */
+export const BABEL: Point = [-150, 402];
+export const BABEL_SPOT: Point = [-150, 416];
+export const BABEL_FLOORS = 6;
+export const GROUPS: { at: Point; hello: string }[] = [
+  { at: [-165, 411], hello: '안녕!' },
+  { at: [-150, 422], hello: 'Hello!' },
+  { at: [-135, 409], hello: '¡Hola!' },
+];
+/** Solid only while the story journey is on: the foot of the tower and the storehouse. */
+export const STORY_BOXES = [
+  { x: -150, z: 402, hx: 4.9, hz: 4.9 },
+  { x: 120, z: 382, hx: 5.6, hz: 3.2 },
+];
+/** 요셉의 창고: the storehouse on the south-east shore, the scale and the bell in front, the brothers. */
+export const STOREHOUSE: Point = [120, 382];
+export const GRAIN_SCALE: Point = [115, 394];
+export const YEAR_BELL: Point = [125, 394];
+export const BROTHERS: Point[] = [
+  [106, 400],
+  [109, 404],
+  [113, 407],
+];
+
 export const EXTRAS: ChapterDef[] = [
   {
     key: 'zacchaeus', no: 9, emoji: '🌳', title: '삭개오', motif: '누가복음 19장', time: 'dusk', extra: true,
@@ -266,6 +320,44 @@ export const EXTRAS: ChapterDef[] = [
       { targets: BELLY_LAMPS, reach: 2.4, act: '🏮 등불 켜기', hint: '깜깜한 뱃속, 하루에 하나씩 등불을 켜요', each: 'lamp', effect: 'three-days', zone: 'belly' },
       { targets: [BELLY_HEART], reach: 2.8, act: '🙏 마음 돌이키기', hint: '가장 안쪽 빛으로 가요', effect: 'spit', zone: 'belly' },
       { targets: [CITY], reach: 4, hint: '이번에는 가라는 도시로 걸어가요', effect: 'city' },
+    ],
+  },
+  {
+    key: 'sower', no: 12, emoji: '🌱', title: '씨 뿌리는 사람', motif: '마태복음 13장', time: 'any', extra: true,
+    start: [-48, 718],
+    intro: '마을 뒤 들판에 네 가지 땅이 있어요. 씨앗을 골고루 뿌리고 어떻게 되는지 지켜보세요.',
+    outro: '좋은 땅에 떨어진 씨는 백 배나 되는 열매를 맺었어요. 마음도 땅과 같대요.',
+    steps: [
+      { targets: SOILS.map((s) => s.at), reach: SOIL_REACH, act: '🌱 심기', acts: SOILS.map((s) => s.act), hint: '네 땅에 씨를 뿌려요', each: 'sow', effect: 'sown' },
+      {
+        targets: [GOOD_SOIL.at], reach: SOIL_REACH, act: GOOD_SOIL.act, hidden: true, wait: 6, effect: 'field',
+        others: SOILS.filter((s) => s !== GOOD_SOIL).map(({ at, act }) => ({ at, act })), hint: '남은 씨앗 한 줌, 어느 땅에 심을까요?',
+      },
+      { targets: SHEAVES, reach: 2.2, act: '🌾 거두기', wait: 4.5, hint: '이삭이 누렇게 익으면 거둬요', each: 'reap', effect: 'harvest' },
+    ],
+  },
+  {
+    key: 'babel', no: 13, emoji: '🧱', title: '바벨탑', motif: '창세기 11장', time: 'any', extra: true,
+    start: [-128, 412],
+    intro: '사람들이 모여 하늘에 닿는 탑을 쌓고 있어요. 흔들리는 벽돌이 탑 위에 올 때 E를 눌러 놓아 보세요.',
+    outro: '탑은 멈췄고, 사람들은 온 땅으로 흩어져 저마다의 말로 살아갔어요.',
+    steps: [
+      { targets: Array.from({ length: BABEL_FLOORS }, () => BABEL_SPOT), reach: 3, act: '🧱 벽돌 놓기', hint: '벽돌이 초록빛일 때 놓아요', each: 'brick', effect: 'babble' },
+      {
+        targets: [GROUPS[0].at], reach: 3.2, act: '👋 인사하기', hidden: true, wait: 3.5, effect: 'scatter',
+        others: GROUPS.slice(1).map((g) => ({ at: g.at, act: '👋 인사하기' })), hint: '말이 통하는 이웃을 찾아요',
+      },
+    ],
+  },
+  {
+    key: 'joseph', no: 14, emoji: '🏺', title: '요셉의 창고', motif: '창세기 41~45장', time: 'any', extra: true,
+    start: [120, 403],
+    intro: '일곱 해는 풍년, 그다음 일곱 해는 흉년이래요. 해마다 몇 자루를 모을지 저울에서 정하고 종을 쳐 보세요.',
+    outro: '창고 덕분에 모두 배고픈 해를 넘겼어요. 멀어졌던 형제들도 다시 만났어요.',
+    steps: [
+      { targets: [YEAR_BELL], reach: 2.6, act: '🔔 종 치기', others: [{ at: GRAIN_SCALE, act: '⚖️ 한 자루 더' }], hint: '저울에서 양을 정하고 종을 쳐요', effect: 'stored' },
+      { targets: [YEAR_BELL], reach: 2.6, act: '🔔 종 치기', others: [{ at: GRAIN_SCALE, act: '⚖️ 한 자루 더' }], hint: '나눌 양을 정하고 종을 쳐요', effect: 'shared' },
+      { targets: BROTHERS, reach: 2.3, act: '🌾 나눠 주기', wait: 3, hint: '멀리서 온 형제들에게 곡식을 줘요', each: 'give', effect: 'reunion' },
     ],
   },
 ];
@@ -322,14 +414,20 @@ export interface StoryRun {
   step: number;
   /** Targets of the current step already done. */
   done: Set<number>;
+  /** When the current step began. */
+  since: number;
 }
 
 export type StoryEvent =
   | { kind: 'step'; key: ChapterKey; step: number; effect?: StoryEffect; done: number; total: number; at?: Point }
-  | { kind: 'done'; key: ChapterKey; seconds: number; effect?: StoryEffect; at?: Point };
+  | { kind: 'done'; key: ChapterKey; seconds: number; effect?: StoryEffect; at?: Point }
+  /** E at one of the step's other places. */
+  | { kind: 'other'; key: ChapterKey; step: number; index: number; at: Point }
+  /** E at the right place, but at the wrong moment or with the wrong amount. */
+  | { kind: 'miss'; key: ChapterKey; step: number };
 
 export function startStory(key: ChapterKey, now: number): StoryRun {
-  return { key, startedAt: now, step: 0, done: new Set() };
+  return { key, startedAt: now, step: 0, done: new Set(), since: now };
 }
 
 export function currentStep(run: StoryRun): StoryStep {
@@ -338,12 +436,19 @@ export function currentStep(run: StoryRun): StoryStep {
 
 /**
  * Advances a chapter. `act` is true on the frame E was pressed; `father` is where the father
- * is (for the step that follows him).
+ * is (for the step that follows him); `ok` false turns a press at the right place into a miss.
  */
-export function updateStory(run: StoryRun, x: number, z: number, now: number, opts: { act?: boolean; father?: Point }): StoryEvent | null {
+export function updateStory(run: StoryRun, x: number, z: number, now: number, opts: { act?: boolean; father?: Point; ok?: boolean }): StoryEvent | null {
   const def = chapterDef(run.key);
   const s = def.steps[run.step];
   if (s.act && !opts.act) return null;
+  if (s.act && (s.others || opts.ok === false)) {
+    const place = placeAt(run, x, z);
+    if (!place || waiting(run, now)) return null;
+    if (place.other !== undefined) return { kind: 'other', key: run.key, step: run.step, index: place.other, at: s.others![place.other].at };
+    if (opts.ok === false) return { kind: 'miss', key: run.key, step: run.step };
+  }
+  if (s.act && waiting(run, now)) return null;
   let hit = false;
   let at: Point | undefined;
   s.targets.forEach((t, i) => {
@@ -363,6 +468,7 @@ export function updateStory(run: StoryRun, x: number, z: number, now: number, op
   const ev: StoryEvent = { kind: 'step', key: run.key, step: run.step, effect: s.effect ?? s.each, done: total, total, at };
   run.step += 1;
   run.done = new Set();
+  run.since = now;
   return ev;
 }
 
@@ -382,12 +488,33 @@ export function storyTarget(run: StoryRun, x?: number, z?: number): Point | null
   return best;
 }
 
-/** The current step's E-press target in reach, if any (drives the E prompt). */
-export function storyActAt(run: StoryRun, x: number, z: number): string | null {
+/** Too soon after the step began: what just happened is still playing out. */
+export function waiting(run: StoryRun, now: number): boolean {
+  const { wait } = currentStep(run);
+  return !!wait && now - run.since < wait;
+}
+
+/** The nearest place in reach where E does something in this step: a target or one of the others. */
+function placeAt(run: StoryRun, x: number, z: number): { act: string; other?: number } | null {
   const s = currentStep(run);
   if (!s.act) return null;
-  const near = s.targets.some((t, i) => !run.done.has(i) && t !== 'father' && Math.hypot(t[0] - x, t[1] - z) < s.reach);
-  return near ? s.act : null;
+  let best: { act: string; other?: number } | null = null;
+  let bestD = s.reach;
+  const look = (p: Point, found: { act: string; other?: number }) => {
+    const d = Math.hypot(p[0] - x, p[1] - z);
+    if (d < bestD) {
+      bestD = d;
+      best = found;
+    }
+  };
+  s.targets.forEach((t, i) => t !== 'father' && !run.done.has(i) && look(t, { act: s.acts?.[i] ?? s.act! }));
+  s.others?.forEach((o, i) => look(o.at, { act: o.act, other: i }));
+  return best;
+}
+
+/** What E does here in the current step, if anything (drives the E prompt). */
+export function storyActAt(run: StoryRun, x: number, z: number, now = Infinity): string | null {
+  return waiting(run, now) ? null : (placeAt(run, x, z)?.act ?? null);
 }
 
 /** 0 far away … 1 right there. Drives the "메에" hint while searching for the lost sheep. */

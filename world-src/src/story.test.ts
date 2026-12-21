@@ -217,8 +217,8 @@ describe('가나의 혼인잔치', () => {
       expect(updateStory(run, ...CANA_WELL, 1, { act: true })).toMatchObject({ effect: 'draw' });
       for (const j of [trip * 2 + 1, trip * 2]) {
         const ev = updateStory(run, ...CANA_JARS[j], 2, { act: true })!;
-        pours.push(CANA_JARS.indexOf(ev.at!));
-        expect(ev.effect).toBe(trip === 2 && j === trip * 2 ? 'wine' : 'pour');
+        pours.push(CANA_JARS.findIndex((p) => 'at' in ev && p === ev.at));
+        expect('effect' in ev && ev.effect).toBe(trip === 2 && j === trip * 2 ? 'wine' : 'pour');
       }
     }
     expect(pours.sort()).toEqual([0, 1, 2, 3, 4, 5]);

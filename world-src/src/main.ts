@@ -18,13 +18,15 @@ import {
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
   ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  NOAH_ANIMALS, SEA_LIGHT, TREE_FOOT, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, GROUPS, NOAH_ANIMALS, SEA_LIGHT, SOILS, STORY_BOXES, TREE_FOOT, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
   isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
-  storyZone, updateFather, updateStory, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
+  storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
 import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView, sheepView, storyMarkers } from './story-view';
 import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup } from './story-scenes';
 import { jonahView, waterView, zacchaeusView } from './story-extra';
+import { babelView, josephView, sowerView } from './story-more';
+import { HARVEST, MAX_SACKS, babble, craneSlack, craneSwing, goodYears, leanYears, type YearsRun } from './story-play';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
@@ -66,6 +68,10 @@ declare global {
       /** Turns the view toward a spot, and how far the walker has sunk (extra story on the water). */
       lookAt(x: number, z: number): void;
       sunk(): number;
+      /** The brick over the tower: how far off it hangs, and whether E would land it now. */
+      crane(): { off: number; good: boolean };
+      /** Sacks set on the scale. */
+      sacks(): number;
       /** Thirty-second tries: the one open now, and the ones solved. */
       trial(): TrialKey | null;
       trialsDone(): TrialKey[];
@@ -134,7 +140,15 @@ function start(): void {
   const lamps = promenadeLamps();
   scene.add(lamps);
   const walkable = [ground, vview.ground, vview.group.getObjectByName('bridge-deck')!];
-  const colliders = new BoxIndex(worldColliders(island, village));
+  const tourColliders = new BoxIndex(worldColliders(island, village));
+  const storyColliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
+  /** The tower and the storehouse stand (and block the way) only during the story journey. */
+  let colliders = tourColliders;
+  function useColliders(): void {
+    colliders = mode === 'story' ? storyColliders : tourColliders;
+    // Standing where the tower or the storehouse has just appeared: step out to its front.
+    if (blocked(player.x, player.z, colliders) && !blocked(player.x, player.z, tourColliders)) player = createPlayer(...(player.x < 0 ? BABEL_SPOT : YEAR_BELL));
+  }
   const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2000);
 
   /* ----------------------------------------------------------- state */
@@ -174,6 +188,8 @@ function start(): void {
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
   let mission: MissionRun | null = null;
   let playTime = 0;
+  /** Real seconds for the waits in a story: slow devices draw fewer frames but do not wait longer. */
+  let storyTime = 0;
   let dayClock = MORNING;
   /** When set, the clock is fast-forwarding toward this value (lantern mission at dusk). */
   let clockTarget: number | null = null;
@@ -196,6 +212,16 @@ function start(): void {
   let gustTold = false;
   /** 0 clear … 1 storm: darkens the sky (요나). */
   let gloom = 0;
+  /** 바벨탑: when the current brick began to swing, when E works again, and misses on this floor. */
+  let craneSince = 0;
+  let craneReady = 0;
+  let craneMisses = 0;
+  let towerSeen = false;
+  /** 요셉의 창고: sacks on the scale, sacks in the store, and the years passing after the bell. */
+  let sacks = 1;
+  let store = 0;
+  let perPile = 1;
+  let years: { run: YearsRun; lean: boolean; from: number } | null = null;
   /** The first-minute guide, for someone who has not been here before. */
   const GUIDE_KEY = 'duduri97-world-guide';
   let guide: Guide | null =
@@ -246,7 +272,10 @@ function start(): void {
   const zacV = zacchaeusView();
   const waterV = waterView();
   const jonahV = jonahView();
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV);
+  const sowerV = sowerView();
+  const babelV = babelView();
+  const josephV = josephView();
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -292,6 +321,21 @@ function start(): void {
       jonahV.setStage('pier');
       noahV.setRain(false);
     }
+    if (key === 'sower') sowerV.reset(done);
+    if (key === 'babel') {
+      babelV.setActive(false);
+      babelV.reset(done);
+      craneSince = playTime;
+      craneReady = craneMisses = 0;
+      towerSeen = false;
+    }
+    if (key === 'joseph') {
+      josephV.setActive(false);
+      josephV.reset(done);
+      sacks = 1;
+      store = 0;
+      years = null;
+    }
   }
   for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
   // Scenes of chapters already finished stay as they ended.
@@ -321,6 +365,14 @@ function start(): void {
     $('labels').appendChild(el);
     return el;
   });
+  /** What the builders at the tower call out. */
+  const speech = GROUPS.map(() => {
+    const el = document.createElement('div');
+    el.className = 'lm-label npc say';
+    el.style.display = 'none';
+    $('labels').appendChild(el);
+    return el;
+  });
   let talking: { npc: Npc; line: number } | null = null;
 
   /* --------------------------------------------------------- scooters */
@@ -334,7 +386,8 @@ function start(): void {
   let steerNow = 0;
 
   /* ------------------------------------------------- coins & missions */
-  const coins = placeCoins(village, (x, z) => !blocked(x, z, colliders));
+  const coins = placeCoins(village, (x, z) => !blocked(x, z, tourColliders));
+  useColliders();
   const coinView = coinsMesh(coins);
   scene.add(coinView.mesh);
   const markers = missionMarkers();
@@ -374,6 +427,10 @@ function start(): void {
       };
       const extraDone = EXTRAS.filter((c) => storyDone.includes(c.key)).length;
       $('side-list').innerHTML = `${CHAPTERS.map(row).join('')}<li class="story-more"><span>덧붙인 이야기</span><small>${extraDone}/${EXTRAS.length} · 순서 없이</small></li>${EXTRAS.map(row).join('')}`;
+      // Fourteen stories can be longer than the panel: keep the one being played in sight.
+      const now = $('side-list').querySelector<HTMLElement>('.now');
+      const box = $('quest');
+      if (now) box.scrollTop += Math.max(0, now.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 12);
     } else {
       const done = MISSIONS.filter((m) => best[m.key]).length;
       $('side-title').textContent = '미니 미션';
@@ -407,6 +464,7 @@ function start(): void {
     if (mission) endMission();
     if (story) endStory(false);
     mode = m;
+    useColliders();
     save(MODE_KEY, m);
     document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
     destination = null;
@@ -459,6 +517,7 @@ function start(): void {
     canvas.focus();
   }
 
+  const hideToast = () => ($('toast').hidden = true);
   function toast(text: string, ms = 3500): void {
     const t = $('toast');
     t.textContent = text;
@@ -635,11 +694,11 @@ function start(): void {
   function currentAction(): Action {
     if (talking) return { label: '다음', run: nextLine };
     if (story) {
-      const lab = riding === null ? storyActAt(story, player.x, player.z) : null;
+      const lab = riding === null && !years && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
       if (lab) return { label: lab, run: () => tickStory(true) };
     } else if (mode === 'story' && !mission && riding === null) {
       const c = chapterAt(player.x, player.z, storyDone);
-      if (c) return { label: `${c.emoji} ${chapterLabel(c)} 시작`, run: () => beginChapter(c.key) };
+      if (c) return { label: `${c.emoji} ${c.extra ? c.title : chapterLabel(c)} 시작`, run: () => beginChapter(c.key) };
     }
     if (!mission && !story && mode === 'tour') {
       const m = markerAt(player.x, player.z);
@@ -828,7 +887,7 @@ function start(): void {
     if (riding !== null) dismount();
     if (linger) settleScene(linger.key, true);
     linger = null;
-    story = startStory(key, playTime);
+    story = startStory(key, storyTime);
     destination = null;
     target = null;
     route = [];
@@ -846,6 +905,8 @@ function start(): void {
     if (c.extra) settleScene(key, false);
     if (key === 'zacchaeus') zacV.setActive(true);
     if (key === 'jonah') jonahV.setActive(true);
+    if (key === 'babel') babelV.setActive(true);
+    if (key === 'joseph') josephV.setActive(true);
     if (key === 'noah') {
       settleScene('noah', false);
       noahV.setRain(true);
@@ -921,10 +982,13 @@ function start(): void {
   function storyPin(): [number, number] | null {
     if (!story || bough !== null) return null;
     const s = currentStep(story);
-    if (s.hidden) return null;
+    if (s.hidden || atCrane()) return null;
     if (s.targets.includes('father')) return father;
     return storyTarget(story, player.x, player.z);
   }
+  /** Working the crane: the pin would hide the brick, and the camera steps back to show the whole tower. */
+  const atCrane = () => story?.key === 'babel' && story.step === 0 && Math.hypot(player.x - BABEL_SPOT[0], player.z - BABEL_SPOT[1]) < 4;
+  let craneView = 0;
   function storyHint(): string {
     if (!story) return '';
     const s = currentStep(story);
@@ -940,10 +1004,81 @@ function start(): void {
     }
     if (story.key === 'bread' && story.step === 0) return `${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
     if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? '가라앉고 있어요! 불빛 쪽으로 눈을 돌려요' : s.hint;
+    if (story.key === 'sower' && waiting(story, storyTime)) return story.step === 1 ? '🌱 씨앗마다 어떻게 되는지 지켜봐요' : '🌾 이삭이 익어 가요…';
+    if (story.key === 'babel' && story.step === 0) return `${s.hint} (${story.done.size}/${BABEL_FLOORS}층)`;
+    if (story.key === 'joseph' && story.step < 2) {
+      if (years) {
+        const y = Math.min(years.run.stock.length, Math.floor((storyTime - years.from) / YEAR_LENGTH) + 1);
+        return `${years.lean ? '🍂 흉년' : '🌾 풍년'} ${y}년째 · 창고 ${Math.max(0, years.run.stock[y - 1])}자루`;
+      }
+      return story.step === 0
+        ? `거둔 ${HARVEST.good}자루 중 ${sacks}자루 모으기 · 한 해에 ${HARVEST.eaten}자루는 먹어요`
+        : `거둔 ${HARVEST.lean}자루에 ${sacks}자루 보태기 · 한 해에 ${HARVEST.eaten}자루 필요 · 창고 ${store}`;
+    }
     if (s.targets.length > 1) return `${s.hint} (${story.done.size}/${s.targets.length})`;
     return s.hint;
   }
+  /** E at another place of the step, or at the right one with the wrong timing or amount. */
+  function applyTry(ev: Extract<StoryEvent, { kind: 'other' | 'miss' }>): void {
+    if (ev.kind === 'other') {
+      if (ev.key === 'sower') toast(SOILS.find((s) => s.at === ev.at)!.fate, 3400);
+      if (ev.key === 'babel') {
+        const { hello } = GROUPS.find((g) => g.at === ev.at)!;
+        setEmote(1);
+        toast(`${hello} 👋 말은 달라도 반갑게 손을 흔들어요. 말이 통하는 이웃은 어디 있을까요?`, 3200);
+      }
+      if (ev.key === 'joseph') {
+        sacks = (sacks % MAX_SACKS) + 1;
+        josephV.setScale(sacks);
+      }
+      return;
+    }
+    if (ev.key === 'babel') {
+      babelV.drop(craneOff(), false);
+      craneMisses += 1;
+      craneReady = playTime + 0.9;
+      toast('🧱 앗, 비껴갔어요. 초록빛일 때 다시 놓아 봐요', 1800);
+    }
+    if (ev.key === 'joseph') ringYears(ev.step === 1);
+  }
+  const craneFloor = () => (story?.key === 'babel' && story.step === 0 ? story.done.size : 0);
+  const craneOff = () => craneSwing(playTime - craneSince, craneFloor());
+  const craneGood = () => Math.abs(craneOff()) < craneSlack(craneMisses, coarse);
+  /** Seconds one year takes to pass in front of the storehouse. */
+  const YEAR_LENGTH = 0.55;
+  const plan = (lean: boolean) => (lean ? leanYears(sacks, store) : goodYears(sacks));
+  function ringYears(lean: boolean): void {
+    years = { run: plan(lean), lean, from: storyTime };
+    hideToast();
+    if (!lean) perPile = sacks;
+    josephV.ring();
+    josephV.setMood(years.run.end === 'hungry' || years.run.end === 'little');
+  }
+  /** Lets the years pass one by one, then says how it went. A wrong amount just starts over. */
+  function tickYears(): void {
+    if (!years) return;
+    const { run, lean, from } = years;
+    const y = Math.floor((storyTime - from) / YEAR_LENGTH);
+    josephV.setStock(run.stock[Math.min(y, run.stock.length - 1)], perPile);
+    if (storyTime - from < Math.max(3, run.stock.length) * YEAR_LENGTH + 0.4) return;
+    years = null;
+    if (run.end !== 'ok') {
+      toast(`🏺 ${run.say}. 저울을 바꾸고 다시 종을 쳐 봐요`, 4600);
+      josephV.setMood(false);
+      josephV.setStock(lean ? store : 0, perPile);
+    } else if (!lean) {
+      store = run.stock[run.stock.length - 1];
+      sacks = 1;
+      josephV.setScale(1);
+      josephV.setLean(true);
+      banner('story', '요셉의 창고', '🍂 흉년이 왔어요', `창고에 ${store}자루가 있어요. 이제 해마다 얼마씩 나눌까요?`);
+    } else {
+      josephV.callBrothers();
+      banner('story', '요셉의 창고', '👣 먼 길을 온 사람들', '흉년을 피해 곡식을 구하러 왔어요. 그런데… 낯익은 얼굴이에요.');
+    }
+  }
   function applyStory(ev: StoryEvent): void {
+    if (ev.kind === 'other' || ev.kind === 'miss') return applyTry(ev);
     const c = chapterDef(ev.key);
     switch (ev.effect) {
       case 'create':
@@ -1134,6 +1269,46 @@ function start(): void {
       case 'city':
         jonahV.setStage('city');
         break;
+      // 씨 뿌리는 사람
+      case 'sow':
+      case 'sown':
+        if (ev.at) sowerV.sow(ev.at);
+        if (ev.kind === 'step') toast(SOILS.find((s) => s.at === ev.at)?.fate ?? '', 3400);
+        break;
+      case 'field':
+        sowerV.ripen();
+        banner('story', '씨 뿌리는 사람', '🌱 부드럽고 깊은 흙이에요', '뿌리가 깊이 내리고, 이삭이 자라요.', 3000);
+        break;
+      case 'reap':
+      case 'harvest':
+        if (ev.at) sowerV.reap(ev.at);
+        if (ev.kind === 'step') toast(`🌾 ${['서른', '예순'][ev.done - 1]} 배! (${ev.done}/${ev.total})`, 1500);
+        break;
+      // 바벨탑
+      case 'brick':
+      case 'babble':
+        babelV.drop(craneSwing(playTime - craneSince, ev.kind === 'step' && ev.effect === 'brick' ? ev.done - 1 : BABEL_FLOORS - 1), true);
+        craneSince = playTime;
+        craneReady = playTime + 0.9;
+        craneMisses = 0;
+        if (ev.effect === 'babble') {
+          babelV.scatter();
+          banner('story', '바벨탑', '🗣️ 서로 말이 안 통해요!', '벽돌을 달라는 말도 못 알아들어 일이 멈췄어요. 말이 통하는 이웃을 찾아봐요.', 3400);
+        } else if (ev.kind === 'step' && ev.done === 3) toast('👂 어? 이웃들 말이 조금 이상하게 들려요', 2600);
+        break;
+      case 'scatter':
+        setEmote(1);
+        break;
+      // 요셉의 창고
+      case 'stored':
+      case 'shared':
+        ringYears(ev.effect === 'shared');
+        break;
+      case 'give':
+      case 'reunion':
+        if (ev.at) josephV.give(ev.at, ev.effect === 'reunion');
+        if (ev.kind === 'step') toast(`🌾 곡식을 나눠 줬어요 (${ev.done}/${ev.total})`, 1500);
+        break;
     }
     if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
     if (ev.kind === 'done') {
@@ -1144,20 +1319,21 @@ function start(): void {
       banner('ok', `${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
       if (all) window.setTimeout(() => toast('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast('📖 덧붙인 이야기 세 편도 모두 만났어요. 고마워요!', 5000), 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast('📖 덧붙인 이야기 여섯 편도 모두 만났어요. 고마워요!', 5000), 5400);
       else pointToNextChapter();
     }
   }
   function tickStory(act = false): void {
     if (!story) return;
-    const ev = updateStory(story, player.x, player.z, playTime, { act, father });
+    const ok = story.key === 'babel' && story.step === 0 ? craneGood() : story.key === 'joseph' && story.step < 2 ? plan(story.step === 1).end === 'ok' : undefined;
+    const ev = updateStory(story, player.x, player.z, storyTime, { act, father, ok });
     if (ev) applyStory(ev);
     if (!story) return;
     const p = $('run-p');
     if (p) p.textContent = storyHint();
     const t = $('run-t');
     if (t) {
-      const s = playTime - story.startedAt;
+      const s = storyTime - story.startedAt;
       t.textContent = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     }
     if (story.key === 'sheep' && story.step === 0 && playTime > bleatAt) {
@@ -1165,6 +1341,33 @@ function start(): void {
       bleatAt = playTime + 2.6 - w * 1.4;
       if (w > 0.15) bleat(w * w);
     }
+  }
+
+  /** The brick swings on; the camera turns to the tower once, when the walker comes to the crane. */
+  function tickTower(): void {
+    tickYears();
+    if (story?.key !== 'babel' || story.step > 0) return;
+    babelV.aim(craneOff(), craneGood());
+    if (!towerSeen && Math.hypot(player.x - BABEL_SPOT[0], player.z - BABEL_SPOT[1]) < 3) {
+      towerSeen = true;
+      yaw = yawToward(BABEL_SPOT, BABEL);
+    }
+  }
+  /** What the builders say: clear at first, mixed up more with every floor, then a greeting each. */
+  const SHOUTS = ['벽돌 좀 주세요!', '더 높이 올려요!', '여기로 가져와요!'];
+  function renderSpeech(): void {
+    const key = story?.key ?? linger?.key;
+    speech.forEach((el, i) => {
+      const h = babelV.speakers[i];
+      const p = mode === 'story' && key === 'babel' ? project(h.x, h.y, h.z, 60) : null;
+      el.style.display = p ? '' : 'none';
+      if (!p) return;
+      const building = story?.key === 'babel' && story.step === 0;
+      const text = building ? babble(SHOUTS[i], story!.done.size / BABEL_FLOORS) : GROUPS[i].hello;
+      if (el.textContent !== text) el.textContent = text;
+      // Two of them work side by side: lift the third line so the words do not cover each other.
+      el.style.transform = `translate(${p[0]}px, ${p[1] - (building && i === 2 ? 34 : 0)}px) translate(-50%, -100%)`;
+    });
   }
 
   /**
@@ -1713,8 +1916,10 @@ function start(): void {
   });
   function placeCamera(dt: number): void {
     // Closer up in the tree and inside the fish, so the scene is not hidden behind the camera.
-    const d = riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
-    const pt = riding !== null ? Math.min(pitch, 0.32) : pitch;
+    craneView += ((atCrane() ? 1 : 0) - craneView) * (reduceMotion ? 1 : Math.min(1, dt * 2.5));
+    const d = craneView > 0.01 ? dist + (Math.max(dist, 21) - dist) * craneView : riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
+    const pt = riding !== null ? Math.min(pitch, 0.32) : pitch + (Math.min(pitch, 0.12) - pitch) * craneView;
+    const lift = craneView * (2.4 + craneFloor() * 0.75);
     const cx = player.x + Math.sin(yaw) * Math.cos(pt) * d;
     const cz = player.z + Math.cos(yaw) * Math.cos(pt) * d;
     let cy = player.y + 1.7 + Math.sin(pt) * d;
@@ -1733,7 +1938,7 @@ function start(): void {
     tmp.set(fx, cy, fz);
     const k = first || reduceMotion ? 1 : 1 - Math.exp(-dt * 10);
     camPos.lerp(tmp, k);
-    look.lerp(tmp.set(player.x, player.y + 1.6, player.z), first ? 1 : 1 - Math.exp(-dt * 14));
+    look.lerp(tmp.set(player.x, player.y + 1.6 + lift, player.z), first ? 1 : 1 - Math.exp(-dt * 14));
     camera.position.copy(camPos);
     camera.lookAt(look);
     first = false;
@@ -1757,6 +1962,8 @@ function start(): void {
     const dt = Math.min(0.05, rawDt);
     const t = clock.elapsedTime;
     playTime += dt;
+    const storyDt = Math.min(0.5, rawDt);
+    storyTime += storyDt;
     // Day clock; fast-forward toward dusk when the lantern mission needs it.
     if (clockTarget !== null) {
       // Real time, not the capped frame step, so dusk comes in about 4 s even on slow devices.
@@ -1870,6 +2077,7 @@ function start(): void {
     tickMission();
     tickStory();
     tickWater(dt);
+    tickTower();
     coinView.update(t, coinsTaken);
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
@@ -1910,7 +2118,7 @@ function start(): void {
         samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
       } else samV.update(t, null, 0, 0);
     }
-    zacV.visible = waterV.visible = jonahV.visible = storyOn;
+    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = storyOn;
     if (linger && playTime > linger.until) {
       settleScene(linger.key, true);
       linger = null;
@@ -1929,6 +2137,10 @@ function start(): void {
       zacV.update(t, dt);
       waterV.update(t, dt, avatar.position, sunk);
       jonahV.update(t, dt);
+      // In real time too, so what grows or walks is done when the wait is over.
+      sowerV.update(t, storyDt);
+      babelV.update(t, storyDt);
+      josephV.update(t, storyDt);
       breadV.update(t);
       sheepV.update(t);
     }
@@ -1987,14 +2199,14 @@ function start(): void {
       $('prompt').innerHTML = a ? `<kbd>E</kbd>${a.label}` : '';
       const btn = $('btn-act');
       btn.hidden = !a;
-      btn.textContent = a ? a.label.replace(/^\S+\s/, '').slice(0, 6) || a.label : '';
+      btn.textContent = a?.label.endsWith(' 시작') ? '시작' : a ? a.label.replace(/^\S+\s/, '').slice(0, 6) || a.label : '';
     }
 
     renderer.render(scene, camera);
 
     // Labels above landmarks and nearby villagers.
     LANDMARKS.forEach((l, i) => {
-      const p = project(l.x, heightAt(l.x, l.z) + (l.key === 'map' ? 23 : 13), l.z, 460);
+      const p = atCrane() ? null : project(l.x, heightAt(l.x, l.z) + (l.key === 'map' ? 23 : 13), l.z, 460);
       const el = labels[i];
       el.style.display = p ? '' : 'none';
       if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
@@ -2006,6 +2218,8 @@ function start(): void {
       el.style.display = p && talking?.npc !== n ? '' : 'none';
       if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
     });
+
+    renderSpeech();
 
     miniClock += dt;
     if (miniClock > 0.06) {
@@ -2063,6 +2277,8 @@ function start(): void {
       yaw = yawToward([player.x, player.z], [x, z]);
     },
     sunk: () => sunk,
+    crane: () => ({ off: craneOff(), good: playTime >= craneReady && craneGood() }),
+    sacks: () => sacks,
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
   };

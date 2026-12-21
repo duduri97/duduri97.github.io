@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { bake } from './batch';
 import { SEA_FLOOR, SEA_LEVEL, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character } from './characters';
-import { BREAD_MATS, CHAPTERS, FATHER_HOME, FEAST, FOLD, LOST_SHEEP, SEA_PATH, STORY_KID, type ChapterKey } from './story';
+import { ALL_CHAPTERS, BREAD_MATS, FATHER_HOME, FEAST, FOLD, LOST_SHEEP, SEA_PATH, STORY_KID, type ChapterKey } from './story';
 
 export function lambert(color: string, extra: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, ...extra });
@@ -376,7 +376,7 @@ function badgeTexture(emoji: string): THREE.CanvasTexture {
 /** Purple ring, soft beam and a badge at each chapter start (only the ones that are open). */
 export function storyMarkers(): StoryMarkersView {
   const g = new THREE.Group() as StoryMarkersView;
-  const items = CHAPTERS.map((c) => {
+  const items = ALL_CHAPTERS.map((c) => {
     const y = heightAt(...c.start);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.6, 2.2, 32).rotateX(-Math.PI / 2),
