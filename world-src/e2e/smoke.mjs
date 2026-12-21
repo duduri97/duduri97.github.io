@@ -143,7 +143,7 @@ try {
   }
   await page.close();
 
-  // Story journey: choose it on the intro, then walk the four chapters in order.
+  // Story journey: choose it on the intro, then walk the eight chapters in order.
   const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   watch(sp);
   await sp.goto(BASE, { waitUntil: 'load' });
@@ -168,10 +168,69 @@ try {
   const step = (key, n) => sp.waitForFunction(([k, s]) => window.__world.story()?.key === k && window.__world.story()?.step === s, [key, n], { timeout: 30000 });
   const finished = (key) => sp.waitForFunction((k) => !window.__world.story() && window.__world.storyDone().includes(k), key, { timeout: 30000 });
 
-  // 1. 홍해: start, raise the staff, the path appears, walk across.
-  await at(72, 394);
+  // Stand on a chapter's purple marker and press E (again, if a slow frame swallowed the first press).
+  const startAt = async (x, z, key) => {
+    for (let i = 0; i < 3; i++) {
+      await at(x, z);
+      await sp.keyboard.press('KeyE');
+      try {
+        await step(key, 0);
+        return;
+      } catch {
+        const why = await sp.evaluate(() => ({ me: window.__world.player(), prompt: document.getElementById('prompt')?.textContent, story: window.__world.story(), done: window.__world.storyDone() }));
+        console.log(`retry ${key}: ${JSON.stringify(why)}`);
+      }
+    }
+    fail(`chapter ${key} did not start`);
+  };
+  // Every step of these chapters is an E press at the target.
+  const actThrough = async (key) => {
+    for (let i = 0; i < 20 && (await sp.evaluate(() => !!window.__world.story())); i++) {
+      await toTarget();
+      await sp.keyboard.press('KeyE');
+      await sw(200);
+    }
+    await finished(key);
+  };
+
+  // 여는 장. 처음 이레: start by the fountain at night, seven E presses.
+  await startAt(0, -8, 'creation');
+  for (let d = 0; d < 7; d++) {
+    await sp.keyboard.press('KeyE');
+    await sw(250);
+  }
+  await finished('creation');
+  if (process.env.E2E_SHOTS) {
+    await at(0, -16);
+    await sw(2500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-creation.png` });
+  }
+  console.log('PASS opening chapter: seven days by the fountain');
+
+  // 1. 노아: seven pairs follow the walker to the ark, then the rainbow.
+  await startAt(18, 384, 'noah');
+  for (let i = 0; i < 25 && (await sp.evaluate(() => window.__world.story()?.step === 0)); i++) {
+    await toTarget();
+    await sw(300);
+  }
+  await step('noah', 1);
+  if (process.env.E2E_SHOTS) {
+    await at(-100, 430);
+    await sw(1500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rain.png` });
+  }
+  await toTarget();
   await sp.keyboard.press('KeyE');
-  await step('sea', 0);
+  await finished('noah');
+  if (process.env.E2E_SHOTS) {
+    await at(-60, 425);
+    await sw(3500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rainbow.png` });
+  }
+  console.log('PASS chapter 1: seven pairs board the ark, rainbow');
+
+  // 2. 홍해: start, raise the staff, the path appears, walk across.
+  await startAt(72, 394, 'sea');
   await toTarget();
   await sp.keyboard.press('KeyE');
   await step('sea', 1);
@@ -182,12 +241,20 @@ try {
   if (process.env.E2E_SHOTS) await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sea.png` });
   await toTarget();
   await finished('sea');
-  console.log('PASS chapter 1: the sea parts and the walker crosses');
+  console.log('PASS chapter 2: the sea parts and the walker crosses');
+
+  // 3. 가나: water from the pond into six jars, then the steward tastes it.
+  await startAt(-52, 645, 'cana');
+  await actThrough('cana');
+  if (process.env.E2E_SHOTS) {
+    await at(-66, 646);
+    await sw(1500);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-cana.png` });
+  }
+  console.log('PASS chapter 3: six jars filled, the wedding feast');
 
   // 2. 오병이어: share at five mats, then gather the baskets with the kid.
-  await at(-6, 584);
-  await sp.keyboard.press('KeyE');
-  await step('bread', 0);
+  await startAt(-6, 584, 'bread');
   for (let i = 0; i < 5; i++) {
     await toTarget();
     await sp.keyboard.press('KeyE');
@@ -202,12 +269,27 @@ try {
     await sw(1500);
     await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-bread.png` });
   }
-  console.log('PASS chapter 2: five mats shared, twelve baskets');
+  console.log('PASS chapter 4: five mats shared, twelve baskets');
+
+  // 5. 사마리아인: at dusk, bandage the traveller on the bridge, the donkey carries him to the inn.
+  await startAt(-8, 386, 'samaritan');
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await step('samaritan', 1);
+  await sp.keyboard.press('KeyE');
+  await step('samaritan', 2);
+  if (process.env.E2E_SHOTS) {
+    await at(0, 470);
+    await sw(1800);
+    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-samaritan.png` });
+  }
+  await toTarget();
+  await sp.keyboard.press('KeyE');
+  await finished('samaritan');
+  console.log('PASS chapter 5: the traveller is taken to the inn');
 
   // 3. 잃은 양: night falls, find the hidden sheep, carry it to the fold.
-  await at(-7, 744);
-  await sp.keyboard.press('KeyE');
-  await step('sheep', 0);
+  await startAt(-7, 744, 'sheep');
   if (await sp.evaluate(() => window.__world.storyTarget()) === null) {
     /* hidden on purpose: the walker follows the bleating */
   }
@@ -220,24 +302,22 @@ try {
   }
   await toTarget();
   await finished('sheep');
-  console.log('PASS chapter 3: the lost sheep is found at night');
+  console.log('PASS chapter 6: the lost sheep is found at night');
 
   // 4. 돌아온 아들: the father runs out over the bridge, then the feast in the yard.
-  await at(-3, 300);
-  await sp.keyboard.press('KeyE');
-  await step('home', 0);
+  await startAt(-3, 300, 'home');
   await toTarget();
   await step('home', 1);
   await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
   await toTarget();
   await finished('home');
-  if (!(await sp.textContent('#side-count'))?.includes('4/4')) fail('journey count');
+  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('journey count');
   if (process.env.E2E_SHOTS) {
     await at(0, 578);
     await sw(2500);
     await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-feast.png` });
   }
-  console.log('PASS chapter 4: the father runs to meet him, feast in the yard');
+  console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
   await sp.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

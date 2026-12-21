@@ -17,10 +17,13 @@ import {
 } from './missions';
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
-  BREAD_MATS, CHAPTERS, FATHER_HOME, FEAST, LOST_SHEEP, chapterAt, chapterDef, currentStep, isUnlocked, nextChapter, nextPhase,
-  setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory, warmth, type ChapterKey, type StoryEvent, type StoryRun,
+  BREAD_MATS, CANA_JARS, CHAPTERS, FATHER_HOME, FEAST, LOST_SHEEP, NOAH_ANIMALS, chapterAt, chapterDef, chapterLabel, currentStep,
+  followChain, isUnlocked, nextChapter, nextPhase, setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory,
+  warmth, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
 import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView, sheepView, storyMarkers } from './story-view';
+import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup } from './story-scenes';
+import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 
 type Mode = 'tour' | 'story';
 
@@ -191,6 +194,10 @@ function start(): void {
   basketHeld.position.set(0.55, 0.55, 0.25);
   const lanternHeld = handLantern();
   lanternHeld.position.set(0.35, 0.85, 0.2);
+  const bucketHeld = waterBucket();
+  bucketHeld.position.set(0.55, 0.45, 0.25);
+  const cupHeld = wineCup();
+  cupHeld.position.set(0.45, 0.9, 0.35);
 
   /* ------------------------------------------------------------ story */
   const seaV = seaPathView();
@@ -199,7 +206,38 @@ function start(): void {
   const fatherV = fatherView();
   const feastV = feastView();
   const storyMk = storyMarkers();
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk);
+  const creationV = creationView();
+  const noahV = noahView();
+  const canaV = canaView();
+  const samV = samaritanView();
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV);
+  /** Pairs trailing the walker to the ark (indices into NOAH_ANIMALS), and where each one is. */
+  let followers: number[] = [];
+  let chainPos: [number, number][] = [];
+  /** The Samaritan's donkey while it walks beside the walker. */
+  let donkeyAt: [number, number] | null = null;
+  let donkeyHeading = 0;
+  /** Puts the second-half scenes the way they ended (done) or as they start (not done). */
+  function settleScene(key: ChapterKey, done: boolean): void {
+    if (key === 'creation') creationV.setDay(done ? 7 : 0, true);
+    if (key === 'noah') {
+      followers = [];
+      chainPos = [];
+      noahV.pairs.forEach((_, i) => noahV.resetPair(i, done));
+      noahV.setRain(false);
+      noahV.setRainbow(done, true);
+    }
+    if (key === 'cana') {
+      CANA_JARS.forEach((_, i) => canaV.setFilled(i, done));
+      canaV.setWine(done);
+      canaV.setFeast(done);
+    }
+    if (key === 'samaritan') {
+      samV.setStage(done ? 'inn' : 'lying');
+      donkeyAt = null;
+    }
+  }
+  for (const k of ['creation', 'noah', 'cana', 'samaritan'] as ChapterKey[]) settleScene(k, storyDone.includes(k));
   // Scenes of chapters already finished stay as they ended.
   if (storyDone.includes('bread')) {
     BREAD_MATS.forEach((_, i) => breadV.setShared(i, true));
@@ -276,7 +314,7 @@ function start(): void {
         const done = storyDone.includes(c.key);
         const open = isUnlocked(c.key, storyDone);
         const note = now ? '진행 중' : done ? c.motif : open ? '시작점 →' : '🔒';
-        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${c.no}장 ${c.title}<span class="stars">${note}</span></button></li>`;
+        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${chapterLabel(c)} ${c.title}<span class="stars">${note}</span></button></li>`;
       }).join('');
     } else {
       const done = MISSIONS.filter((m) => best[m.key]).length;
@@ -298,7 +336,7 @@ function start(): void {
     const ch = (e.target as HTMLElement).closest('button[data-chapter]') as HTMLButtonElement | null;
     if (ch && !story) {
       const c = chapterDef(ch.dataset.chapter as ChapterKey);
-      walkToPoint(c.start[0], c.start[1], `${c.emoji} ${c.no}장 ${c.title}`);
+      walkToPoint(c.start[0], c.start[1], `${c.emoji} ${chapterLabel(c)} ${c.title}`);
       return;
     }
     const btn = (e.target as HTMLElement).closest('button[data-mission]') as HTMLButtonElement | null;
@@ -321,12 +359,12 @@ function start(): void {
     const next = nextChapter(storyDone);
     if (!next) return;
     const c = chapterDef(next);
-    destination = { x: c.start[0], z: c.start[1], label: `${c.emoji} ${c.no}장 ${c.title}` };
+    destination = { x: c.start[0], z: c.start[1], label: `${c.emoji} ${chapterLabel(c)} ${c.title}` };
   }
   $('mode-switch').addEventListener('click', () => {
     setMode(mode === 'story' ? 'tour' : 'story');
     if (!$('intro').hidden) return;
-    if (mode === 'story') banner('story', '이야기 여정', '📖 네 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.');
+    if (mode === 'story') banner('story', '이야기 여정', '📖 여덟 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.');
     else toast('🗺️ 미니 미션으로 바꿨어요', 1500);
     canvas.focus();
   });
@@ -465,7 +503,7 @@ function start(): void {
       if (lab) return { label: lab, run: () => tickStory(true) };
     } else if (mode === 'story' && !mission && riding === null) {
       const c = chapterAt(player.x, player.z, storyDone);
-      if (c) return { label: `${c.emoji} ${c.no}장 시작`, run: () => beginChapter(c.key) };
+      if (c) return { label: `${c.emoji} ${chapterLabel(c)} 시작`, run: () => beginChapter(c.key) };
     }
     if (!mission && !story && mode === 'tour') {
       const m = markerAt(player.x, player.z);
@@ -546,7 +584,7 @@ function start(): void {
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
-      box.innerHTML = `<span>${c.emoji} ${c.no}장 ${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
+      box.innerHTML = `<span>${c.emoji} ${chapterLabel(c)} ${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
       $('run-p').textContent = storyHint();
       $('run-stop').addEventListener('click', () => {
         toast('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.', 2200);
@@ -602,7 +640,7 @@ function start(): void {
 
   /* -------------------------------------------------------------- story */
   function dropCarry(): void {
-    carry.remove(basketHeld, lanternHeld);
+    carry.remove(basketHeld, lanternHeld, bucketHeld, cupHeld);
     if (sheepV.lost.parent === carry) sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
   }
   /** Puts a chapter's scene back the way it was before it started (or as it ended, if done before). */
@@ -616,6 +654,8 @@ function start(): void {
       breadV.setBaskets(was);
     } else if (key === 'sheep') {
       sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
+    } else if (key !== 'home') {
+      settleScene(key, storyDone.includes(key));
     } else {
       const was = storyDone.includes('home');
       feastV.visible = was;
@@ -640,6 +680,16 @@ function start(): void {
       sheepV.setLostAt('hill');
       carry.add(lanternHeld);
     }
+    if (key === 'creation' || key === 'cana') settleScene(key, false);
+    if (key === 'noah') {
+      settleScene('noah', false);
+      noahV.setRain(true);
+    }
+    if (key === 'samaritan') {
+      settleScene('samaritan', false);
+      donkeyAt = [player.x - 1.6, player.z - 1.6];
+      samV.startPassers();
+    }
     if (key === 'home') {
       feastV.visible = false;
       fatherMode = 'wait';
@@ -649,12 +699,15 @@ function start(): void {
     if (c.time === 'night' && d.night < 0.6) {
       clockTarget = nextPhase(dayClock, 0.86, DAY_LENGTH);
       toast('🌙 밤이 되는 중이에요…', 2200);
+    } else if (c.time === 'dusk' && !(d.dusk > 0.4 && d.phase > 0.5)) {
+      clockTarget = nextPhase(dayClock, 0.73, DAY_LENGTH);
+      toast('🌇 해가 지는 중이에요…', 2200);
     } else if (c.time === 'before-dawn' && !(d.phase > 0.05 && d.phase < 0.18)) {
       clockTarget = nextPhase(dayClock, 0.1, DAY_LENGTH);
       toast('🌌 새벽이 오기 전, 어두운 밤이에요…', 2200);
     }
     bleatAt = playTime + 1.5;
-    banner('story', `${c.no}장 · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
+    banner('story', `${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
     renderQuest();
     renderRun();
@@ -714,12 +767,85 @@ function start(): void {
       const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
       return w > 0.88 ? '바로 옆이에요!' : w > 0.7 ? '메에— 아주 가까워요' : w > 0.45 ? '메에— 소리가 커져요' : w > 0.2 ? '메에… 멀리서 들려요' : '소리가 안 들려요';
     }
+    if (story.key === 'creation') return `${s.hint} (${story.done.size}/7일)`;
+    if (story.key === 'noah' && story.step === 0) return `${s.hint} (${story.done.size}/7쌍)`;
+    if (story.key === 'cana' && story.step < 6) {
+      const filled = Math.floor(story.step / 2) * 2 + (story.step % 2 === 1 ? story.done.size : 0);
+      return `${s.hint} · 항아리 ${filled}/6`;
+    }
     if (story.key === 'bread' && story.step === 0) return `${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
     return s.hint;
   }
   function applyStory(ev: StoryEvent): void {
     const c = chapterDef(ev.key);
     switch (ev.effect) {
+      case 'create':
+      case 'rest': {
+        const day = ev.kind === 'step' ? ev.done : 7;
+        creationV.setDay(day);
+        if (day === 1) clockTarget = nextPhase(dayClock, 0.3, DAY_LENGTH);
+        const DAYS: [string, string][] = [
+          ['💡 빛이 생겼어요', '깜깜한 어둠 속에 첫 빛이 비쳐요'],
+          ['☁️ 하늘과 물', '위로는 구름, 아래로는 물이 나뉘어요'],
+          ['🌱 땅과 풀과 나무', '분수 둘레에 풀꽃과 나무가 자라요'],
+          ['☀️ 해와 달', '낮과 밤을 비출 빛이 걸렸어요'],
+          ['🐟 물고기와 새', '물에는 물고기, 하늘에는 새가 날아요'],
+          ['🐄 들짐승과 사람', '동물들이 모이고, 사람도 함께 있어요'],
+        ];
+        if (day < 7) banner('story', `${['첫', '둘', '셋', '넷', '다섯', '여섯'][day - 1]}째 날`, DAYS[day - 1][0], DAYS[day - 1][1], 2400);
+        else setEmote(1);
+        break;
+      }
+      case 'gather': {
+        const i = NOAH_ANIMALS.findIndex((p) => p === ev.at);
+        if (i >= 0 && !followers.includes(i)) {
+          followers.push(i);
+          const pp = noahV.pairs[i].position;
+          chainPos.push([pp.x, pp.z]);
+          toast(`🐾 ${ANIMAL_NAMES[ARK_KINDS[i]]} 한 쌍이 따라와요 (${followers.length}/${NOAH_ANIMALS.length})`, 2000);
+        }
+        if (followers.length === NOAH_ANIMALS.length) banner('story', '노아의 방주', '🐾 일곱 쌍이 다 모였어요', '서쪽 바닷가의 방주로 데려가요.', 2800);
+        break;
+      }
+      case 'rainbow':
+        followers.forEach((i) => noahV.resetPair(i, true));
+        followers = [];
+        chainPos = [];
+        noahV.setRain(false);
+        noahV.setRainbow(true);
+        break;
+      case 'draw':
+        carry.add(bucketHeld);
+        toast('🪣 물을 길었어요', 1400);
+        break;
+      case 'pour':
+      case 'wine': {
+        const j = CANA_JARS.findIndex((p) => p === ev.at);
+        if (j >= 0) canaV.setFilled(j, true);
+        if (ev.effect === 'wine' || (ev.kind === 'step' && ev.done === ev.total)) carry.remove(bucketHeld);
+        if (ev.effect === 'wine') {
+          canaV.setWine(true);
+          carry.add(cupHeld);
+          banner('story', '가나의 혼인잔치', '🍷 물이 포도주가 되었어요', '한 잔 떠서 잔치를 맡은 이에게 가져가요.');
+        }
+        break;
+      }
+      case 'wedding':
+        carry.remove(cupHeld);
+        canaV.setFeast(true);
+        break;
+      case 'bandage':
+        samV.setStage('bandaged');
+        toast('🩹 상처를 씻고 싸맸어요', 1800);
+        break;
+      case 'mount':
+        samV.setStage('riding');
+        toast('🫏 나그네를 나귀에 태웠어요. 천천히 걸어요', 2400);
+        break;
+      case 'inn':
+        samV.setStage('inn');
+        donkeyAt = null;
+        break;
       case 'sea-open':
         setSeaPathOpen(true);
         seaV.setOpen(true);
@@ -774,9 +900,9 @@ function start(): void {
       save(STORY_KEY, storyDone);
       endStory(true);
       const all = storyDone.length >= CHAPTERS.length;
-      banner('ok', `${c.no}장 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
+      banner('ok', `${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
-      if (all) window.setTimeout(() => toast('📖 이야기 여정 1부를 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
+      if (all) window.setTimeout(() => toast('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
       else pointToNextChapter();
     }
   }
@@ -1244,7 +1370,7 @@ function start(): void {
       for (const k of openChapters()) {
         const c = chapterDef(k);
         const [x, z] = toBig(...c.start);
-        if (Math.hypot(cx - x, cz - z) < 22 && !story) return walkToPoint(c.start[0], c.start[1], `${c.emoji} ${c.no}장 ${c.title}`);
+        if (Math.hypot(cx - x, cz - z) < 22 && !story) return walkToPoint(c.start[0], c.start[1], `${c.emoji} ${chapterLabel(c)} ${c.title}`);
       }
     }
     for (const m of MISSIONS) {
@@ -1462,6 +1588,33 @@ function start(): void {
     feastV.visible = storyOn && (fatherMode === 'feast' || storyDone.includes('home'));
     storyMk.update(t, story || !storyOn ? new Set() : openChapters());
     seaV.update(t, dt);
+    creationV.visible = noahV.visible = canaV.visible = samV.visible = storyOn;
+    if (storyOn) {
+      creationV.update(t);
+      canaV.update(t);
+      noahV.update(t, dt, avatar.position);
+      if (followers.length) {
+        chainPos = followChain(chainPos, [player.x, player.z], 2.6);
+        followers.forEach((pi, k) => {
+          const pair = noahV.pairs[pi];
+          const [x, z] = chainPos[k];
+          const mv = Math.hypot(x - pair.position.x, z - pair.position.z);
+          if (mv > 1e-3) pair.rotation.y = Math.atan2(x - pair.position.x, z - pair.position.z);
+          pair.position.set(x, heightAt(x, z), z);
+          pair.animals.forEach((a) => a.animate(t, mv / Math.max(dt, 1e-3) / 4));
+        });
+      }
+      noahV.pairs.forEach((pair, i) => {
+        if (!followers.includes(i)) pair.animals.forEach((a) => a.animate(t, 0));
+      });
+      if (story?.key === 'samaritan' && donkeyAt) {
+        const before = donkeyAt;
+        donkeyAt = followChain([donkeyAt], [player.x, player.z], 2.2)[0];
+        const mv = Math.hypot(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
+        if (mv > 1e-3) donkeyHeading = Math.atan2(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
+        samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
+      } else samV.update(t, null, 0, 0);
+    }
     if (storyOn) {
       breadV.update(t);
       sheepV.update(t);
@@ -1617,7 +1770,7 @@ function start(): void {
     window.portalBeacon?.trackAction();
     if (mode === 'story') {
       pointToNextChapter();
-      banner('story', '이야기 여정', '📖 네 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.', 4000);
+      banner('story', '이야기 여정', '📖 여덟 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.', 4000);
     } else if (!startLm) banner('region', 'WELCOME', '프로젝트 캠퍼스', '스쿠터를 타고 섬을 둘러보세요 🛴');
   });
   if (startLm) enter.click();

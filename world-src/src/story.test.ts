@@ -4,8 +4,9 @@ import { BoxIndex, blocked, createPlayer, step, steerTo, wet } from './player';
 import { NPCS, buildVillage, worldColliders } from './village';
 import { MISSIONS } from './missions';
 import {
-  BREAD_MATS, CHAPTERS, FOLD, LOST_SHEEP, SEA_PATH, STORY_KID, chapterAt, isUnlocked, nextChapter, nextPhase,
-  seaPathInside, setSeaPathOpen, startStory, storyTarget, updateFather, updateStory, warmth, type ChapterKey,
+  ARK, ARK_DOOR, BREAD_MATS, CANA_JARS, CANA_STEWARD, CANA_WELL, CHAPTERS, CREATION_SPOT, FOLD, INN, LOST_SHEEP, NOAH_ANIMALS,
+  SEA_PATH, STORY_KID, TRAVELLER, chapterAt, chapterDef, chapterLabel, followChain, isUnlocked, nextChapter, nextPhase,
+  seaPathInside, setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory, warmth, type ChapterKey,
 } from './story';
 
 const island = buildIsland();
@@ -26,8 +27,10 @@ function walkTo(from: [number, number], to: [number, number], seconds = 60) {
 afterEach(() => setSeaPathOpen(false));
 
 describe('story chapters', () => {
-  it('has four chapters in order, each with a motif and a start on open ground', () => {
-    expect(CHAPTERS.map((c) => c.key)).toEqual(['sea', 'bread', 'sheep', 'home']);
+  it('has eight chapters in order, each with a motif and a start on open ground', () => {
+    expect(CHAPTERS.map((c) => c.key)).toEqual(['creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home']);
+    expect(CHAPTERS.map((c) => chapterLabel(c))).toEqual(['여는 장', '1장', '2장', '3장', '4장', '5장', '6장', '7장']);
+    for (const a of CHAPTERS) for (const b of CHAPTERS) if (a !== b) expect(Math.hypot(a.start[0] - b.start[0], a.start[1] - b.start[1])).toBeGreaterThan(8);
     for (const c of CHAPTERS) {
       expect(c.motif).toMatch(/\d+장$/);
       expect(free(...c.start)).toBe(true);
@@ -37,14 +40,18 @@ describe('story chapters', () => {
   });
 
   it('unlocks one chapter at a time', () => {
-    expect(isUnlocked('sea', [])).toBe(true);
-    expect(isUnlocked('bread', [])).toBe(false);
-    expect(isUnlocked('bread', ['sea'])).toBe(true);
-    expect(nextChapter([])).toBe('sea');
-    expect(nextChapter(['sea', 'bread'])).toBe('sheep');
-    expect(nextChapter(['sea', 'bread', 'sheep', 'home'])).toBeNull();
-    expect(chapterAt(CHAPTERS[0].start[0], CHAPTERS[0].start[1], [])?.key).toBe('sea');
+    const all = CHAPTERS.map((c) => c.key);
+    expect(isUnlocked('creation', [])).toBe(true);
+    expect(isUnlocked('noah', [])).toBe(false);
+    expect(isUnlocked('noah', ['creation'])).toBe(true);
+    expect(isUnlocked('sea', ['creation'])).toBe(false);
+    expect(nextChapter([])).toBe('creation');
+    expect(nextChapter(['creation', 'noah', 'sea'])).toBe('cana');
+    expect(nextChapter(all)).toBeNull();
+    expect(chapterAt(CHAPTERS[0].start[0], CHAPTERS[0].start[1], [])?.key).toBe('creation');
     expect(chapterAt(CHAPTERS[1].start[0], CHAPTERS[1].start[1], [])).toBeNull();
+    // Progress saved before the new chapters existed still counts, and the next open one is the first gap.
+    expect(nextChapter(['sea', 'bread', 'sheep', 'home'])).toBe('creation');
   });
 
   it('fast-forwards the clock to a given time of day', () => {
@@ -77,7 +84,7 @@ describe('홍해를 건너다', () => {
   it('needs the staff before the crossing counts, then ends on the far shore', () => {
     const run = startStory('sea', 0);
     const far = storyTarget(run)!;
-    expect(updateStory(run, CHAPTERS[0].start[0], CHAPTERS[0].start[1], 1, { act: false })).toBeNull();
+    expect(updateStory(run, chapterDef('sea').start[0], chapterDef('sea').start[1], 1, { act: false })).toBeNull();
     const [sx, sz] = storyTarget(run)!;
     const ev = updateStory(run, sx, sz, 2, { act: true });
     expect(ev).toMatchObject({ kind: 'step', effect: 'sea-open' });
@@ -148,9 +155,102 @@ describe('돌아온 아들', () => {
   });
 });
 
+describe('처음 이레', () => {
+  it('fills one day per E press by the fountain, and rests on the seventh', () => {
+    const run = startStory('creation', 0);
+    const [x, z] = CREATION_SPOT;
+    expect(storyActAt(run, x, z)).toBe('✨ 다음 날');
+    expect(updateStory(run, x, z, 1, {})).toBeNull();
+    for (let day = 1; day <= 6; day++) expect(updateStory(run, x, z, day, { act: true })).toMatchObject({ kind: 'step', effect: 'create', done: day, total: 7 });
+    expect(updateStory(run, x + 10, z, 7, { act: true })).toBeNull();
+    expect(updateStory(run, x, z, 7, { act: true })).toMatchObject({ kind: 'done', key: 'creation', effect: 'rest' });
+  });
+});
+
+describe('노아의 방주', () => {
+  it('hides seven pairs on open ground around the city and moors the ark at sea, its door on the shore', () => {
+    expect(NOAH_ANIMALS).toHaveLength(7);
+    for (const p of NOAH_ANIMALS) {
+      expect(free(...p)).toBe(true);
+      expect(regionAt(...p)).not.toBe('한옥 마을');
+    }
+    expect(wet(...ARK)).toBe(true);
+    expect(free(...ARK_DOOR)).toBe(true);
+    expect(wet(...ARK_DOOR)).toBe(false);
+  });
+
+  it('gathers the pairs in any order, then boards them for the rainbow', () => {
+    const run = startStory('noah', 0);
+    [6, 2, 0, 5, 1, 3, 4].forEach((i, k) => {
+      const ev = updateStory(run, ...NOAH_ANIMALS[i], k, {});
+      expect(ev).toMatchObject({ effect: 'gather', at: NOAH_ANIMALS[i] });
+    });
+    expect(storyTarget(run)).toEqual(ARK_DOOR);
+    expect(updateStory(run, ...ARK_DOOR, 60, {})).toBeNull();
+    expect(updateStory(run, ...ARK_DOOR, 60, { act: true })).toMatchObject({ kind: 'done', key: 'noah', effect: 'rainbow' });
+  });
+
+  it('keeps the animals trailing behind in a line', () => {
+    let chain: [number, number][] = [[0, 0], [0, 0], [0, 0]];
+    for (let x = 0; x <= 30; x += 0.5) chain = followChain(chain, [x, 0]);
+    expect(chain[0][0]).toBeCloseTo(27.6);
+    expect(chain[2][0]).toBeCloseTo(22.8);
+    let prev: [number, number] = [30, 0];
+    for (const p of chain) {
+      expect(Math.hypot(p[0] - prev[0], p[1] - prev[1])).toBeLessThanOrEqual(2.4 + 1e-9);
+      prev = p;
+    }
+  });
+});
+
+describe('가나의 혼인잔치', () => {
+  it('sets six jars and the well on open ground by the pond', () => {
+    expect(CANA_JARS).toHaveLength(6);
+    for (const p of [...CANA_JARS, CANA_WELL, CANA_STEWARD]) expect(free(...p)).toBe(true);
+  });
+
+  it('carries water two jars at a time, turns it into wine, then the steward tastes it', () => {
+    const run = startStory('cana', 0);
+    const pours: number[] = [];
+    for (let trip = 0; trip < 3; trip++) {
+      expect(updateStory(run, ...CANA_JARS[trip * 2], 1, { act: true })).toBeNull(); // no water yet
+      expect(updateStory(run, ...CANA_WELL, 1, { act: true })).toMatchObject({ effect: 'draw' });
+      for (const j of [trip * 2 + 1, trip * 2]) {
+        const ev = updateStory(run, ...CANA_JARS[j], 2, { act: true })!;
+        pours.push(CANA_JARS.indexOf(ev.at!));
+        expect(ev.effect).toBe(trip === 2 && j === trip * 2 ? 'wine' : 'pour');
+      }
+    }
+    expect(pours.sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(updateStory(run, ...CANA_STEWARD, 30, { act: true })).toMatchObject({ kind: 'done', key: 'cana', effect: 'wedding' });
+  });
+});
+
+describe('선한 사마리아인', () => {
+  it('finds the traveller on the bridge deck and the inn inside the gate', () => {
+    expect(regionAt(...TRAVELLER)).toBe('돌다리');
+    expect(free(...TRAVELLER)).toBe(true);
+    expect(regionAt(...INN)).toBe('한옥 마을');
+    expect(free(...INN)).toBe(true);
+    expect(chapterDef('samaritan').time).toBe('dusk');
+  });
+
+  it('bandages, lifts onto the donkey, and leaves him at the inn', () => {
+    const run = startStory('samaritan', 0);
+    expect(updateStory(run, ...TRAVELLER, 1, { act: true })).toMatchObject({ effect: 'bandage' });
+    expect(updateStory(run, ...TRAVELLER, 2, { act: true })).toMatchObject({ effect: 'mount' });
+    expect(storyTarget(run)).toEqual(INN);
+    // Along the bridge, through the gate, then over to the inn.
+    const g1 = walkTo(TRAVELLER, [0, 528], 40);
+    const g2 = walkTo([g1.x, g1.z], [0, 542], 20);
+    const p = walkTo([g2.x, g2.z], INN, 20);
+    expect(updateStory(run, p.x, p.z, 40, { act: true })).toMatchObject({ kind: 'done', key: 'samaritan', effect: 'inn' });
+  });
+});
+
 it('keeps every chapter step reachable on foot', () => {
   setSeaPathOpen(true);
-  const keys: ChapterKey[] = ['sea', 'bread', 'sheep', 'home'];
+  const keys: ChapterKey[] = CHAPTERS.map((c) => c.key);
   for (const key of keys) {
     const run = startStory(key, 0);
     const c = CHAPTERS.find((d) => d.key === key)!;

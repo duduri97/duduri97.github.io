@@ -7,16 +7,16 @@ import { SEA_FLOOR, SEA_LEVEL, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character } from './characters';
 import { BREAD_MATS, CHAPTERS, FATHER_HOME, FEAST, FOLD, LOST_SHEEP, SEA_PATH, STORY_KID, type ChapterKey } from './story';
 
-function lambert(color: string, extra: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
+export function lambert(color: string, extra: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, ...extra });
 }
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, shadows = true): THREE.Mesh {
+export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, shadows = true): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = shadows;
   m.receiveShadow = true;
   return m;
 }
-const ease = (k: number) => k * k * (3 - 2 * k);
+export const ease = (k: number) => k * k * (3 - 2 * k);
 
 /* ------------------------------------------------------------ the sea */
 
