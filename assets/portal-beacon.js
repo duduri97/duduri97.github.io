@@ -4,6 +4,7 @@
     'github', 'notion', 'blog', 'portfolio', 'geeknews',
     'google', 'naver', 'reddit', 'devto', 'okky',
     'remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit',
+    'pdf', 'world',
   ]);
   const ACTIVITY_WINDOW = 30000;
   const INTERVAL = 15000;
@@ -15,6 +16,8 @@
     if (pathname.includes('/tools/hikaricp-calculator')) return { site: 'tools', entry: 'hikaricp' };
     if (pathname.includes('/tools/geojson-qa')) return { site: 'tools', entry: 'geojson-qa' };
     if (pathname.includes('/tools/crypto-blind-index')) return { site: 'tools', entry: 'crypto' };
+    if (pathname.startsWith('/world/')) return { site: 'world', entry: 'default' };
+    if (pathname.startsWith('/spatial-map-viewer/')) return { site: 'map', entry: 'default' };
     return { site: 'portal', entry: 'default' };
   }
 
@@ -56,7 +59,7 @@
     try {
       const host = new URL(referrer).hostname;
       if (host === 'github.com' || host === 'www.github.com') return 'github';
-      if (host === 'notion.so' || host.endsWith('.notion.so') || host.endsWith('.notion.site')) return 'notion';
+      if (host === 'notion.so' || host.endsWith('.notion.so') || host.endsWith('.notion.site') || host === 'app.notion.com') return 'notion';
       if (host === 'dudurian.tistory.com') return 'blog';
       if (host === 'news.hada.io') return 'geeknews';
       if (host === 'duduri97.github.io') return 'portfolio';
