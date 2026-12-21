@@ -172,7 +172,7 @@ export interface Npc {
 
 /** Villagers who chat and drop hints. Original characters with plain, friendly lines. */
 export const NPCS: Npc[] = [
-  { id: 'guide', name: tr('안내 로봇 또롱'), x: 9, z: 22, heading: Math.PI, look: 6, lines: [tr('어서 와요! 이 섬에는 프로젝트 건물 5곳이 있어요.'), tr('길바닥에 반짝이는 엽전 30개가 숨어 있어요. 🪙'), tr('스쿠터 옆에서 E 를 누르면 탈 수 있어요. 🛴'), tr('남쪽 산책로 끝 돌다리를 건너면 한옥 마을이에요.')] },
+  { id: 'guide', name: tr('안내 로봇 또롱'), x: 9, z: 22, heading: Math.PI, look: 6, lines: [tr('어서 와요! 이 섬에는 프로젝트 건물 5곳이 있어요.'), tr('섬 지도 한 조각이 비었어요. 🧩 단추를 누르면 저랑 같이 채우러 가요!'), tr('길바닥에 반짝이는 엽전 30개가 숨어 있어요. 🪙'), tr('스쿠터 옆에서 E 를 누르면 탈 수 있어요. 🛴'), tr('남쪽 산책로 끝 돌다리를 건너면 한옥 마을이에요.')] },
   { id: 'tile', name: tr('타일 공장 반장'), x: -36, z: 31, heading: Math.PI / 2, look: 5, lines: [tr('타일 상자가 잔뜩 쌓였어요. 📦'), tr('옆의 노란 표시에서 E 를 누르면 배달 미션이 시작돼요.'), tr('언덕 위 전망대까지 90초! 스쿠터를 타면 금방이에요.')] },
   { id: 'qa', name: tr('검수 고양이 냥검'), x: 67, z: -31, heading: -Math.PI / 2, look: 3, lines: [tr('큰일이에요, 도형이 꼬였어요! 🧩'), tr('주황색으로 빙글빙글 도는 도형 5개를 찾아 주세요.'), tr('미니맵의 노란 길을 따라가면 가장 가까운 곳이 보여요.')] },
   { id: 'fisher', name: tr('낚시 할아버지'), x: 11, z: 388, heading: Math.PI / 2, look: 2, lines: [tr('허허, 이 돌다리를 건너면 한옥 마을이라네.'), tr('마을 뒷산에는 솟대가 있지. 새가 마을을 지켜 준다네.')] },

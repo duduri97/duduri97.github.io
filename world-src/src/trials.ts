@@ -1,12 +1,12 @@
 /**
- * Thirty-second tries inside three project buildings. Pure rules only; the drawing is in
+ * Thirty-second tries inside the five project buildings. Pure rules only; the drawing is in
  * trial-view.ts. Everything here mirrors something the real repository does: the numbers and the
  * pipe network are copied from there, not invented.
  */
 import { tr } from './lang';
 import type { LandmarkKey } from './island';
 
-export type TrialKey = Extract<LandmarkKey, 'qa' | 'sql' | 'twin'>;
+export type TrialKey = LandmarkKey;
 export interface Trial {
   key: TrialKey;
   emoji: string;
@@ -30,6 +30,14 @@ export const TRIALS: Trial[] = [
   {
     key: 'twin', emoji: '🔧', place: tr('관제센터'), title: tr('터진 관 막기'), brief: tr('물이 새는 관을 보고 잠글 밸브를 골라 보세요. 단수되는 집은 적을수록 좋아요.'), stamp: tr('누수\n차단'),
     real: tr('실제 데모에서는 관을 고르면 잠글 밸브와 단수되는 건물을 바로 계산해 보여줘요. 상수·가스·전력 세 가지 망이 있어요.'),
+  },
+  {
+    key: 'api', emoji: '🔥', place: tr('타일 공장'), title: tr('타일 굽기'), brief: tr('주문이 밀렸어요. 같은 타일은 묶어서 한 번만 구워 보세요.'), stamp: '32\n→ 1',
+    real: tr('실제 저장소의 부하 시험 값이에요. 같은 그림 타일 요청 32건이 동시에 와도 한 번만 그렸고, 벡터 타일은 512×512 PNG보다 응답 크기가 96.5% 작았어요(로컬 서버에서 측정).'),
+  },
+  {
+    key: 'map', emoji: '🏗️', place: tr('언덕 위 전망대'), title: tr('가장 높은 건물 찾기'), brief: tr('지도를 2D와 3D로 바꿔 가며 가장 높은 건물을 찾아 보세요.'), stamp: '2D\n↔ 3D',
+    real: tr('실제 뷰어도 2D(OpenLayers)와 3D(CesiumJS)를 오갈 때 보던 위치와 축척을 그대로 이어 줘요. 이 조각도 뷰어와 같은 가상 섬 데이터예요.'),
   },
 ];
 export const isTrial = (key: string): key is TrialKey => TRIALS.some((t) => t.key === key);
@@ -200,4 +208,47 @@ export function judgeValves(broken: string, closed: ReadonlySet<string>): { verd
   const best = supply(broken, need).homes;
   const verdict = now.wet.has(broken) ? 'leak' : now.homes > best ? 'wide' : [...need].some((v) => !closed.has(v)) ? 'back' : 'ok';
   return { verdict, homes: now.homes, best };
+}
+
+/* ------------------------------------------------ tile factory: bake once, send light */
+export interface TileKind {
+  name: string;
+  emoji: string;
+}
+export const TILES: TileKind[] = [
+  { name: tr('광장 타일'), emoji: '⛲' },
+  { name: tr('언덕 타일'), emoji: '⛰️' },
+  { name: tr('바닷가 타일'), emoji: '🏖️' },
+];
+/** Orders on the rail (indices into TILES): six people, three different tiles. */
+export const ORDERS = [0, 1, 0, 2, 0, 1];
+/** From the load test (docs/LOAD_TEST_REPORT.md): 32 requests at once for one tile not in the cache. */
+export const RUSH = 32;
+/** Average answer sizes there, in bytes: a 512×512 PNG and the vector tile (MVT). */
+export const PNG_BYTES = 26776;
+export const MVT_BYTES = 935;
+export const TIMES_LIGHTER = Math.round(PNG_BYTES / MVT_BYTES);
+
+export interface Oven {
+  /** Orders already handed over. */
+  served: ReadonlySet<number>;
+  /** Tiles lying on the shelf (the cache). */
+  shelf: ReadonlySet<number>;
+  bakes: number;
+}
+export const newOven = (): Oven => ({ served: new Set(), shelf: new Set(), bakes: 0 });
+export type Batch = 'empty' | 'mixed' | 'baked' | 'shelf';
+/** Hands over the chosen orders: one tile at a time; a tile already on the shelf is not baked again. */
+export function serve(oven: Oven, chosen: Iterable<number>): { oven: Oven; result: Batch; left: number } {
+  const picks = [...chosen].filter((i) => !oven.served.has(i));
+  const kinds = new Set(picks.map((i) => ORDERS[i]));
+  if (kinds.size !== 1) return { oven, result: kinds.size ? 'mixed' : 'empty', left: 0 };
+  const [kind] = kinds;
+  const ready = oven.shelf.has(kind);
+  const served = new Set([...oven.served, ...picks]);
+  return {
+    oven: { served, shelf: new Set([...oven.shelf, kind]), bakes: oven.bakes + (ready ? 0 : 1) },
+    result: ready ? 'shelf' : 'baked',
+    left: ORDERS.filter((k, i) => k === kind && !served.has(i)).length,
+  };
 }

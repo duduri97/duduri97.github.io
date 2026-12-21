@@ -1,12 +1,14 @@
 /**
- * The inside of a building: one dialog, three small tries. It owns its own markup and knows
+ * The inside of a building: one dialog, five small tries. It owns its own markup and knows
  * nothing about the 3D world; main.ts opens it and hears when it starts, is solved and closes.
  */
 import { T, tr } from './lang';
 import { LANDMARKS } from './island';
+import { LAYERS, tallest, type Piece } from './journey';
+import { pieceView } from './piece-view';
 import {
-  CARDS, FLOOR, INDEX_READS, NODES, PIPES, RUPTURES, SCAN_READS, SHAPES, TRIALS, checkShape, judgeValves, moveVertex, supply, turnPages,
-  type Pt, type Trial, type TrialKey,
+  CARDS, FLOOR, INDEX_READS, MVT_BYTES, NODES, ORDERS, PIPES, PNG_BYTES, RUPTURES, RUSH, SCAN_READS, SHAPES, TILES, TIMES_LIGHTER, TRIALS, checkShape,
+  judgeValves, moveVertex, newOven, serve, supply, turnPages, type Pt, type Trial, type TrialKey,
 } from './trials';
 
 export interface TrialHooks {
@@ -15,10 +17,30 @@ export interface TrialHooks {
   /** The visitor followed the link to the real project. */
   project(key: TrialKey): void;
   closed(): void;
+  /** After a solved try: something to show under the stamp, and what to do instead of going back. */
+  after(key: TrialKey): { body: HTMLElement; acts: RoomAct[] } | null;
+}
+export interface RoomAct {
+  label: string;
+  run(): void;
+  ghost?: boolean;
+}
+/** A page of the room that is not a try. */
+export interface Screen {
+  emoji: string;
+  label: string;
+  title: string;
+  brief: string;
+  body: HTMLElement[];
+  acts: RoomAct[];
 }
 export interface TrialRoom {
   open(key: TrialKey): void;
+  /** Shows a page: opens the room, or turns to it when the room is open already. */
+  show(screen: Screen): void;
+  close(): void;
   readonly current: TrialKey | null;
+  readonly busy: boolean;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -31,7 +53,7 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs, parent?:
   return e;
 }
 
-export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): TrialRoom {
+export function createTrialRoom(dialog: HTMLDialogElement, piece: Piece, calm: boolean, hooks: TrialHooks): TrialRoom {
   let current: Trial | null = null;
   dialog.innerHTML = `
     <div class="room-head"><span class="emoji" aria-hidden="true"></span><div><span class="d-label"></span><h2 id="room-title" tabindex="-1"></h2></div>
@@ -151,7 +173,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     const cells = Array.from({ length: total }, (_, i) => el('rect', { x: (i % COLS) * 16 + 1.5, y: Math.floor(i / COLS) * 16 + 1.5, width: 13, height: 13, rx: 2.5 }, svg));
     return { svg, fill: (n) => cells.forEach((c, i) => c.classList.toggle('read', i < n)) };
   }
-  function lane(title: string, total: number): { fill(n: number): void } {
+  function lane(title: string, total: number): { fill(n: number, note?: string): void } {
     const box = document.createElement('div');
     box.className = 'lane';
     box.innerHTML = `<div class="lane-top"><b>${title}</b><span class="n"></span></div>`;
@@ -159,9 +181,9 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     box.append(s.svg);
     stage.append(box);
     return {
-      fill(n) {
+      fill(n, note = T`${n}칸 읽음`) {
         s.fill(n);
-        box.querySelector('.n')!.textContent = T`${n}칸 읽음`;
+        box.querySelector('.n')!.textContent = note;
       },
     };
   }
@@ -298,6 +320,173 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     draw();
   }
 
+  /* ------------------------------------------------ tile factory */
+  function api(): void {
+    clear(T`손님 ${ORDERS.length}명이 타일을 주문했어요. 같은 타일 주문을 모두 고르고 구워 주세요.`);
+    let oven = newOven();
+    const picked = new Set<number>();
+    const rail = document.createElement('div');
+    rail.className = 'orders';
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', tr('타일 주문표'));
+    const count = document.createElement('p');
+    count.className = 'oven-count';
+    const tickets = ORDERS.map((kind, i) => {
+      const b = button('', () => {
+        if (!picked.delete(i)) picked.add(i);
+        draw();
+      }, 'order', rail);
+      b.innerHTML = `<small>${T`주문 ${i + 1}`}</small><i aria-hidden="true">${TILES[kind].emoji}</i><b>${TILES[kind].name}</b>`;
+      return b;
+    });
+    const bake = button(tr('🔥 굽기'), () => {
+      const r = serve(oven, picked);
+      if (r.result === 'mixed') return say(tr('서로 다른 타일은 한 번에 구울 수 없어요. 같은 타일만 골라 주세요.'), 'bad');
+      oven = r.oven;
+      picked.clear();
+      draw();
+      if (oven.served.size === ORDERS.length) return rush();
+      if (r.result === 'shelf') say(tr('선반에 있던 타일이라 굽지 않고 바로 꺼내 줬어요.'), 'ok');
+      else if (r.left) say(T`한 번 구웠어요. 같은 주문이 ${r.left}건 남았는데, 이제 선반에서 꺼내 줄 수 있어요.`);
+      else say(tr('한 번 굽고, 기다리던 사람 모두에게 나눠 줬어요.'), 'ok');
+      tickets.find((b) => !b.disabled)?.focus();
+    });
+    function draw(): void {
+      tickets.forEach((b, i) => {
+        const done = oven.served.has(i);
+        b.disabled = done;
+        b.classList.toggle('done', done);
+        b.setAttribute('aria-pressed', String(picked.has(i)));
+      });
+      bake.disabled = !picked.size;
+      count.textContent = T`나눠 준 타일 ${oven.served.size}장 · 구운 횟수 ${oven.bakes}번`;
+    }
+    stage.append(rail, count);
+    say(tr('같은 그림의 주문표를 눌러 모아 보세요.'));
+    draw();
+
+    function rush(): void {
+      clear(T`이번에는 같은 타일 주문이 한꺼번에 ${RUSH}건! 아직 구워 둔 것이 없어요.`);
+      const crowd = document.createElement('div');
+      crowd.className = 'crowd';
+      crowd.setAttribute('aria-hidden', 'true');
+      crowd.innerHTML = Array.from({ length: RUSH }, () => '<span>🙋</span>').join('');
+      stage.append(crowd);
+      say(T`${ORDERS.length}건을 ${oven.bakes}번만 구웠어요! 이번에도 묶어서 구워 볼까요?`, 'ok');
+      button(T`🔥 ${RUSH}건을 묶어 한 번 굽기`, () => {
+        crowd.querySelectorAll('span').forEach((e, i) => {
+          e.textContent = '⛲';
+          e.className = 'fed';
+          e.style.animationDelay = `${i * 12}ms`;
+        });
+        acts.replaceChildren();
+        say(T`첫 주문을 굽는 동안 나머지 ${RUSH - 1}건은 기다렸다가 같은 타일을 받았어요.`, 'ok');
+        button(tr('이제 보내기 →'), pack).focus();
+      }).focus();
+    }
+    function pack(): void {
+      clear(tr('구운 타일을 어떻게 보낼까요? 더 가벼운 쪽을 골라 보세요.'));
+      say('');
+      const row = document.createElement('div');
+      row.className = 'cards two';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', tr('보내는 방법 고르기'));
+      const light = Math.round(PNG_BYTES / TIMES_LIGHTER);
+      const weigh = () => {
+        row.remove();
+        for (const [name, bytes] of [[tr('그림 타일 (PNG 512×512)'), PNG_BYTES], [tr('벡터 타일 (MVT)'), MVT_BYTES]] as const) {
+          const cells = Math.max(1, Math.round(bytes / light));
+          const l = lane(name, cells);
+          l.fill(cells, T`${bytes.toLocaleString('en-US')}바이트`);
+        }
+      };
+      const choice = (title: string, code: string, note: string, right: boolean) => {
+        const b = button('', () => {
+          if (!right) {
+            b.classList.add('wrong');
+            return say(tr('그림 타일도 많이 쓰는 방법이에요. 하지만 그림 전체를 보내서 더 무거워요.'), 'bad');
+          }
+          weigh();
+          say(T`받는 쪽이 모양을 직접 그려서 보내는 양이 약 ${TIMES_LIGHTER}분의 1이에요.`, 'ok');
+          button(tr('결과 보기'), () => finish(T`주문 ${RUSH}건을 한 번 굽고, 가볍게 보냈어요!`)).focus();
+        }, 'index-card', row);
+        b.innerHTML = `<small>${code}</small><b>${title}</b><span>${note}</span>`;
+      };
+      choice(tr('그림 타일'), 'PNG', tr('다 그린 그림을 보내요'), false);
+      choice(tr('벡터 타일'), 'MVT', tr('모양과 좌표만 보내요'), true);
+      stage.append(row);
+      (row.firstElementChild as HTMLElement).focus();
+    }
+  }
+
+  /* ------------------------------------------------ lookout */
+  function map(): void {
+    clear(tr('이 동네에서 가장 높은 건물을 찾아 눌러 주세요.'));
+    const goal = tallest(piece);
+    const v = pieceView(piece, innerWidth < 620, tr('섬 지도의 한 조각'));
+    v.setLayers(LAYERS);
+    let three = false;
+    let picked: number | null = null;
+    let found = false;
+    const names = () =>
+      v.shapes.forEach((g, i) => {
+        const b = piece.buildings[i];
+        if (b.inside) g.setAttribute('aria-label', three ? T`건물 ${i + 1}, ${b.floors}층` : T`건물 ${i + 1}`);
+      });
+    const choose = (i: number) => {
+      if (found) return;
+      picked = i;
+      const right = three && i === goal;
+      v.mark(i, right);
+      if (!three) return say(tr('위에서 보면 모두 납작해서 높이를 알 수 없어요. 3D로 바꿔 보세요.'), 'bad');
+      if (!right) return say(T`${piece.buildings[i].floors}층이에요. 더 높은 건물이 있어요.`, 'bad');
+      found = true;
+      say(T`찾았어요! ${piece.buildings[i].floors}층이에요. 이제 2D로 돌아가 같은 자리에 있는지 보세요.`, 'ok');
+      turn.focus();
+    };
+    v.shapes.forEach((g, i) => {
+      if (!piece.buildings[i].inside) return;
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'button');
+      g.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        choose(i);
+      });
+    });
+    v.svg.addEventListener('click', (e) => {
+      const i = v.pick(e.clientX, e.clientY);
+      if (i !== null) choose(i);
+    });
+    let run = 0;
+    const turn = button(tr('🏙️ 3D로 보기'), () => {
+      three = !three;
+      turn.textContent = three ? tr('🗺️ 2D로 보기') : tr('🏙️ 3D로 보기');
+      names();
+      const from = v.tilt;
+      const to = three ? 1 : 0;
+      const me = ++run;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        if (me !== run || !v.svg.isConnected) return;
+        const k = calm ? 1 : Math.min(1, Math.max(0, now - t0) / 600);
+        v.setTilt(from + (to - from) * k * k * (3 - 2 * k));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      step(t0);
+      if (found && !three) {
+        say(tr('보던 자리 그대로예요. 표시한 건물이 같은 곳에 있어요.'), 'ok');
+        turn.remove();
+        button(tr('결과 보기'), () => finish(tr('3D로 높이를 보고, 2D에서 같은 자리를 확인했어요!'))).focus();
+      } else if (three && picked === null) say(tr('이제 높이가 보여요. 가장 높은 건물을 눌러 보세요.'));
+      else if (three) say(tr('고른 건물은 그 자리에 있어요. 이것이 가장 높을까요? 가장 높은 건물을 눌러 보세요.'));
+      else say(tr('지금은 2D예요. 건물을 누르거나 3D로 바꿔 보세요.'));
+    });
+    names();
+    stage.append(v.svg);
+    say(tr('지금은 2D예요. 건물을 누르거나 3D로 바꿔 보세요.'));
+  }
+
   /* ------------------------------------------------ the end: stamp and the real thing */
   function finish(line: string): void {
     const t = current!;
@@ -319,14 +508,29 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     a.textContent = l.href.includes('duduri97.github.io') ? tr('진짜 데모 열기 ↗') : tr('진짜 저장소 열기 ↗');
     a.addEventListener('click', () => hooks.project(t.key));
     acts.append(a);
+    hooks.solved(t.key);
+    const more = hooks.after(t.key);
+    if (more) {
+      // The story goes on: its next step comes first, the project link stays beside it.
+      stage.append(more.body);
+      a.className = 'btn-ghost';
+      const [first] = more.acts.map(actButton);
+      acts.append(a);
+      return first.focus();
+    }
     button(tr('다시 해 보기'), () => begin(t), 'btn-ghost');
     button(tr('섬으로 돌아가기'), () => dialog.close(), 'btn-ghost');
     a.focus();
-    hooks.solved(t.key);
+  }
+  const actButton = (x: RoomAct) => button(x.label, x.run, x.ghost ? 'btn-ghost' : 'btn-primary');
+  function head(emoji: string, label: string, title: string): void {
+    q<HTMLElement>('.emoji').textContent = emoji;
+    q<HTMLElement>('.d-label').textContent = label;
+    q<HTMLElement>('h2').textContent = title;
   }
 
   function begin(t: Trial): void {
-    ({ qa, sql, twin })[t.key]();
+    ({ qa, sql, twin, api, map })[t.key]();
   }
   q('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
@@ -340,13 +544,26 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     open(key) {
       if (current) return;
       current = TRIALS.find((t) => t.key === key)!;
-      q<HTMLElement>('.emoji').textContent = current.emoji;
-      q<HTMLElement>('.d-label').textContent = T`${current.place} · 30초 체험`;
-      q<HTMLElement>('h2').textContent = current.title;
+      head(current.emoji, T`${current.place} · 30초 체험`, current.title);
       begin(current);
-      dialog.showModal();
+      if (!dialog.open) dialog.showModal();
       q<HTMLElement>('h2').focus();
       hooks.started(key);
+    },
+    show(screen) {
+      current = null;
+      head(screen.emoji, screen.label, screen.title);
+      clear(screen.brief);
+      say('');
+      stage.append(...screen.body);
+      const [first] = screen.acts.map(actButton);
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+      first?.focus({ preventScroll: true });
+    },
+    close: () => dialog.close(),
+    get busy() {
+      return dialog.open;
     },
     get current() {
       return current?.key ?? null;

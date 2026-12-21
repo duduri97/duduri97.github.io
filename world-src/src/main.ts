@@ -35,6 +35,8 @@ import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
 import { createTrialRoom } from './trial-view';
+import { PIECE, STOPS, cutPiece, journeyDone, readJourney } from './journey';
+import { againScreen, endScreen, layerPart, noticeScreen, type JourneyTravel } from './journey-view';
 import { createPhotoRoom, photoSize } from './photo';
 
 type Mode = 'tour' | 'story';
@@ -79,6 +81,8 @@ declare global {
       crane(): { off: number; good: boolean };
       /** Sacks set on the scale. */
       sacks(): number;
+      /** The story of the blank map: the stop to do next, or null when it is not being played. */
+      journey(): number | null;
       /** Thirty-second tries: the one open now, and the ones solved. */
       trial(): TrialKey | null;
       trialsDone(): TrialKey[];
@@ -192,6 +196,10 @@ function start(): void {
   const visited = new Set<LandmarkKey>(load<LandmarkKey[]>(STORE, []));
   const TRIAL_KEY = 'duduri97-world-trials';
   const trialsDone = new Set<LandmarkKey>(load<LandmarkKey[]>(TRIAL_KEY, []).filter(isTrial));
+  /** "빈 지도를 채워라": how far it got, and whether it is being played now. */
+  const JOURNEY_KEY = 'duduri97-world-journey';
+  let journey = readJourney(load<unknown>(JOURNEY_KEY, null));
+  let journeyOn = false;
   let celebrated = visited.size >= LANDMARKS.length;
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
@@ -403,6 +411,7 @@ function start(): void {
     return el;
   });
   let talking: { npc: Npc; line: number } | null = null;
+  const ROBOT = NPCS.findIndex((n) => n.id === 'guide');
 
   /* --------------------------------------------------------- scooters */
   let scooters: Scooter[] = SCOOTER_SPOTS.map(([x, z, h], i) => createScooter(i, x, z, h));
@@ -443,6 +452,9 @@ function start(): void {
         `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? tr('🏅 체험') : visited.has(l.key) ? tr('봤어요') : tr('가기 →')}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
+    const jb = $('journey-btn');
+    jb.hidden = mode === 'story' || journeyOn || !!mission;
+    $('journey-go').textContent = journey.step > 0 ? T`이어서 ${journey.step + 1}/${STOPS.length}` : journey.finished ? tr('✓ 다시 하기') : tr('시작 →');
     $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
     if (mode === 'story') {
       $('side-title').textContent = tr('📖 이야기 여정');
@@ -492,6 +504,7 @@ function start(): void {
     if (m === mode) return;
     if (mission) endMission();
     if (story) endStory(false);
+    if (journeyOn) pauseJourney();
     mode = m;
     useColliders();
     save(MODE_KEY, m);
@@ -579,11 +592,12 @@ function start(): void {
     const isDemo = l.href.includes('duduri97.github.io');
     const trial = TRIALS.find((t) => t.key === l.key);
     // The try comes first until it is solved; after that the real project does.
-    const tryFirst = trial && !trialsDone.has(l.key);
-    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${trial.emoji} ${tryFirst ? tr('30초 체험') : tr('30초 체험 다시')}</button>` : '';
+    const here = journeyStop()?.key === l.key;
+    const tryFirst = trial && (here || !trialsDone.has(l.key));
+    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${here ? journeyLabel() : `${trial.emoji} ${tryFirst ? tr('30초 체험') : tr('30초 체험 다시')}`}</button>` : '';
     card.innerHTML = `
       <div class="card-top"><span class="emoji" aria-hidden="true">${l.emoji}</span><div><span class="d-label">${l.no} · ${l.place}</span><h2>${l.name}</h2></div></div>
-      <p>${l.line}</p>
+      <p>${here ? journeyStop()!.why : l.line}</p>
       <span class="stat">${l.stat}</span>
       <div class="actions">
         ${tryFirst ? tryButton : ''}
@@ -615,33 +629,139 @@ function start(): void {
   });
 
   /* ------------------------------------------- thirty-second tries */
-  const room = createTrialRoom($<HTMLDialogElement>('room'), {
+  const piece = cutPiece(island);
+  const room = createTrialRoom($<HTMLDialogElement>('room'), piece, reduceMotion, {
     started: (key) => track('world_try_started', key),
     solved: (key) => {
       track('world_try_completed', key);
       trialsDone.add(key);
       save(TRIAL_KEY, [...trialsDone]);
+      // Before the page is drawn: it shows the map as it is with this building done.
+      afterSolved = journeyStop()?.key === key;
+      if (afterSolved) stepJourney(key);
       renderQuest();
     },
+    after: () => (afterSolved ? layerPart(piece, journey.step, travel, endJourney) : null),
     project: (key) => track('world_project_opened', key),
     closed: () => {
+      if (journeyOn && journey.step >= STOPS.length) closeJourney();
       if (current) showCard(current);
       canvas.focus();
-      if (trialsDone.size === TRIALS.length && !load<number>(TRIAL_KEY + '-all', 0)) {
-        save(TRIAL_KEY + '-all', 1);
-        toast(tr('🏅 체험 세 곳을 모두 풀었어요! 고마워요.'), 5000);
+      // The number of tries is kept, so people who had solved the first three hear it again at five.
+      if (trialsDone.size === TRIALS.length && load<number>(TRIAL_KEY + '-all', 0) !== TRIALS.length) {
+        save(TRIAL_KEY + '-all', TRIALS.length);
+        toast(tr('🏅 체험 다섯 곳을 모두 풀었어요! 고마워요.'), 5000);
       }
     },
   });
   /** The world stands still while a try is open: no walking, no clock, no drawing. */
   function openTrial(key: string): void {
-    if (!isTrial(key) || room.current) return;
+    if (!isTrial(key) || room.busy) return;
     keys.clear();
     joy.x = joy.y = 0;
     target = null;
     route = [];
-    room.open(key);
+    if (journeyStop()?.key !== key) return room.open(key);
+    if (journey.step === 0) {
+      stepJourney(key);
+      return room.show(noticeScreen(piece, travel));
+    }
+    if (!trialsDone.has(key)) return room.open(key);
+    // Solved on an earlier visit: take the layer straight away, or play it again.
+    room.show(
+      againScreen(key, journeyStop()!.why, [
+        {
+          label: tr('🧩 조각 받고 계속하기'),
+          run: () => {
+            const { emoji, title, place } = TRIALS.find((t) => t.key === key)!;
+            stepJourney(key);
+            const part = layerPart(piece, journey.step, travel, endJourney);
+            room.show({ emoji, label: place, title, brief: '', body: [part.body], acts: part.acts });
+          },
+        },
+        { label: tr('다시 해 보기'), run: () => room.open(key), ghost: true },
+      ]),
+    );
   }
+
+  /* ------------------------------------------ the blank map, five buildings */
+  let afterSolved = false;
+  const journeyStop = () => (journeyOn && !mission && !story ? (STOPS[journey.step] ?? null) : null);
+  const journeyLabel = () => (journey.step === 0 ? tr('🧩 지도 펴 보기') : T`🧩 ${journey.step + 1}/${STOPS.length} 이어 하기`);
+  /** Where the pin and the yellow line lead, until the walker is there. */
+  function journeyTarget(): [number, number] | null {
+    const s = journeyStop();
+    return s && current?.key !== s.key ? LANDMARKS.find((l) => l.key === s.key)!.door : null;
+  }
+  const travel: JourneyTravel = {
+    ride: () => {
+      room.close();
+      hopTo(STOPS[journey.step].key);
+    },
+    walk: () => {
+      room.close();
+      goTo(STOPS[journey.step].key);
+    },
+  };
+  /** Straight to a building's door, behind a short flash. */
+  function hopTo(key: LandmarkKey): void {
+    if (!reduceMotion) {
+      const flash = $('flash');
+      flash.hidden = false;
+      window.setTimeout(() => (flash.hidden = true), 350);
+    }
+    warpTo(key);
+    destination = null;
+    // The robot lands beside the walker, not between them and the view.
+    const [x, z] = [player.x + Math.cos(yaw) * 2.2, player.z - Math.sin(yaw) * 2.2];
+    npcViews[ROBOT].position.set(x, heightAt(x, z), z);
+    canvas.focus();
+  }
+  function warpTo(key: LandmarkKey): void {
+    const l = LANDMARKS.find((m) => m.key === key)!;
+    if (riding !== null) dismount();
+    player = createPlayer(l.door[0], l.door[1]);
+    target = null;
+    route = [];
+    yaw = Math.atan2(l.door[0] - l.x, l.door[1] - l.z);
+  }
+  function beginJourney(): void {
+    if (journeyOn || mission || story || mode !== 'tour') return;
+    endGuide(false);
+    if (talking) closeTalk();
+    if (journey.step === 0) track('world_story_started', 'atlas');
+    journeyOn = true;
+    $('quest').classList.remove('open');
+    hopTo(STOPS[journey.step].key);
+    if (current) showCard(current);
+    banner('story', tr('프로젝트 이야기'), tr('🧩 빈 지도를 채워라'), tr('또롱이와 함께 다섯 건물을 돌며 지도 한 조각을 완성해요.'));
+    renderQuest();
+    renderRun();
+  }
+  /** Leaves the story where it is; the button in the panel picks it up again. */
+  function pauseJourney(): void {
+    journeyOn = false;
+    npcViews[ROBOT].position.set(NPCS[ROBOT].x, heightAt(NPCS[ROBOT].x, NPCS[ROBOT].z), NPCS[ROBOT].z);
+    renderQuest();
+    renderRun();
+    if (current) showCard(current);
+  }
+  function stepJourney(key: LandmarkKey): void {
+    journey = journeyDone(journey, key);
+    // A whole map is kept as "done, from the start again".
+    save(JOURNEY_KEY, { ...journey, step: journey.step % STOPS.length });
+    if (journey.step === STOPS.length) track('world_story_completed', 'atlas');
+    renderRun();
+  }
+  function endJourney(): void {
+    room.show(endScreen(piece, (k) => track('world_project_opened', k), () => room.close()));
+  }
+  function closeJourney(): void {
+    journey = { step: 0, finished: true };
+    pauseJourney();
+    toast(tr('🧩 지도를 완성했어요! 이제 자유롭게 둘러보세요.'), 4000);
+  }
+  $('journey-btn').addEventListener('click', beginJourney);
 
   /* ----------------------------------------------------------- photos */
   /** Until when the walker holds still and waves at the camera; the picture is taken then. */
@@ -656,7 +776,7 @@ function start(): void {
     failed: () => toast(tr('사진을 만들지 못했어요. 다시 찍어 주세요.'), 2600),
   });
   function startPhoto(): void {
-    if (!$('intro').hidden || room.current || photoRoom.open || posing !== null) return;
+    if (!$('intro').hidden || room.busy || photoRoom.open || posing !== null) return;
     keys.clear();
     joy.x = joy.y = 0;
     target = null;
@@ -714,7 +834,7 @@ function start(): void {
     if (!guide || $('intro').hidden === false) return;
     const step = updateGuide(guide, mode, { x: player.x, z: player.z, yaw, nearBuilding: !!current, riding: riding !== null, inStory: !!story });
     if (!step) return endGuide(true);
-    const show = !mission && !story;
+    const show = !mission && !story && !journeyOn;
     if (step !== guideStep || $('guide').hidden === show) {
       guideStep = step;
       const all = GUIDE_STEPS[mode];
@@ -725,7 +845,7 @@ function start(): void {
   }
   /** Where the yellow pin and line point during the guide. */
   function guideTarget(): [number, number] | null {
-    if (!guide || mission || story) return null;
+    if (!guide || mission || story || journeyOn) return null;
     if (guideStep === 'building') return guide.building?.door ?? null;
     if (guideStep !== 'scooter') return null;
     const s = [...scooters].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
@@ -791,9 +911,11 @@ function start(): void {
     }
     if (riding === null) {
       const n = npcInReach(player.x, player.z);
-      if (n) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
+      // The guide robot walks along during its story, so nobody stands at its place.
+      if (n && !(journeyOn && n === NPCS[ROBOT])) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
       if (current && !story && !mission && isTrial(current.key)) {
         const { key } = current;
+        if (journeyStop()?.key === key) return { label: journeyLabel(), run: () => openTrial(key) };
         return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
       const s = nearestScooter(scooters, player.x, player.z);
@@ -838,6 +960,7 @@ function start(): void {
   /* ----------------------------------------------------------- missions */
   function beginMission(key: MissionKey): void {
     const def = MISSIONS.find((m) => m.key === key)!;
+    if (journeyOn) pauseJourney();
     mission = startMission(key, playTime);
     destination = null;
     target = null;
@@ -864,7 +987,9 @@ function start(): void {
   }
   function renderRun(): void {
     const box = $('run');
-    box.classList.toggle('story', !!story);
+    const stop = journeyStop();
+    box.classList.toggle('story', !!story || !!stop);
+    box.classList.toggle('journey', !!stop);
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
@@ -873,6 +998,17 @@ function start(): void {
       $('run-stop').addEventListener('click', () => {
         toast(tr('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.'), 2200);
         endStory(false);
+        canvas.focus();
+      });
+      return;
+    }
+    if (stop) {
+      const l = LANDMARKS.find((m) => m.key === stop.key)!;
+      box.hidden = false;
+      box.innerHTML = `<span>${tr('🧩 빈 지도를 채워라')}</span><span class="p">${l.emoji} ${l.place} · ${stop.hint}</span><span class="t">${journey.step + 1}/${STOPS.length}</span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
+      $('run-stop').addEventListener('click', () => {
+        toast(tr('이야기를 멈췄어요. 왼쪽 위 단추로 이어서 할 수 있어요.'), 2200);
+        pauseJourney();
         canvas.focus();
       });
       return;
@@ -1553,7 +1689,7 @@ function start(): void {
     KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyQ: 'q', KeyZ: 'q', KeyC: 'c',
   };
   addEventListener('keydown', (e) => {
-    if ($('intro').hidden === false || room.current || photoRoom.open || posing !== null) return;
+    if ($('intro').hidden === false || room.busy || photoRoom.open || posing !== null) return;
     if ((e.target as HTMLElement).closest('input, textarea, summary, a, button') && e.code !== 'Escape') {
       if (e.code === 'Space' || e.code === 'Enter') return;
     }
@@ -1805,7 +1941,7 @@ function start(): void {
       if (target) return { pts: [target, ...route], label: destination.label };
       return { pts: waypointsTo(destination.x, destination.z), label: destination.label };
     }
-    const g = guideTarget();
+    const g = journeyTarget() ?? guideTarget();
     return g && { pts: waypointsTo(g[0], g[1]), label: '' };
   }
 
@@ -1824,6 +1960,16 @@ function start(): void {
     mctx.fillText('🌟', W / 2, W * 0.44);
     mctx.font = `bold ${Math.round(W * 0.075)}px sans-serif`;
     mctx.fillText(tr('별을 보고 걸어요'), W / 2, W * 0.7);
+  }
+  /** The neighbourhood missing from the map until the story puts it back. */
+  function drawGap(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+    g.fillStyle = '#fafaf9';
+    g.fillRect(x, y, size, size);
+    g.lineWidth = size * 0.05;
+    g.strokeStyle = '#ea580c';
+    g.setLineDash([size * 0.12, size * 0.08]);
+    g.strokeRect(x, y, size, size);
+    g.setLineDash([]);
   }
   function drawMinimap(): void {
     $('map-n').hidden = byStar();
@@ -1853,6 +1999,7 @@ function start(): void {
     mctx.scale(k / MAP_S, k / MAP_S);
     mctx.translate(-(player.x - MAP_X0) * MAP_S, -(player.z - MAP_Z0) * MAP_S);
     mctx.drawImage(mapImg, 0, 0);
+    if (journeyOn) drawGap(mctx, (PIECE.x - MAP_X0) * MAP_S, (PIECE.z - MAP_Z0) * MAP_S, PIECE.size * MAP_S);
     mctx.restore();
     // Route line.
     const line = routeLine();
@@ -1960,6 +2107,7 @@ function start(): void {
   const toBig = (x: number, z: number): [number, number] => [(x - MAP_X0) * BIG_K, (z - MAP_Z0) * BIG_K];
   function drawBigMap(): void {
     bctx.drawImage(mapImg, 0, 0, big.width, big.height);
+    if (journeyOn) drawGap(bctx, ...toBig(PIECE.x, PIECE.z), PIECE.size * BIG_K);
     bctx.font = '700 16px Pretendard, sans-serif';
     bctx.textAlign = 'center';
     bctx.fillStyle = 'rgba(24, 24, 27, 0.75)';
@@ -2071,7 +2219,7 @@ function start(): void {
   addEventListener('resize', () => {
     resize();
     // Resizing wipes the canvas, and nothing redraws it while a try is open.
-    if (room.current || photoRoom.open) renderer.render(scene, camera);
+    if (room.busy || photoRoom.open) renderer.render(scene, camera);
   });
   resize();
 
@@ -2136,7 +2284,7 @@ function start(): void {
   let lastPrompt = '';
   function frame(): void {
     const rawDt = clock.getDelta();
-    if (room.current || photoRoom.open) {
+    if (room.busy || photoRoom.open) {
       requestAnimationFrame(frame);
       return;
     }
@@ -2232,6 +2380,20 @@ function start(): void {
     // Villagers: idle, and turn to face whoever talks to them.
     NPCS.forEach((n, i) => {
       const c = npcViews[i];
+      if (journeyOn && i === ROBOT) {
+        // Keeps to the walker's side, so it never stands between them and the view.
+        const [ox, oz] = [c.position.x, c.position.z];
+        const [sx, sz] = [player.x + Math.cos(yaw) * 2.2, player.z - Math.sin(yaw) * 2.2];
+        const gap = Math.hypot(sx - ox, sz - oz);
+        const k = gap > 15 ? 1 : gap < 0.4 ? 0 : 1 - Math.exp(-dt * 5);
+        const [x, z] = [ox + (sx - ox) * k, oz + (sz - oz) * k];
+        const moved = Math.hypot(x - ox, z - oz);
+        c.position.set(x, heightAt(x, z), z);
+        const face = moved > 1e-3 && moved < 5 ? Math.atan2(x - ox, z - oz) : Math.atan2(player.x - x, player.z - z);
+        c.rotation.y += Math.atan2(Math.sin(face - c.rotation.y), Math.cos(face - c.rotation.y)) * Math.min(1, dt * 8);
+        c.animate(t, { speed: moved > 1e-3 && moved < 5 ? moved / Math.max(dt, 1e-3) : 0, grounded: true, emote: 0, riding: false, landed: 9 });
+        return;
+      }
       const near = Math.hypot(player.x - n.x, player.z - n.z) < 6;
       const want = near ? Math.atan2(player.x - n.x, player.z - n.z) : n.heading;
       const d = Math.atan2(Math.sin(want - c.rotation.y), Math.cos(want - c.rotation.y));
@@ -2266,7 +2428,7 @@ function start(): void {
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
-    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? guideTarget());
+    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? journeyTarget() ?? guideTarget());
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
 
     // Story scenes.
@@ -2370,7 +2532,7 @@ function start(): void {
       $('region').textContent = tr(reg);
       if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스' || reg === '바닷길')) {
         regionShownAt = playTime;
-        if (!mission && !story) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
+        if (!mission && !story && !journeyOn) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
         else if (reg === '바닷길') banner('region', 'AREA', tr('🌊 바닷길'), tr('양옆으로 바닷물이 벽처럼 섰어요'));
       }
     }
@@ -2398,7 +2560,7 @@ function start(): void {
       if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
     });
     NPCS.forEach((n, i) => {
-      const close = Math.hypot(player.x - n.x, player.z - n.z) < 16;
+      const close = Math.hypot(player.x - n.x, player.z - n.z) < 16 && !(journeyOn && i === ROBOT);
       const p = close ? project(n.x, heightAt(n.x, n.z) + 3, n.z, 60) : null;
       const el = npcLabels[i];
       el.style.display = p && talking?.npc !== n ? '' : 'none';
@@ -2421,15 +2583,7 @@ function start(): void {
     nearby: () => current?.key ?? null,
     visited: () => [...visited],
     go: goTo,
-    warp: (key) => {
-      const l = LANDMARKS.find((m) => m.key === key);
-      if (!l) return;
-      if (riding !== null) dismount();
-      player = createPlayer(l.door[0], l.door[1]);
-      target = null;
-      route = [];
-      yaw = Math.atan2(l.door[0] - l.x, l.door[1] - l.z);
-    },
+    warp: warpTo,
     warpTo: (x, z) => {
       if (riding !== null) dismount();
       player = createPlayer(x, z);
@@ -2466,6 +2620,7 @@ function start(): void {
     crane: () => ({ off: craneOff(), good: playTime >= craneReady && craneGood() }),
     sacks: () => sacks,
     starlight: () => (search?.shown ?? 0) > 0,
+    journey: () => (journeyOn ? journey.step : null),
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
   };

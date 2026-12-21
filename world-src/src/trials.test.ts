@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { LANDMARKS } from './island';
 import {
-  CARDS, INDEX_READS, PIPES, READS_PER_TURN, RUPTURES, SCAN_READS, SHAPES, TRIALS, checkShape, isTrial, judgeValves, moveVertex, supply,
+  CARDS, INDEX_READS, MVT_BYTES, ORDERS, PIPES, PNG_BYTES, READS_PER_TURN, RUPTURES, SCAN_READS, SHAPES, TILES, TIMES_LIGHTER, TRIALS, checkShape, isTrial, judgeValves, moveVertex, newOven, serve, supply,
   turnPages, valvesFor, type Pt,
 } from './trials';
 
 describe('trials', () => {
-  it('belong to three of the project buildings', () => {
-    expect(TRIALS.map((t) => t.key)).toEqual(['qa', 'sql', 'twin']);
+  it('belong to the project buildings, one each', () => {
+    expect(TRIALS.map((t) => t.key).sort()).toEqual(LANDMARKS.map((l) => l.key).sort());
     for (const t of TRIALS) expect(LANDMARKS.some((l) => l.key === t.key && l.place === t.place)).toBe(true);
     expect(isTrial('qa')).toBe(true);
-    expect(isTrial('map')).toBe(false);
+    expect(isTrial('nowhere')).toBe(false);
   });
 });
 
@@ -100,5 +100,38 @@ describe('burst pipe (control centre)', () => {
   it('asks about pipes with different answers', () => {
     for (const r of RUPTURES) expect(judgeValves(r.pipe, valvesFor(r.pipe)).verdict).toBe('ok');
     expect(new Set(RUPTURES.map((r) => [...valvesFor(r.pipe)].sort().join())).size).toBe(RUPTURES.length);
+  });
+});
+
+describe('baking tiles (tile factory)', () => {
+  const of = (kind: number) => ORDERS.flatMap((k, i) => (k === kind ? [i] : []));
+  it('bakes once for all who want the same tile', () => {
+    let oven = newOven();
+    TILES.forEach((_, k) => {
+      const r = serve(oven, of(k));
+      expect(r).toMatchObject({ result: 'baked', left: 0 });
+      oven = r.oven;
+    });
+    expect(oven.bakes).toBe(TILES.length);
+    expect(oven.served.size).toBe(ORDERS.length);
+    expect(ORDERS.length).toBeGreaterThan(TILES.length);
+  });
+  it('takes a tile already baked from the shelf', () => {
+    const [first, ...rest] = of(0);
+    const one = serve(newOven(), [first]);
+    expect(one).toMatchObject({ result: 'baked', left: rest.length });
+    const two = serve(one.oven, rest);
+    expect(two).toMatchObject({ result: 'shelf', left: 0 });
+    expect(two.oven.bakes).toBe(1);
+  });
+  it('does nothing for different tiles, no order, or one already served', () => {
+    const oven = serve(newOven(), of(0)).oven;
+    expect(serve(oven, [of(1)[0], of(2)[0]])).toMatchObject({ result: 'mixed', oven });
+    expect(serve(oven, [])).toMatchObject({ result: 'empty', oven });
+    expect(serve(oven, of(0))).toMatchObject({ result: 'empty', oven });
+  });
+  it('uses the sizes of the load test: 96.5% smaller, about 29 times', () => {
+    expect(((1 - MVT_BYTES / PNG_BYTES) * 100).toFixed(1)).toBe('96.5');
+    expect(TIMES_LIGHTER).toBe(29);
   });
 });

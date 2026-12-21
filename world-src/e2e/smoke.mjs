@@ -657,6 +657,83 @@ try {
   await en.close();
   console.log('OK: English world, postcard saved, back to Korean');
 
+  // 빈 지도를 채워라: the story through the five buildings. Two of them were solved on an earlier
+  // visit (their layer is there for the taking); the tile factory and the lookout are played here.
+  const jp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+  watch(jp);
+  await jp.addInitScript(() => {
+    if (!localStorage.getItem('duduri97-world-trials')) localStorage.setItem('duduri97-world-trials', '["qa","sql","twin"]');
+  });
+  const jEnter = async () => {
+    await jp.goto(BASE);
+    await jp.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+    await jp.click('#enter');
+  };
+  const jStep = (n) => jp.waitForFunction((k) => window.__world.journey() === k, n, { timeout: 60_000 });
+  const jNear = (key) => jp.waitForFunction((k) => window.__world.nearby() === k && !!document.querySelector('#card [data-try]'), key, { timeout: 60_000 });
+  const jAct = (i = 0) => jp.locator('#room .room-acts > *').nth(i).click();
+  await jEnter();
+  await jp.click('#journey-btn');
+  await jStep(0);
+  await jNear('map');
+  await jp.click('#card [data-try]');
+  await jStep(1);
+  for (const [i, key] of [[1, 'qa'], [2, 'sql']]) {
+    await jAct(); // straight to the next building
+    await jNear(key);
+    await jp.click('#card [data-try]');
+    await jAct(); // solved before: take the layer
+    await jStep(i + 1);
+  }
+  // Closed and opened again, it goes on from the same building.
+  await jEnter();
+  if ((await jp.textContent('#journey-go')) !== '이어서 4/6') fail('the story of the map lost its place');
+  await jp.click('#journey-btn');
+  await jStep(3);
+  await jNear('api');
+  await jp.click('#card [data-try]');
+  const order = jp.locator('#room .order');
+  await order.nth(0).click();
+  await order.nth(1).click();
+  await jAct();
+  if ((await order.nth(0).isDisabled()) || !(await jp.textContent('#room .oven-count')).includes('구운 횟수 0번')) fail('different tiles were baked together');
+  await order.nth(1).click();
+  for (const same of [[2, 4], [1, 5], [3]]) {
+    for (const i of same) await order.nth(i).click();
+    await jAct();
+  }
+  await jAct(); // 32 at once, one bake
+  await jAct();
+  await jp.locator('#room .index-card').nth(1).click();
+  await jAct();
+  await jStep(4);
+  await jAct();
+  await jNear('twin');
+  await jp.click('#card [data-try]');
+  await jAct();
+  await jStep(5);
+  await jAct();
+  await jNear('map');
+  await jp.click('#card [data-try]');
+  const own = jp.locator('#room .piece .b.own');
+  await own.first().focus();
+  await jp.keyboard.press('Enter');
+  if (!(await jp.textContent('#room .room-say')).includes('납작')) fail('a height was given away in 2D');
+  await jAct();
+  const floors = await own.evaluateAll((l) => l.map((g) => Number(g.getAttribute('aria-label').match(/(\d+)층/)[1])));
+  await own.nth(floors.indexOf(Math.max(...floors))).focus();
+  await jp.keyboard.press('Enter');
+  await jAct(); // back to 2D
+  await jAct(); // result
+  if ((await jp.evaluate(() => window.__world.trialsDone().length)) !== 5) fail('the two new tries are not remembered');
+  await jAct(); // the finished map
+  if ((await jp.locator('#room .deeds a').count()) !== 5) fail('the last page does not link all five projects');
+  await jAct();
+  await jp.waitForFunction(() => window.__world.journey() === null && window.__world.trial() === null);
+  if ((await jp.textContent('#journey-go')) !== '✓ 다시 하기') fail('the finished map is not remembered');
+  await jp.close();
+  console.log('PASS the blank map: resume, take a solved layer, bake tiles once, 2D to 3D, five links');
+
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);
   if (strangers.size) fail(`requests outside the portfolio: ${[...strangers].slice(0, 3).join(' | ')}`);
   console.log('PASS no page errors, no outside requests');
