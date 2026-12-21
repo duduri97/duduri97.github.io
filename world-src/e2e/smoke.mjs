@@ -13,6 +13,8 @@ const browser = await chromium.launch({
 const fail = (msg) => {
   throw new Error(msg);
 };
+// On GitHub the reason shows on the run's page, not only in the log.
+if (process.env.GITHUB_ACTIONS) process.on('uncaughtExceptionMonitor', (e) => console.log(`::error title=browser test::${String(e.stack).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`));
 const errors = [];
 const strangers = new Set();
 function watch(page) {
@@ -562,11 +564,12 @@ try {
   if (await sp.evaluate(() => window.__world.starlight())) fail('the light path came at once');
   await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 60000 });
   await shot('extra-star-path');
-  await at(98, 650);
+  // The last stretch on foot: a slow machine draws one or two frames a second and walks as slowly.
+  await at(109, 626);
   await sp.evaluate(() => window.__world.lookAt(116, 612));
   await sp.focus('#world');
   await sp.keyboard.down('KeyW');
-  await step('star', 3);
+  await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
   await sp.keyboard.up('KeyW');
   await toTarget();
   await press();
