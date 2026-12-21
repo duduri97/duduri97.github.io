@@ -19,7 +19,7 @@ import {
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
   ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  BABEL, BABEL_FLOORS, BABEL_SPOT, GROUPS, NOAH_ANIMALS, SEA_LIGHT, SOILS, STORY_BOXES, TREE_FOOT, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, GROUPS, NOAH_ANIMALS, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
   isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
   storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
@@ -27,7 +27,10 @@ import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView
 import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup } from './story-scenes';
 import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { babelView, josephView, sowerView } from './story-more';
-import { HARVEST, MAX_SACKS, babble, craneSlack, craneSwing, goodYears, leanYears, type YearsRun } from './story-play';
+import { starView, type StarStage } from './story-star';
+import {
+  HARVEST, MAX_SACKS, along, babble, craneSlack, craneSwing, goodYears, leanYears, newSearch, searchStep, sideOf, starRoute, type Search, type YearsRun,
+} from './story-play';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
@@ -67,6 +70,8 @@ declare global {
       storyDone(): ChapterKey[];
       storyTarget(): [number, number] | null;
       father(): [number, number];
+      /** The light path on the ground is showing (story of the star). */
+      starlight(): boolean;
       /** Turns the view toward a spot, and how far the walker has sunk (extra story on the water). */
       lookAt(x: number, z: number): void;
       sunk(): number;
@@ -290,7 +295,10 @@ function start(): void {
   const sowerV = sowerView();
   const babelV = babelView();
   const josephV = josephView();
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV);
+  const starV = starView(reduceMotion);
+  /** Looking for the stable by the star alone. */
+  let search: Search | null = null;
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -350,6 +358,12 @@ function start(): void {
       sacks = 1;
       store = 0;
       years = null;
+    }
+    if (key === 'star') {
+      starV.setActive(false);
+      starV.reset(done);
+      starV.setPath([]);
+      search = null;
     }
   }
   for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
@@ -978,6 +992,7 @@ function start(): void {
     if (key === 'jonah') jonahV.setActive(true);
     if (key === 'babel') babelV.setActive(true);
     if (key === 'joseph') josephV.setActive(true);
+    if (key === 'star') starV.setActive(true);
     if (key === 'noah') {
       settleScene('noah', false);
       noahV.setRain(true);
@@ -993,7 +1008,8 @@ function start(): void {
       father = [...FATHER_HOME];
     }
     const d = daylight(dayClock);
-    if (c.time === 'night' && d.night < 0.6) {
+    // The star has to be seen for the whole story: full night, and it stays (see holdNight).
+    if (c.time === 'night' && d.night < (key === 'star' ? 0.96 : 0.6)) {
       clockTarget = nextPhase(dayClock, 0.86, DAY_LENGTH);
       toast(tr('🌙 밤이 되는 중이에요…'), 2200);
     } else if (c.time === 'dusk' && !(d.dusk > 0.4 && d.phase > 0.5)) {
@@ -1019,7 +1035,7 @@ function start(): void {
     enterZone(chapterDef(key), null);
     if (!finished || key === 'water') resetScene(key);
     // The people of an extra story stay for a last wave, then the scene settles.
-    else if (chapterDef(key).extra) linger = { key, until: playTime + 9 };
+    else if (chapterDef(key).extra) linger = { key, until: playTime + (key === 'star' ? 60 : 9) };
     renderQuest();
     renderRun();
   }
@@ -1057,8 +1073,26 @@ function start(): void {
     if (s.targets.includes('father')) return father;
     return storyTarget(story, player.x, player.z);
   }
+  /** No map and no yellow line: the star is the only guide. */
+  const byStar = () => story?.key === 'star' && !!currentStep(story).hidden;
+  /** It does not dawn in the middle of the story, nor while its people are still there for a picture. */
+  const holdNight = () => (story ?? linger)?.key === 'star' && daylight(dayClock).night > 0.95;
+  function tickStar(dt: number): void {
+    if (!byStar()) {
+      if (search) starV.setPath([]);
+      search = null;
+      return;
+    }
+    const d = Math.hypot(STABLE_FRONT[0] - player.x, STABLE_FRONT[1] - player.z);
+    const was = search ?? newSearch(d);
+    search = searchStep(was, d, dt);
+    if (search.shown > 0 && !was.shown) toast(tr('✨ 별빛이 길을 비춰 줘요'), 2400);
+    if (search.shown > 0) starV.setPath(along([[player.x, player.z], ...starRoute([player.x, player.z], STABLE_FRONT)], 2.6, 14));
+    else if (was.shown > 0) starV.setPath([]);
+  }
   /** Working the crane: the pin would hide the brick, and the camera steps back to show the whole tower. */
   const atCrane = () => story?.key === 'babel' && story.step === 0 && Math.hypot(player.x - BABEL_SPOT[0], player.z - BABEL_SPOT[1]) < 4;
+  let starLook = 0;
   let craneView = 0;
   function storyHint(): string {
     if (!story) return '';
@@ -1077,6 +1111,10 @@ function start(): void {
     if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? tr('가라앉고 있어요! 불빛 쪽으로 눈을 돌려요') : s.hint;
     if (story.key === 'sower' && waiting(story, storyTime)) return story.step === 1 ? tr('🌱 씨앗마다 어떻게 되는지 지켜봐요') : tr('🌾 이삭이 익어 가요…');
     if (story.key === 'babel' && story.step === 0) return T`${s.hint} (${story.done.size}/${BABEL_FLOORS}층)`;
+    if (search && search.stuck > 6) {
+      const side = sideOf(yaw, [player.x, player.z], STABLE_FRONT);
+      return { ahead: tr('🌟 별이 앞에 있어요. 그대로 걸어요'), left: tr('🌟 별은 왼쪽에 있어요. 고개를 돌려요'), right: tr('🌟 별은 오른쪽에 있어요. 고개를 돌려요'), behind: tr('🌟 별은 뒤쪽에 있어요. 돌아서요') }[side];
+    }
     if (story.key === 'joseph' && story.step < 2) {
       if (years) {
         const y = Math.min(years.run.stock.length, Math.floor((storyTime - years.from) / YEAR_LENGTH) + 1);
@@ -1112,6 +1150,7 @@ function start(): void {
     }
     if (ev.key === 'joseph') ringYears(ev.step === 1);
   }
+  const starStage = (s: StarStage) => starV.setStage(s);
   const craneFloor = () => (story?.key === 'babel' && story.step === 0 ? story.done.size : 0);
   const craneOff = () => craneSwing(playTime - craneSince, craneFloor());
   const craneGood = () => Math.abs(craneOff()) < craneSlack(craneMisses, coarse);
@@ -1380,6 +1419,51 @@ function start(): void {
         if (ev.at) josephV.give(ev.at, ev.effect === 'reunion');
         if (ev.kind === 'step') toast(T`🌾 곡식을 나눠 줬어요 (${ev.done}/${ev.total})`, 1500);
         break;
+      // 별을 따라서
+      case 'wake':
+      case 'news':
+        if (ev.at) starV.wake(ev.at);
+        if (ev.effect === 'wake') toast([tr('😴 으음… 벌써 아침인가요?'), tr('😲 아니, 하늘이 왜 이렇게 환하죠?')][(ev.kind === 'step' ? ev.done : 1) - 1], 2200);
+        else {
+          hideToast();
+          window.setTimeout(() => story?.key === 'star' && story.step === 1 && starStage('doors'), 2600);
+          banner('story', tr('별을 따라서'), tr('✨ 오늘 밤 아기가 태어났대요'), tr('"구유에 누운 아기를 찾아가 봐요!" 목자들이 함께 가요.'), 3600);
+        }
+        break;
+      case 'knock':
+      case 'no-room':
+        if (ev.at) starV.knock(ev.at);
+        if (ev.effect === 'knock') toast([tr('🚪 "우리 집은 손님으로 가득 차서 빈방이 없어요."'), tr('🚪 "아기를 가진 부부가 왔었는데, 여기도 방이 없었어요."')][(ev.kind === 'step' ? ev.done : 1) - 1], 3400);
+        else {
+          starStage('search');
+          hideToast();
+          banner('story', tr('별을 따라서'), tr('🌟 "저 큰 별 아래로 가 봐요"'), tr('마을 끝 외양간이래요. 오늘 밤은 지도 없이 별을 보고 걸어요.'), 4200);
+        }
+        break;
+      case 'star':
+        starStage('stable');
+        banner('story', tr('별을 따라서'), tr('🐄 작은 외양간이에요'), tr('소와 나귀 곁, 구유에 따뜻한 빛이 있어요.'), 3200);
+        break;
+      case 'days-later':
+        starStage('road');
+        // One whole day passes over the island.
+        clockTarget = nextPhase(dayClock + DAY_LENGTH / 2, 0.86, DAY_LENGTH);
+        banner('story', tr('별을 따라서'), tr('🐪 며칠 뒤'), tr('별을 보고 먼 길을 온 사람들이 돌다리를 건너와요. 마을 문에서 맞아 주세요.'), 4200);
+        break;
+      case 'follow-star':
+        starStage('guide');
+        toast(tr('🐪 낙타들이 따라와요. 별 아래 외양간으로 가요'), 2600);
+        break;
+      case 'gift':
+      case 'starry':
+        if (ev.at) starV.give(ev.at);
+        if (ev.effect === 'starry') {
+          starStage('end');
+          hideToast();
+          village.lanterns.forEach((_, i) => vview.setLantern(i, true));
+          window.setTimeout(() => toast(coarse ? tr('📷 별이 가득해요. 카메라 버튼으로 기념사진을 남겨 보세요') : tr('📷 별이 가득해요. P를 눌러 기념사진을 남겨 보세요'), 4600), 5400);
+        } else if (ev.kind === 'step') toast(T`🎁 선물을 놓았어요 (${ev.done}/${ev.total})`, 1500);
+        break;
     }
     if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
     if (ev.kind === 'done') {
@@ -1390,7 +1474,7 @@ function start(): void {
       banner('ok', T`${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
       if (all) window.setTimeout(() => toast(tr('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!'), 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 여섯 편도 모두 만났어요. 고마워요!'), 5000), 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 일곱 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
       else pointToNextChapter();
     }
   }
@@ -1715,7 +1799,7 @@ function start(): void {
       const t = storyPin();
       if (!t) return null;
       // The sea path is its own crossing: no detour over the bridge.
-      return { pts: story.key === 'sea' ? [t] : waypointsTo(t[0], t[1]), label: '' };
+      return { pts: story.key === 'sea' ? [t] : story.key === 'star' && story.step > 3 ? starRoute([player.x, player.z], t) : waypointsTo(t[0], t[1]), label: '' };
     }
     if (destination) {
       if (target) return { pts: [target, ...route], label: destination.label };
@@ -1725,7 +1809,25 @@ function start(): void {
     return g && { pts: waypointsTo(g[0], g[1]), label: '' };
   }
 
+  /** Tonight there is no map: a small night sky in its place. */
+  function drawNightMap(): void {
+    const W = mini.width;
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.fillStyle = '#1b2140';
+    mctx.fillRect(0, 0, W, W);
+    mctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    for (let i = 0; i < 34; i++) mctx.fillRect(((i * 73) % 97) / 97 * W, ((i * 41) % 89) / 89 * W, i % 5 ? 2 : 4, i % 5 ? 2 : 4);
+    mctx.textAlign = 'center';
+    mctx.textBaseline = 'middle';
+    mctx.fillStyle = '#ffffff';
+    mctx.font = `${Math.round(W * 0.28)}px sans-serif`;
+    mctx.fillText('🌟', W / 2, W * 0.44);
+    mctx.font = `bold ${Math.round(W * 0.075)}px sans-serif`;
+    mctx.fillText(tr('별을 보고 걸어요'), W / 2, W * 0.7);
+  }
   function drawMinimap(): void {
+    $('map-n').hidden = byStar();
+    if (byStar()) return drawNightMap();
     const W = mini.width;
     const k = W / 2 / MINI_R;
     const cos = Math.cos(yaw);
@@ -1891,6 +1993,7 @@ function start(): void {
     bctx.stroke();
   }
   function toggleBigMap(open = $('bigmap').hidden): void {
+    if (open && byStar()) return toast(tr('🌟 오늘 밤은 지도 없이 별을 보고 걸어요'), 2200);
     $('bigmap').hidden = !open;
     if (open) drawBigMap();
     else canvas.focus();
@@ -1993,8 +2096,11 @@ function start(): void {
     // Closer up in the tree and inside the fish, so the scene is not hidden behind the camera.
     craneView += ((atCrane() ? 1 : 0) - craneView) * (reduceMotion ? 1 : Math.min(1, dt * 2.5));
     const d = posing !== null ? 7.5 : craneView > 0.01 ? dist + (Math.max(dist, 21) - dist) * craneView : riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
-    const pt = posing !== null ? 0.14 : riding !== null ? Math.min(pitch, 0.32) : pitch + (Math.min(pitch, 0.12) - pitch) * craneView;
-    const lift = craneView * (2.4 + craneFloor() * 0.75);
+    const low = pitch + (Math.min(pitch, 0.05) - pitch) * starLook;
+    const pt = posing !== null ? 0.14 : riding !== null ? Math.min(low, 0.32) : low + (Math.min(pitch, 0.12) - low) * craneView;
+    // Looking for the star, the view goes up from the road to the sky.
+    starLook += ((byStar() && posing === null ? 1 : 0) - starLook) * (reduceMotion ? 1 : Math.min(1, dt * 2));
+    const lift = craneView * (2.4 + craneFloor() * 0.75) + starLook * 2.6;
     const cx = player.x + Math.sin(yaw) * Math.cos(pt) * d;
     const cz = player.z + Math.cos(yaw) * Math.cos(pt) * d;
     let cy = player.y + 1.7 + Math.sin(pt) * d;
@@ -2044,7 +2150,7 @@ function start(): void {
       // Real time, not the capped frame step, so dusk comes in about 4 s even on slow devices.
       dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * 0.12);
       if (dayClock >= clockTarget) clockTarget = null;
-    } else if (!reduceMotion) dayClock += dt;
+    } else if (!reduceMotion && !holdNight()) dayClock += dt;
     gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
     nightNow = applyDaylight();
 
@@ -2155,6 +2261,7 @@ function start(): void {
     tickStory();
     tickWater(dt);
     tickTower();
+    tickStar(storyDt);
     coinView.update(t, coinsTaken);
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
@@ -2195,7 +2302,7 @@ function start(): void {
         samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
       } else samV.update(t, null, 0, 0);
     }
-    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = storyOn;
+    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = storyOn;
     if (linger && playTime > linger.until) {
       settleScene(linger.key, true);
       linger = null;
@@ -2218,6 +2325,7 @@ function start(): void {
       sowerV.update(t, storyDt);
       babelV.update(t, storyDt);
       josephV.update(t, storyDt);
+      starV.update(t, storyDt, { me: [player.x, player.z], eye: camera.position, night: nightNow });
       breadV.update(t);
       sheepV.update(t);
     }
@@ -2357,6 +2465,7 @@ function start(): void {
     sunk: () => sunk,
     crane: () => ({ off: craneOff(), good: playTime >= craneReady && craneGood() }),
     sacks: () => sacks,
+    starlight: () => (search?.shown ?? 0) > 0,
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
   };

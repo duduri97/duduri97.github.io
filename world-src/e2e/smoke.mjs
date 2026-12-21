@@ -357,7 +357,7 @@ try {
   }
   console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
 
-  // The six extra stories: open in any order, counted apart from the eight.
+  // The seven extra stories: open in any order, counted apart from the eight.
   const shot = async (name, ms = 1500) => {
     if (!process.env.E2E_SHOTS) return;
     await sw(ms);
@@ -545,8 +545,45 @@ try {
   await finished('joseph');
   await shot('extra-joseph');
   if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/6')) fail('extra story count');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/7')) fail('extra story count');
   console.log('PASS extra story: seven good years kept, seven lean ones shared');
+
+  // 별을 따라서: three shepherds, three gates, then no map at all: hold W toward the star.
+  await startAt(-32, 754, 'star');
+  for (let i = 0; i < 6; i++) {
+    await toTarget();
+    await press();
+  }
+  await step('star', 2);
+  await sp.waitForFunction(() => document.getElementById('map-n').hidden, null, { timeout: 30000 });
+  await sp.keyboard.press('KeyM');
+  if (await sp.isVisible('#bigmap')) fail('the big map opened while following the star');
+  // Standing still shows the light path, but only after 20 seconds.
+  if (await sp.evaluate(() => window.__world.starlight())) fail('the light path came at once');
+  await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 60000 });
+  await shot('extra-star-path');
+  await at(98, 650);
+  await sp.evaluate(() => window.__world.lookAt(116, 612));
+  await sp.focus('#world');
+  await sp.keyboard.down('KeyW');
+  await step('star', 3);
+  await sp.keyboard.up('KeyW');
+  await toTarget();
+  await press();
+  await step('star', 4);
+  if (await sp.evaluate(() => document.getElementById('map-n').hidden)) fail('the map did not come back');
+  await toTarget();
+  await press();
+  await step('star', 5);
+  await shot('extra-caravan', 3000);
+  for (let i = 0; i < 3; i++) {
+    await toTarget();
+    await press();
+  }
+  await finished('star');
+  await shot('extra-star', 4000);
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('7/7')) fail('extra story count');
+  console.log('PASS extra story: following the star without a map, gifts at the stable');
   await sp.close();
 
   const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

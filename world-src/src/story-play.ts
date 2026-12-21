@@ -82,3 +82,60 @@ export function leanYears(give: number, from: number): YearsRun {
   }
   return { stock, end: 'ok', say: tr('일곱 해를 모두 넘겼어요') };
 }
+
+/* ------------------------------------------------------- following the star */
+type Point = [number, number];
+
+/** Looking for the stable by the star alone: how near the walker has come, and for how long not nearer. */
+export interface Search {
+  best: number;
+  /** Seconds without getting nearer. */
+  stuck: number;
+  /** Seconds the light path on the ground still shows. */
+  shown: number;
+}
+export const LOST_AFTER = 20;
+export const PATH_SHOWN = 8;
+const NEARER = 4;
+export const newSearch = (distance: number): Search => ({ best: distance, stuck: 0, shown: 0 });
+/** After 20 seconds without getting nearer, starlight shows the way on the ground for a while. */
+export function searchStep(s: Search, distance: number, dt: number): Search {
+  const shown = Math.max(0, s.shown - dt);
+  if (distance < s.best - NEARER) return { best: distance, stuck: 0, shown };
+  const stuck = s.stuck + dt;
+  return stuck >= LOST_AFTER ? { best: distance, stuck: 0, shown: PATH_SHOWN } : { best: s.best, stuck, shown };
+}
+
+/** Which way to turn the view to have the spot in front (camera yaw as in yawToward). */
+export function sideOf(yaw: number, me: Point, to: Point): 'ahead' | 'left' | 'right' | 'behind' {
+  const want = Math.atan2(me[0] - to[0], me[1] - to[1]) - yaw;
+  const d = Math.atan2(Math.sin(want), Math.cos(want));
+  if (Math.abs(d) < 0.45) return 'ahead';
+  if (Math.abs(d) > 2.5) return 'behind';
+  return d > 0 ? 'left' : 'right';
+}
+
+/** Up to `n` points along a line of points, `gap` apart, starting `gap` from its beginning. */
+export function along(pts: Point[], gap: number, n: number): Point[] {
+  const out: Point[] = [];
+  let left = gap;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1];
+    const [bx, bz] = pts[i];
+    const len = Math.hypot(bx - ax, bz - az);
+    let at = left;
+    for (; at <= len && out.length < n; at += gap) out.push([ax + ((bx - ax) * at) / len, az + ((bz - az) * at) / len]);
+    left = at - len;
+  }
+  return out;
+}
+
+const NORTH_LANE = 605;
+/** Between the village gate or the south lane and the stable, by the lanes instead of through the houses. */
+export function starRoute([x, z]: Point, to: Point): Point[] {
+  const east = 98;
+  if (to[0] < 50) return [...(x > east ? [[east, NORTH_LANE] as Point] : []), ...(x > 4 ? [[0, NORTH_LANE] as Point] : []), to];
+  if (x > east) return [to];
+  const south = z > 640;
+  return [...(x < -4 && south ? [[0, 680] as Point] : x < 4 && !south ? [[0, NORTH_LANE] as Point] : []), south ? [100, 680] : [east, NORTH_LANE], to];
+}

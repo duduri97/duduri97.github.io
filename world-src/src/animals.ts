@@ -1,17 +1,17 @@
 /**
  * Small round animals for the story journey (the ark's pairs, the creation's sixth day, the
- * Samaritan's donkey). Same chunky 2-3 heads-tall style as the characters; procedural only.
+ * Samaritan's donkey, the camels from far away). Same chunky 2-3 heads-tall style as the characters; procedural only.
  */
 import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { tooFar } from './characters';
 
-export type AnimalKind = 'sheep' | 'cow' | 'hen' | 'rabbit' | 'deer' | 'duck' | 'dog' | 'donkey';
+export type AnimalKind = 'sheep' | 'cow' | 'hen' | 'rabbit' | 'deer' | 'duck' | 'dog' | 'donkey' | 'camel';
 /** The seven pairs that board the ark, in the order of NOAH_ANIMALS. */
 export const ARK_KINDS: AnimalKind[] = ['cow', 'sheep', 'deer', 'rabbit', 'dog', 'hen', 'duck'];
 export const ANIMAL_NAMES: Record<AnimalKind, string> = {
-  sheep: tr('양'), cow: tr('소'), hen: tr('닭'), rabbit: tr('토끼'), deer: tr('사슴'), duck: tr('오리'), dog: tr('강아지'), donkey: tr('나귀'),
+  sheep: tr('양'), cow: tr('소'), hen: tr('닭'), rabbit: tr('토끼'), deer: tr('사슴'), duck: tr('오리'), dog: tr('강아지'), donkey: tr('나귀'), camel: tr('낙타'),
 };
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
@@ -60,6 +60,7 @@ const LOOKS: Record<AnimalKind, Look> = {
   duck: { body: '#fde047', head: '#fde047', leg: '#f97316', size: 0.6, bird: true },
   dog: { body: '#d6a76c', head: '#d6a76c', leg: '#b07d45', size: 0.8 },
   donkey: { body: '#a8a29e', head: '#a8a29e', leg: '#57534e', size: 1.2 },
+  camel: { body: '#d6a55f', head: '#d6a55f', leg: '#b98545', size: 1.55 },
 };
 
 export function animal(kind: AnimalKind): Animal {
@@ -82,10 +83,20 @@ export function animal(kind: AnimalKind): Animal {
     head.position.set(0, 1.08, 0.3);
     for (const x of [-0.15, 0.15]) legs.push(stick(0.04, 0.35, L.leg, x, 0.18, 0));
   } else {
-    body.add(ball(0.55, L.body, 0, 0.78, 0, 0.95, 0.85, 1.3));
-    head.add(ball(0.36, L.head, 0, 0, 0));
-    head.position.set(0, 1.12, 0.68);
-    for (const [x, z] of [[0.28, 0.38], [-0.28, 0.38], [0.28, -0.38], [-0.28, -0.38]] as const) legs.push(stick(0.08, 0.5, L.leg, x, 0.25, z));
+    // A camel stands taller on longer legs.
+    const up = kind === 'camel' ? 0.42 : 0;
+    body.add(ball(0.55, L.body, 0, 0.78 + up, 0, 0.95, 0.85, 1.3));
+    head.add(ball(0.36, L.head, 0, 0, 0, ...(up ? ([0.72, 0.72, 0.95] as const) : [])));
+    head.position.set(0, 1.12 + up * 1.7, 0.68 + up);
+    for (const [x, z] of [[0.28, 0.38], [-0.28, 0.38], [0.28, -0.38], [-0.28, -0.38]] as const) legs.push(stick(0.08, 0.5 + up, L.leg, x, (0.5 + up) / 2, z));
+    if (kind === 'camel') {
+      // The hump behind a red blanket, and a long bent neck that nods with the head.
+      body.add(ball(0.32, L.body, 0, 1.66, -0.12, 0.8, 1.05, 1));
+      body.add(ball(0.5, '#b91c1c', 0, 1.27, -0.1, 1.12, 0.72, 0.85), ball(0.5, '#facc15', 0, 1.22, -0.1, 1.14, 0.5, 0.92));
+      for (const [y, z, r] of [[-0.2, -0.2, 0.2], [-0.42, -0.3, 0.22], [-0.64, -0.42, 0.25]] as const) head.add(ball(r, L.body, 0, y, z));
+      head.add(ball(0.17, '#e7c48d', 0, -0.07, 0.3, 1.1, 0.8, 1));
+      for (const sx of [-1, 1]) head.add(ball(0.08, L.leg, sx * 0.2, 0.25, -0.1, 0.7, 1.3, 0.6));
+    }
     if (kind === 'sheep') {
       for (const [x, y, z] of [[0.3, 0.85, 0.3], [-0.3, 0.85, 0.3], [0.3, 0.85, -0.32], [-0.3, 0.85, -0.32], [0, 1.1, 0]] as const) body.add(ball(0.38, '#f5f5f4', x, y, z));
       head.add(ball(0.12, '#3f3f46', 0.27, 0.06, -0.05, 1.6, 0.6, 0.8), ball(0.12, '#3f3f46', -0.27, 0.06, -0.05, 1.6, 0.6, 0.8));
@@ -128,7 +139,7 @@ export function animal(kind: AnimalKind): Animal {
       body.add(ball(0.12, '#44403c', 0, 1.25, 0.25, 0.6, 0.8, 2.6)); // mane
     }
     // Eyes for the fluffy ones.
-    if (kind !== 'sheep') for (const sx of [-1, 1]) head.add(ball(0.05, '#18181b', sx * 0.16, 0.08, 0.3));
+    if (kind !== 'sheep') for (const sx of [-1, 1]) head.add(ball(0.05, '#18181b', sx * 0.16, 0.08, kind === 'camel' ? 0.24 : 0.3));
   }
   if (L.bird) for (const sx of [-1, 1]) head.add(ball(0.04, '#18181b', sx * 0.13, 0.06, 0.2));
   bake(body, { key: `${kind}|body` });

@@ -5,10 +5,10 @@ import { placeCoins } from './missions';
 import { SCOOTER_SPOTS } from './vehicle';
 import { buildVillage, worldColliders } from './village';
 import {
-  ALL_CHAPTERS, BABEL_FLOORS, BABEL_SPOT, BROTHERS, GOOD_SOIL, GRAIN_SCALE, GROUPS, SHEAVES, SOILS, STORY_BOXES, YEAR_BELL, chapterDef, startStory, storyActAt, storyTarget,
-  updateStory, type ChapterKey,
+  ALL_CHAPTERS, BABEL_FLOORS, BABEL_SPOT, BROTHERS, CARAVAN_MEET, DOORS, GIFTS, GOOD_SOIL, GRAIN_SCALE, GROUPS, SHEAVES, SHEPHERDS, SOILS, STABLE_FRONT, STORY_BOXES, YEAR_BELL, chapterDef, startStory, storyActAt, storyTarget,
+  updateStory, yawToward, type ChapterKey,
 } from './story';
-import { MAX_SACKS, YEARS, babble, craneSlack, craneSwing, goodYears, leanYears } from './story-play';
+import { LOST_AFTER, MAX_SACKS, YEARS, along, babble, craneSlack, craneSwing, goodYears, leanYears, newSearch, searchStep, sideOf, starRoute } from './story-play';
 
 const village = buildVillage();
 const index = new BoxIndex(worldColliders(buildIsland(), village));
@@ -111,5 +111,63 @@ describe('the three later stories', () => {
     for (const key of ['sower', 'babel', 'joseph'] as ChapterKey[])
       for (const s of chapterDef(key).steps)
         for (const label of [s.act, ...(s.acts ?? []), ...(s.others ?? []).map((o) => o.act)]) if (label) expect(label.replace(/^\S+\s/, '').length, label).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('별을 따라서', () => {
+  it('wakes three, knocks at three gates, finds the stable without a pin, then brings three gifts', () => {
+    const run = startStory('star', 0);
+    SHEPHERDS.forEach((p, i) => expect(updateStory(run, ...p, 1, act)).toMatchObject({ effect: i < 2 ? 'wake' : 'news', at: p }));
+    DOORS.forEach((p, i) => expect(updateStory(run, ...p, 2, act)).toMatchObject({ effect: i < 2 ? 'knock' : 'no-room', at: p }));
+    expect(chapterDef('star').steps[run.step].hidden).toBe(true);
+    expect(updateStory(run, ...DOORS[2], 3, {})).toBeNull();
+    expect(updateStory(run, ...STABLE_FRONT, 4, {})).toMatchObject({ effect: 'star' });
+    expect(updateStory(run, ...STABLE_FRONT, 5, act)).toBeNull();
+    expect(updateStory(run, ...STABLE_FRONT, 6, act)).toMatchObject({ effect: 'days-later' });
+    expect(updateStory(run, ...CARAVAN_MEET, 20, act)).toMatchObject({ effect: 'follow-star' });
+    expect(storyActAt(run, ...GIFTS[0].at)).toBe('🪙 황금 놓기');
+    GIFTS.forEach((g, i) => expect(updateStory(run, ...g.at, 30, act)).toMatchObject(i < 2 ? { effect: 'gift', at: g.at } : { kind: 'done', effect: 'starry', at: g.at }));
+  });
+
+  it('never says how many came from afar', () => {
+    const c = chapterDef('star');
+    for (const text of [c.intro, c.outro, ...c.steps.map((s) => s.hint)]) expect(text).not.toMatch(/세 (사람|명|박사)|동방박사/);
+  });
+
+  it('shows the light path only after 20 seconds without getting nearer', () => {
+    let s = newSearch(100);
+    for (let i = 0; i < (LOST_AFTER - 1) * 10; i++) s = searchStep(s, 100, 0.1);
+    expect(s.shown).toBe(0);
+    s = searchStep(s, 90, 0.1); // nearer: start again
+    expect(s.stuck).toBe(0);
+    for (let i = 0; i < LOST_AFTER * 10 + 1; i++) s = searchStep(s, 95, 0.1);
+    expect(s.shown).toBeGreaterThan(7);
+    for (let i = 0; i < 90; i++) s = searchStep(s, 95, 0.1);
+    expect(s.shown).toBe(0);
+  });
+
+  it('tells which side the star is on', () => {
+    const yaw = yawToward([0, 0], [0, -10]); // looking north
+    expect(sideOf(yaw, [0, 0], [0, -50])).toBe('ahead');
+    expect(sideOf(yaw, [0, 0], [50, 0])).toBe('right');
+    expect(sideOf(yaw, [0, 0], [-50, 0])).toBe('left');
+    expect(sideOf(yaw, [0, 0], [0, 50])).toBe('behind');
+  });
+
+  it('puts the lights of the path evenly along a bent line', () => {
+    const p = along([[0, 0], [5, 0], [5, 10]], 2, 5);
+    expect(p).toEqual([[2, 0], [4, 0], [5, 1], [5, 3], [5, 5]]);
+    expect(along([[0, 0], [1, 0]], 2, 5)).toEqual([]);
+  });
+
+  it('leads between the gates, the stable and the village gate without crossing a wall', () => {
+    const clear = (from: [number, number], pts: [number, number][]) => {
+      for (const [x, z] of along([from, ...pts], 0.5, 2000)) if (blocked(x, z, index)) return `${x.toFixed(1)}, ${z.toFixed(1)}`;
+      return '';
+    };
+    expect(clear(STABLE_FRONT, starRoute(STABLE_FRONT, CARAVAN_MEET))).toBe('');
+    expect(clear(CARAVAN_MEET, starRoute(CARAVAN_MEET, STABLE_FRONT))).toBe('');
+    expect(clear([52, 680], starRoute([52, 680], STABLE_FRONT))).toBe('');
+    expect(clear([-20, 680], starRoute([-20, 680], STABLE_FRONT))).toBe('');
   });
 });

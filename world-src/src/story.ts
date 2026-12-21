@@ -1,6 +1,6 @@
 /**
  * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village), plus six
+ * islands (from the creation at the campus plaza to the feast in the hanok village), plus seven
  * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
@@ -13,7 +13,7 @@ import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -28,7 +28,8 @@ export type StoryEffect =
   | 'storm' | 'swallow' | 'lamp' | 'three-days' | 'spit' | 'city'
   | 'sow' | 'sown' | 'field' | 'reap' | 'harvest'
   | 'brick' | 'babble' | 'scatter'
-  | 'stored' | 'shared' | 'give' | 'reunion';
+  | 'stored' | 'shared' | 'give' | 'reunion'
+  | 'wake' | 'news' | 'knock' | 'no-room' | 'star' | 'days-later' | 'follow-star' | 'gift' | 'starry';
 type Point = [number, number];
 
 export interface StoryStep {
@@ -271,10 +272,32 @@ export const GROUPS: { at: Point; hello: string }[] = [
   { at: [-150, 422], hello: LANG === 'en' ? '안녕!' : 'Hello!' },
   { at: [-135, 409], hello: '¡Hola!' },
 ];
-/** Solid only while the story journey is on: the foot of the tower and the storehouse. */
+/** 별을 따라서: the shepherds' field, three gates to knock at, the stable at the east end, the village gate. */
+export const SHEPHERDS: Point[] = [
+  [-42, 764],
+  [-49, 758],
+  [-37, 772],
+];
+export const DOORS: Point[] = [
+  [-26, 683.2],
+  [26, 676.8],
+  [52, 683.2],
+];
+export const STABLE: Point = [125, 612];
+export const MANGER: Point = [120.4, 612];
+export const STABLE_FRONT: Point = [116, 612];
+export const CARAVAN_MEET: Point = [0, 548];
+export const GIFTS: { at: Point; act: string }[] = [
+  { at: [116.6, 609], act: tr('🪙 황금 놓기') },
+  { at: [116, 612], act: tr('🌿 유향 놓기') },
+  { at: [116.6, 615], act: tr('🏺 몰약 놓기') },
+];
+/** Solid only while the story journey is on: the foot of the tower, the storehouse, the stable and its manger. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
+  { x: 124.8, z: 612, hx: 3.6, hz: 5 },
+  { x: 120.4, z: 612, hx: 0.8, hz: 1.3 },
 ];
 /** 요셉의 창고: the storehouse on the south-east shore, the scale and the bell in front, the brothers. */
 export const STOREHOUSE: Point = [120, 382];
@@ -360,6 +383,20 @@ export const EXTRAS: ChapterDef[] = [
       { targets: [YEAR_BELL], reach: 2.6, act: tr('🔔 종 치기'), others: [{ at: GRAIN_SCALE, act: tr('⚖️ 한 자루 더') }], hint: tr('저울에서 양을 정하고 종을 쳐요'), effect: 'stored' },
       { targets: [YEAR_BELL], reach: 2.6, act: tr('🔔 종 치기'), others: [{ at: GRAIN_SCALE, act: tr('⚖️ 한 자루 더') }], hint: tr('나눌 양을 정하고 종을 쳐요'), effect: 'shared' },
       { targets: BROTHERS, reach: 2.3, act: tr('🌾 나눠 주기'), wait: 3, hint: tr('멀리서 온 형제들에게 곡식을 줘요'), each: 'give', effect: 'reunion' },
+    ],
+  },
+  {
+    key: 'star', no: 15, emoji: '🌟', title: tr('별을 따라서'), motif: tr('누가복음 2장 · 마태복음 2장'), time: 'night', extra: true,
+    start: [-32, 754],
+    intro: tr('눈 내리는 밤, 마을 뒤 들판이 갑자기 환해졌어요. 양을 지키다 잠든 목자들을 깨워 주세요.'),
+    outro: tr('들판에서 온 사람도, 먼 길을 온 사람도 작은 외양간에 모였어요. 가장 낮은 자리에 가장 따뜻한 빛이 있었어요.'),
+    steps: [
+      { targets: SHEPHERDS, reach: 2.6, act: tr('👋 깨우기'), hint: tr('졸고 있는 목자들을 깨워요'), each: 'wake', effect: 'news' },
+      { targets: DOORS, reach: 2.6, act: tr('🚪 두드리기'), hint: tr('대문을 두드려 아기가 있는 곳을 물어요'), each: 'knock', effect: 'no-room' },
+      { targets: [STABLE_FRONT], reach: 7, hidden: true, hint: tr('지도 없이, 하늘의 큰 별 쪽으로 걸어요'), effect: 'star' },
+      { targets: [STABLE_FRONT], reach: 3.5, act: tr('🤫 조용히 인사하기'), wait: 1.5, hint: tr('구유 앞에서 조용히 인사해요'), effect: 'days-later' },
+      { targets: [CARAVAN_MEET], reach: 5, act: tr('🐪 길 안내하기'), wait: 3, hint: tr('마을 문에서 먼 길을 온 사람들을 맞아요'), effect: 'follow-star' },
+      { targets: GIFTS.map((g) => g.at), reach: 2.2, act: tr('🎁 선물 놓기'), acts: GIFTS.map((g) => g.act), hint: tr('선물을 구유 앞에 놓아요'), each: 'gift', effect: 'starry' },
     ],
   },
 ];

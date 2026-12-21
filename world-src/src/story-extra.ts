@@ -17,7 +17,7 @@ function villager(i: number): Character {
   const look = VILLAGER_PALETTES[i % 6];
   return makeCharacter(look.kind, look.palette);
 }
-function glow(color: string, size: number, opacity = 1): THREE.Sprite {
+export function glow(color: string, size: number, opacity = 1): THREE.Sprite {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
   s.scale.set(size, size, 1);
   return s;
