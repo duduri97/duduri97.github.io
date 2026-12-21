@@ -32,6 +32,12 @@ try {
   await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await page.waitForSelector('#enter:not([disabled])');
   if (!(await page.isVisible('#intro'))) fail('intro screen is not shown');
+  // A phone held sideways: the first screen is taller than the display and must scroll to its button.
+  await page.setViewportSize({ width: 700, height: 340 });
+  await page.locator('#enter').scrollIntoViewIfNeeded();
+  const enterBox = await page.locator('#enter').boundingBox();
+  if (enterBox.y < 0 || enterBox.y + enterBox.height > 340) fail('the enter button cannot be reached on a short screen');
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.click('.pick-item[data-char="cat"]');
   await page.click('#enter');
   if (await page.isVisible('#intro')) fail('intro did not close');
@@ -75,6 +81,31 @@ try {
   if (!card.href?.includes('/realtime-3d-twin/') || card.target !== '_blank') fail(`card link ${card.href} ${card.target}`);
   if (card.count !== '1/5') fail(`quest count ${card.count}`);
   console.log('PASS project card opens next to a landmark');
+
+  // A thirty-second try inside a building: the inspection hall, solved with a real drag.
+  await page.evaluate(() => window.__world.warp('qa'));
+  await page.waitForFunction(() => window.__world.nearby() === 'qa', null, { timeout: 20000 });
+  await page.click('#card [data-try]');
+  await page.waitForSelector('#room[open]');
+  const stamp = page.locator('#room .room-acts button');
+  if (await stamp.isEnabled()) fail('a twisted shape can be stamped');
+  const dragCorner = async (from, to) => {
+    const b = await page.locator('#room .floor').boundingBox();
+    const at = ([x, y]) => [b.x + (x / 640) * b.width, b.y + (y / 360) * b.height];
+    await page.mouse.move(...at(from));
+    await page.mouse.down();
+    await page.mouse.move(...at(to), { steps: 4 });
+    await page.mouse.up();
+  };
+  await dragCorner([470, 270], [470, 50]);
+  await stamp.click();
+  await dragCorner([230, 300], [560, 240]);
+  await stamp.click();
+  if (!(await page.getAttribute('#room .room-acts a', 'href'))?.includes('/spatial-data-qa/')) fail('no link to the real project after the try');
+  if ((await page.evaluate(() => window.__world.trialsDone().join())) !== 'qa') fail('solved try is not remembered');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.__world.trial() === null);
+  console.log('PASS thirty-second try: untangle two shapes, stamp, link to the real project');
 
   for (const key of ['qa', 'api', 'sql', 'map']) {
     await page.evaluate((k) => window.__world.warp(k), key);

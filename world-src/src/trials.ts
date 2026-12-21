@@ -1,0 +1,202 @@
+/**
+ * Thirty-second tries inside three project buildings. Pure rules only; the drawing is in
+ * trial-view.ts. Everything here mirrors something the real repository does: the numbers and the
+ * pipe network are copied from there, not invented.
+ */
+import type { LandmarkKey } from './island';
+
+export type TrialKey = Extract<LandmarkKey, 'qa' | 'sql' | 'twin'>;
+export interface Trial {
+  key: TrialKey;
+  emoji: string;
+  place: string;
+  title: string;
+  brief: string;
+  stamp: string;
+  /** What the real project does with the same problem. */
+  real: string;
+}
+
+export const TRIALS: Trial[] = [
+  {
+    key: 'qa', emoji: '🧩', place: '검수소', title: '꼬인 도형 풀기', brief: '꼭짓점을 끌어 꼬인 선을 풀고 검수 도장을 받아 보세요.', stamp: '검수\n통과',
+    real: '실제 프로젝트는 PostGIS가 꼬인 자리를 찾아 주고(ST_IsValidDetail), 버튼 한 번으로 고쳐요(ST_MakeValid). 검사를 통과한 버전만 배포할 수 있어요.',
+  },
+  {
+    key: 'sql', emoji: '📚', place: '도서관', title: '빨리 찾기', brief: '한 계정의 최근 발송 이력 20건을 두 가지 방법으로 찾아 보세요.', stamp: '281\n→ 23',
+    real: 'PostgreSQL 16에 합성 데이터 3만 건을 넣고 잰 값이에요. 조회 조건도 함께 고쳤고, 두 방법의 결과 20건은 순서까지 같았어요.',
+  },
+  {
+    key: 'twin', emoji: '🔧', place: '관제센터', title: '터진 관 막기', brief: '물이 새는 관을 보고 잠글 밸브를 골라 보세요. 단수되는 집은 적을수록 좋아요.', stamp: '누수\n차단',
+    real: '실제 데모에서는 관을 고르면 잠글 밸브와 단수되는 건물을 바로 계산해 보여줘요. 상수·가스·전력 세 가지 망이 있어요.',
+  },
+];
+export const isTrial = (key: string): key is TrialKey => TRIALS.some((t) => t.key === key);
+
+/* ------------------------------------------------ inspection hall: twisted shapes */
+export type Pt = [number, number];
+export const FLOOR: Pt = [640, 360];
+const EDGE = 24;
+/** Closer than this, two edges look like one: treated as touching. */
+const TOUCH = 6;
+const MIN_AREA = 6000;
+
+export const SHAPES: { name: string; points: Pt[] }[] = [
+  { name: '창고 건물', points: [[170, 90], [470, 270], [470, 90], [170, 270]] },
+  { name: '길모퉁이 땅', points: [[150, 130], [330, 60], [500, 130], [230, 300], [430, 290]] },
+];
+
+export type ShapeCheck = { ok: true; area: number } | { ok: false; reason: 'cross' | 'touch' | 'flat'; at: Pt };
+
+function crossing(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
+  const rx = b[0] - a[0];
+  const ry = b[1] - a[1];
+  const sx = d[0] - c[0];
+  const sy = d[1] - c[1];
+  const den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den;
+  const u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + ry * t] : null;
+}
+function toSegment(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+}
+
+/** Is the ring simple? If not, where is the trouble. */
+export function checkShape(pts: Pt[]): ShapeCheck {
+  const n = pts.length;
+  const next = (i: number) => pts[(i + 1) % n];
+  for (let i = 0; i < n; i++)
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      const at = crossing(pts[i], next(i), pts[j], next(j));
+      if (at) return { ok: false, reason: 'cross', at };
+    }
+  // A corner resting on an edge it does not belong to; this also catches spikes that fold back.
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      if (j !== i && (j + 1) % n !== i && toSegment(pts[i], pts[j], next(j)) < TOUCH) return { ok: false, reason: 'touch', at: pts[i] };
+  const area = Math.abs(pts.reduce((s, p, i) => s + p[0] * next(i)[1] - next(i)[0] * p[1], 0)) / 2;
+  if (area < MIN_AREA) return { ok: false, reason: 'flat', at: [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] };
+  return { ok: true, area };
+}
+
+export function moveVertex(pts: Pt[], i: number, to: Pt): Pt[] {
+  const clamp = (v: number, max: number) => Math.max(EDGE, Math.min(max - EDGE, v));
+  return pts.map((p, k) => (k === i ? [clamp(to[0], FLOOR[0]), clamp(to[1], FLOOR[1])] : p));
+}
+
+/* ------------------------------------------------ library: whole shelf or index card */
+/** Buffers read for the same 20 rows, measured in sql-tuning-lab (README, "한눈에 보기"). */
+export const SCAN_READS = 281;
+export const INDEX_READS = 23;
+export const READS_PER_TURN = 47;
+export const turnPages = (read: number) => Math.min(SCAN_READS, read + READS_PER_TURN);
+
+export interface IndexCard {
+  title: string;
+  columns: string;
+  right: boolean;
+  note: string;
+}
+export const CARDS: IndexCard[] = [
+  { title: '상태', columns: 'status', right: false, note: '‘발송 완료’만 모으면 모든 계정의 이력이 섞여 있어요. 우리 계정을 또 골라내야 해요.' },
+  {
+    title: '계정 → 상태 → 최신순', columns: 'account_no, status, sent_at DESC, id DESC', right: true,
+    note: '우리 계정의 ‘발송 완료’ 자리로 바로 가서, 최신순으로 20건만 읽고 멈췄어요. 따로 정렬할 일도 없어요.',
+  },
+  { title: '최신순', columns: 'sent_at DESC', right: false, note: '최신순이지만 다른 계정 이력이 사이사이 끼어 있어요. 우리 것 20건이 나올 때까지 계속 넘겨야 해요.' },
+];
+
+/* ------------------------------------------------ control centre: which valves to shut */
+export interface NetNode {
+  id: string;
+  label: string;
+  kind: 'source' | 'valve' | 'junction' | 'building';
+  homes?: number;
+}
+export interface Pipe {
+  id: string;
+  from: string;
+  to: string;
+}
+/** The water network of realtime-3d-twin (src/utilityValveGraph.ts), same ids and households. */
+export const NODES: NetNode[] = [
+  { id: 'W-SRC', label: '배수지', kind: 'source' },
+  { id: 'V-W1', label: '간선밸브', kind: 'valve' },
+  { id: 'W-J1', label: '분기 맨홀', kind: 'junction' },
+  { id: 'V-W2', label: '북측밸브', kind: 'valve' },
+  { id: 'V-W3', label: '남측밸브', kind: 'valve' },
+  { id: 'W-B1', label: '시청 별관', kind: 'building', homes: 180 },
+  { id: 'W-B2', label: '복합문화센터', kind: 'building', homes: 120 },
+  { id: 'W-B3', label: '중앙오피스텔', kind: 'building', homes: 310 },
+  { id: 'W-B4', label: '남부주상복합', kind: 'building', homes: 240 },
+];
+export const PIPES: Pipe[] = [
+  { id: 'PW-1', from: 'W-SRC', to: 'V-W1' },
+  { id: 'PW-2', from: 'V-W1', to: 'W-J1' },
+  { id: 'PW-3', from: 'W-J1', to: 'V-W2' },
+  { id: 'PW-4', from: 'W-J1', to: 'V-W3' },
+  { id: 'PW-5', from: 'V-W2', to: 'W-B1' },
+  { id: 'PW-6', from: 'V-W2', to: 'W-B2' },
+  { id: 'PW-7', from: 'V-W3', to: 'W-B3' },
+  { id: 'PW-8', from: 'V-W3', to: 'W-B4' },
+];
+export const RUPTURES: { pipe: string; brief: string }[] = [
+  { pipe: 'PW-5', brief: '시청 별관으로 가는 관이 터졌어요. 어느 밸브를 잠글까요?' },
+  { pipe: 'PW-2', brief: '이번에는 가운데 굵은 관이 터졌어요. 물은 양쪽에서 새요.' },
+];
+
+const kindOf = (id: string) => NODES.find((n) => n.id === id)!.kind;
+const pipeOf = (id: string) => PIPES.find((p) => p.id === id)!;
+
+/** Spreads from the given nodes along pipes until `stop` says a node ends it; returns what was touched. */
+function spread(from: string[], stop: (id: string) => boolean, skipPipe?: string): { nodes: Set<string>; pipes: Set<string> } {
+  const nodes = new Set(from);
+  const pipes = new Set<string>();
+  const queue = from.filter((id) => !stop(id));
+  while (queue.length) {
+    const at = queue.shift()!;
+    for (const p of PIPES) {
+      if (p.id === skipPipe || (p.from !== at && p.to !== at)) continue;
+      pipes.add(p.id);
+      const next = p.from === at ? p.to : p.from;
+      if (nodes.has(next)) continue;
+      nodes.add(next);
+      if (!stop(next)) queue.push(next);
+    }
+  }
+  return { nodes, pipes };
+}
+
+/** The nearest valves around a break, on every side of it. */
+export function valvesFor(pipe: string): Set<string> {
+  const { from, to } = pipeOf(pipe);
+  const zone = spread([from, to], (id) => kindOf(id) === 'valve').nodes;
+  return new Set([...zone].filter((id) => kindOf(id) === 'valve'));
+}
+
+/** Which pipes still carry water from the source, and who is without. */
+export function supply(broken: string, closed: ReadonlySet<string>): { wet: Set<string>; dry: string[]; homes: number } {
+  const { from, to } = pipeOf(broken);
+  const flow = spread(['W-SRC'], (id) => closed.has(id), broken);
+  const wet = new Set(flow.pipes);
+  if ([from, to].some((id) => flow.nodes.has(id) && !closed.has(id))) wet.add(broken);
+  const out = NODES.filter((n) => n.kind === 'building' && !flow.nodes.has(n.id));
+  return { wet, dry: out.map((n) => n.id), homes: out.reduce((s, n) => s + n.homes!, 0) };
+}
+
+export type Verdict = 'ok' | 'leak' | 'back' | 'wide';
+/** leak: water still reaches the break; back: it drains back from the open side; wide: more homes cut off than needed. */
+export function judgeValves(broken: string, closed: ReadonlySet<string>): { verdict: Verdict; homes: number; best: number } {
+  const need = valvesFor(broken);
+  const now = supply(broken, closed);
+  const best = supply(broken, need).homes;
+  const verdict = now.wet.has(broken) ? 'leak' : now.homes > best ? 'wide' : [...need].some((v) => !closed.has(v)) ? 'back' : 'ok';
+  return { verdict, homes: now.homes, best };
+}

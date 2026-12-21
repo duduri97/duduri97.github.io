@@ -27,10 +27,14 @@ import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup }
 import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
+import { TRIALS, isTrial, type TrialKey } from './trials';
+import { createTrialRoom } from './trial-view';
 
 type Mode = 'tour' | 'story';
 /** What the visit counter hears from the world: only these names plus a building or story name. */
-type WorldEvent = 'world_card_opened' | 'world_project_opened' | 'world_story_started' | 'world_story_completed' | 'world_guide_completed';
+type WorldEvent =
+  | 'world_card_opened' | 'world_project_opened' | 'world_try_started' | 'world_try_completed'
+  | 'world_story_started' | 'world_story_completed' | 'world_guide_completed';
 const track = (event: WorldEvent, item: string) => window.portalBeacon?.trackWorld?.(event, item);
 
 declare global {
@@ -62,6 +66,9 @@ declare global {
       /** Turns the view toward a spot, and how far the walker has sunk (extra story on the water). */
       lookAt(x: number, z: number): void;
       sunk(): number;
+      /** Thirty-second tries: the one open now, and the ones solved. */
+      trial(): TrialKey | null;
+      trialsDone(): TrialKey[];
     };
   }
 }
@@ -160,6 +167,8 @@ function start(): void {
   const keys = new Set<string>();
   const joy = { x: 0, y: 0 };
   const visited = new Set<LandmarkKey>(load<LandmarkKey[]>(STORE, []));
+  const TRIAL_KEY = 'duduri97-world-trials';
+  const trialsDone = new Set<LandmarkKey>(load<LandmarkKey[]>(TRIAL_KEY, []).filter(isTrial));
   let celebrated = visited.size >= LANDMARKS.length;
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
@@ -349,7 +358,7 @@ function start(): void {
     $('quest-count').textContent = `${visited.size}/${LANDMARKS.length}`;
     $('quest-list').innerHTML = LANDMARKS.map(
       (l) =>
-        `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${visited.has(l.key) ? '봤어요' : '가기 →'}</span></button></li>`,
+        `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? '🏅 체험' : visited.has(l.key) ? '봤어요' : '가기 →'}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
     $('mode-switch').textContent = mode === 'story' ? '🗺️ 미니 미션' : '📖 이야기 여정';
@@ -480,15 +489,21 @@ function start(): void {
       return;
     }
     const isDemo = l.href.includes('duduri97.github.io');
+    const trial = TRIALS.find((t) => t.key === l.key);
+    // The try comes first until it is solved; after that the real project does.
+    const tryFirst = trial && !trialsDone.has(l.key);
+    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${trial.emoji} 30초 체험${tryFirst ? '' : ' 다시'}</button>` : '';
     card.innerHTML = `
       <div class="card-top"><span class="emoji" aria-hidden="true">${l.emoji}</span><div><span class="d-label">${l.no} · ${l.place}</span><h2>${l.name}</h2></div></div>
       <p>${l.line}</p>
       <span class="stat">${l.stat}</span>
       <div class="actions">
-        <a class="btn-primary" href="${l.href}" target="_blank" rel="noreferrer" data-open>${isDemo ? '데모 열기 ↗' : '저장소 열기 ↗'}</a>
+        ${tryFirst ? tryButton : ''}
+        <a class="${tryFirst ? 'btn-ghost' : 'btn-primary'}" href="${l.href}" target="_blank" rel="noreferrer" data-open>${isDemo ? '데모 열기 ↗' : '저장소 열기 ↗'}</a>
         ${isDemo ? `<a class="btn-ghost" href="https://github.com/duduri97/${l.repo}" target="_blank" rel="noreferrer">GitHub</a>` : ''}
+        ${tryFirst ? '' : tryButton}
       </div>
-      ${coarse ? '' : '<span class="hint"><kbd>Enter</kbd> 로 열기 · 계속 걸으면 닫혀요</span>'}`;
+      ${coarse ? '' : `<span class="hint">${trial ? '<kbd>E</kbd> 체험 · ' : ''}<kbd>Enter</kbd> ${isDemo ? '데모' : '저장소'} 열기 · 계속 걸으면 닫혀요</span>`}`;
     card.hidden = false;
     track('world_card_opened', l.key);
     if (destination && Math.hypot(destination.x - l.door[0], destination.z - l.door[1]) < 2) destination = null;
@@ -508,7 +523,37 @@ function start(): void {
 
   $('card').addEventListener('click', (e) => {
     if (current && (e.target as HTMLElement).closest('[data-open]')) track('world_project_opened', current.key);
+    if (current && (e.target as HTMLElement).closest('[data-try]')) openTrial(current.key);
   });
+
+  /* ------------------------------------------- thirty-second tries */
+  const room = createTrialRoom($<HTMLDialogElement>('room'), {
+    started: (key) => track('world_try_started', key),
+    solved: (key) => {
+      track('world_try_completed', key);
+      trialsDone.add(key);
+      save(TRIAL_KEY, [...trialsDone]);
+      renderQuest();
+    },
+    project: (key) => track('world_project_opened', key),
+    closed: () => {
+      if (current) showCard(current);
+      canvas.focus();
+      if (trialsDone.size === TRIALS.length && !load<number>(TRIAL_KEY + '-all', 0)) {
+        save(TRIAL_KEY + '-all', 1);
+        toast('🏅 체험 세 곳을 모두 풀었어요! 고마워요.', 5000);
+      }
+    },
+  });
+  /** The world stands still while a try is open: no walking, no clock, no drawing. */
+  function openTrial(key: string): void {
+    if (!isTrial(key) || room.current) return;
+    keys.clear();
+    joy.x = joy.y = 0;
+    target = null;
+    route = [];
+    room.open(key);
+  }
 
   /* ------------------------------------------------ the first minute */
   function endGuide(completed: boolean): void {
@@ -603,6 +648,10 @@ function start(): void {
     if (riding === null) {
       const n = npcInReach(player.x, player.z);
       if (n) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
+      if (current && !story && !mission && isTrial(current.key)) {
+        const { key } = current;
+        return { label: `${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
+      }
       const s = nearestScooter(scooters, player.x, player.z);
       if (s) return { label: '🛴 타기', run: () => mount(s) };
       return null;
@@ -1146,7 +1195,7 @@ function start(): void {
     KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyQ: 'q', KeyZ: 'q', KeyC: 'c',
   };
   addEventListener('keydown', (e) => {
-    if ($('intro').hidden === false) return;
+    if ($('intro').hidden === false || room.current) return;
     if ((e.target as HTMLElement).closest('input, textarea, summary, a, button') && e.code !== 'Escape') {
       if (e.code === 'Space' || e.code === 'Enter') return;
     }
@@ -1640,7 +1689,11 @@ function start(): void {
     camera.fov = camera.aspect < 0.8 ? 70 : 55;
     camera.updateProjectionMatrix();
   }
-  addEventListener('resize', resize);
+  addEventListener('resize', () => {
+    resize();
+    // Resizing wipes the canvas, and nothing redraws it while a try is open.
+    if (room.current) renderer.render(scene, camera);
+  });
   resize();
 
   const camPos = new THREE.Vector3();
@@ -1697,6 +1750,10 @@ function start(): void {
   let lastPrompt = '';
   function frame(): void {
     const rawDt = clock.getDelta();
+    if (room.current) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const dt = Math.min(0.05, rawDt);
     const t = clock.elapsedTime;
     playTime += dt;
@@ -2006,6 +2063,8 @@ function start(): void {
       yaw = yawToward([player.x, player.z], [x, z]);
     },
     sunk: () => sunk,
+    trial: () => room.current,
+    trialsDone: () => [...trialsDone].filter(isTrial),
   };
   document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => {
     b.setAttribute('aria-checked', String(b.dataset.mode === mode));
