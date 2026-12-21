@@ -1,6 +1,6 @@
 /**
  * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village), plus seven
+ * islands (from the creation at the campus plaza to the feast in the hanok village), plus ten
  * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
@@ -13,7 +13,7 @@ import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -29,7 +29,10 @@ export type StoryEffect =
   | 'sow' | 'sown' | 'field' | 'reap' | 'harvest'
   | 'brick' | 'babble' | 'scatter'
   | 'stored' | 'shared' | 'give' | 'reunion'
-  | 'wake' | 'news' | 'knock' | 'no-room' | 'star' | 'days-later' | 'follow-star' | 'gift' | 'starry';
+  | 'wake' | 'news' | 'knock' | 'no-room' | 'star' | 'days-later' | 'follow-star' | 'gift' | 'starry'
+  | 'bread-rest' | 'cave' | 'whisper' | 'mantle'
+  | 'together' | 'stone' | 'mock' | 'watch' | 'watched' | 'rampart' | 'door' | 'fifty-two'
+  | 'harp' | 'song' | 'peace' | 'bow';
 type Point = [number, number];
 
 export interface StoryStep {
@@ -44,6 +47,8 @@ export interface StoryStep {
   others?: { at: Point; act: string }[];
   /** Seconds after the step begins before E works, so what just happened can be seen. */
   wait?: number;
+  /** Being there is not enough: the step ends when `ok` says so (standing still and listening). */
+  held?: boolean;
   /** Not shown on the minimap or as a pin (the walker searches). */
   hidden?: boolean;
   hint: string;
@@ -292,12 +297,39 @@ export const GIFTS: { at: Point; act: string }[] = [
   { at: [116, 612], act: tr('🌿 유향 놓기') },
   { at: [116.6, 615], act: tr('🏺 몰약 놓기') },
 ];
-/** Solid only while the story journey is on: the foot of the tower, the storehouse, the stable and its manger. */
+/** 엘리야: bread under a lone tree at the foot of the lookout hill, a cave near the top, a farmer below. */
+export const BROOM_TREE: Point = [157.2, -115.4];
+export const BREAD_SPOT: Point = [160, -114];
+export const CAVE: Point = [173, -204];
+export const CAVE_FRONT: Point = [173, -195];
+export const ELISHA: Point = [212.8, -153];
+export const ELISHA_FRONT: Point = [210.4, -154];
+/** 느헤미야: a wall with a gate where the village's west lane ends, four gaps in it, two watch fires. */
+export const RAMPART = { x: -109, z0: 577, z1: 633, gate: 605, open: 3.2 } as const;
+export const WALL_GAPS: Point[] = [589.5, 597, 613, 620.5].map((z) => [RAMPART.x + 3.6, z] as Point);
+export const WALL_CALL: Point = [-101, 605];
+export const WATCH_FIRES: Point[] = [
+  [-102.6, 601.2],
+  [-102.6, 608.8],
+];
+export const GATE_POSTS: Point[] = [
+  [-106, 602.6],
+  [-106, 607.4],
+];
+/** 다윗: a harp under the cherry tree, and the place to play in front of the pavilion by the pond. */
+export const HARP_TREE: Point = [-27.6, 650];
+export const HARP_SPOT: Point = [-27.6, 664];
+export const KING: Point = [-34.6, 664];
+/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the wall. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
   { x: 124.8, z: 612, hx: 3.6, hz: 5 },
   { x: 120.4, z: 612, hx: 0.8, hz: 1.3 },
+  { x: BROOM_TREE[0], z: BROOM_TREE[1], hx: 0.5, hz: 0.5 },
+  { x: CAVE[0], z: CAVE[1], hx: 5.4, hz: 4 },
+  { x: RAMPART.x, z: (RAMPART.z0 + RAMPART.gate - RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.gate - RAMPART.open - RAMPART.z0) / 2 },
+  { x: RAMPART.x, z: (RAMPART.z1 + RAMPART.gate + RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.z1 - RAMPART.gate - RAMPART.open) / 2 },
 ];
 /** 요셉의 창고: the storehouse on the south-east shore, the scale and the bell in front, the brothers. */
 export const STOREHOUSE: Point = [120, 382];
@@ -399,6 +431,42 @@ export const EXTRAS: ChapterDef[] = [
       { targets: GIFTS.map((g) => g.at), reach: 2.2, act: tr('🎁 선물 놓기'), acts: GIFTS.map((g) => g.act), hint: tr('선물을 구유 앞에 놓아요'), each: 'gift', effect: 'starry' },
     ],
   },
+  {
+    key: 'elijah', no: 16, emoji: '🤫', title: tr('엘리야와 작은 소리'), motif: tr('열왕기상 19장'), time: 'dusk', extra: true,
+    start: [163, -104],
+    intro: tr('무서워서 멀리 달아난 엘리야가 지쳐 주저앉았어요. 나무 그늘에 누군가 빵과 물을 놓아두었네요.'),
+    outro: tr('크고 센 것이 아니라 작고 고요한 소리였어요. 그리고 엘리야는 혼자가 아니었어요.'),
+    steps: [
+      { targets: [BREAD_SPOT], reach: 2.8, act: tr('🍞 쉬어 가기'), hint: tr('나무 그늘에서 빵과 물을 먹고 쉬어요'), effect: 'bread-rest' },
+      { targets: [CAVE_FRONT], reach: 4, hint: tr('기운을 차리고 산 위 동굴까지 올라가요'), effect: 'cave' },
+      { targets: [CAVE_FRONT], reach: 8, held: true, hint: tr('동굴 앞에서 귀를 기울여요'), effect: 'whisper' },
+      { targets: [ELISHA_FRONT], reach: 2.8, act: tr('🧥 겉옷 덮기'), hint: tr('산 아래 밭을 가는 청년에게 가요'), effect: 'mantle' },
+    ],
+  },
+  {
+    key: 'nehemiah', no: 17, emoji: '🪨', title: tr('느헤미야의 성벽'), motif: tr('느헤미야 2~6장'), time: 'any', extra: true,
+    start: [-86, 605],
+    intro: tr('오래전에 무너진 성벽이 그대로예요. 혼자서는 못 하지만, 이웃이 모두 한 칸씩 맡는다면요?'),
+    outro: tr('쉰두 날 만에 성벽이 이어졌어요. 저마다 자기 앞 한 칸씩 맡은 덕분이에요.'),
+    steps: [
+      { targets: [WALL_CALL], reach: 3, act: tr('📣 함께 짓기'), hint: tr('무너진 성문 앞에서 이웃을 불러요'), effect: 'together' },
+      { targets: WALL_GAPS.slice(0, 2), reach: 2.6, act: tr('🪨 돌 돌리기'), wait: 1.5, hint: tr('빈틈 모양에 맞게 돌을 돌려요'), each: 'stone', effect: 'mock' },
+      { targets: WATCH_FIRES, reach: 2.6, act: tr('🔥 파수 세우기'), wait: 2, hint: tr('성문 양쪽에 파수꾼을 세워요'), each: 'watch', effect: 'watched' },
+      { targets: WALL_GAPS.slice(2), reach: 2.6, act: tr('🪨 돌 돌리기'), hint: tr('남은 빈틈도 마저 메워요'), each: 'stone', effect: 'rampart' },
+      { targets: GATE_POSTS, reach: 2.2, act: tr('🚪 문짝 달기'), hint: tr('마지막으로 성문에 문짝을 달아요'), each: 'door', effect: 'fifty-two' },
+    ],
+  },
+  {
+    key: 'david', no: 18, emoji: '🎵', title: tr('다윗의 수금'), motif: tr('사무엘상 16장'), time: 'dusk', extra: true,
+    start: [-14, 652],
+    intro: tr('마음이 어두워 잠 못 이루는 왕이 있어요. 양을 치던 다윗이 수금을 들고 찾아가요.'),
+    outro: tr('왕의 마음이 가벼워졌어요. 작은 손으로 탄 노래가 어두운 방에 불을 켰어요.'),
+    steps: [
+      { targets: [HARP_TREE], reach: 2.6, act: tr('🎵 수금 챙기기'), hint: tr('벚나무 아래에 둔 수금을 챙겨요'), effect: 'harp' },
+      { targets: [HARP_SPOT, HARP_SPOT, HARP_SPOT], reach: 2.8, act: tr('🎶 연주하기'), hint: tr('정자 앞에서 왕에게 들려줘요'), each: 'song', effect: 'peace' },
+      { targets: [HARP_SPOT], reach: 4, act: tr('🙇 인사하기'), wait: 3, hint: tr('왕이 고개를 들었어요. 인사해요'), effect: 'bow' },
+    ],
+  },
 ];
 /** The eight chapters and the extra stories. */
 export const ALL_CHAPTERS: ChapterDef[] = [...CHAPTERS, ...EXTRAS];
@@ -481,6 +549,7 @@ export function updateStory(run: StoryRun, x: number, z: number, now: number, op
   const def = chapterDef(run.key);
   const s = def.steps[run.step];
   if (s.act && !opts.act) return null;
+  if (s.held && !opts.ok) return null;
   if (s.act && (s.others || opts.ok === false)) {
     const place = placeAt(run, x, z);
     if (!place || waiting(run, now)) return null;

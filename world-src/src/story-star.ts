@@ -46,26 +46,26 @@ const CARAVAN_AT: Point[] = [
   [115.6, 621.4],
   [124.4, 627.2],
 ];
-const soft = glowTexture();
+export const soft = glowTexture();
 const STAR_AT = new THREE.Vector3(STABLE[0], 33, STABLE[1]);
 const GAP = 2.7;
 
 /** Someone who walks: people and camels alike. */
-interface Walker {
+export interface Walker {
   o: THREE.Object3D;
   move(t: number, speed: number, emote?: number): void;
 }
-const person = (c: Character): Walker => ({ o: c, move: (t, speed, emote = 0) => c.animate(t, { speed, grounded: true, emote, riding: false, landed: 9 }) });
+export const person = (c: Character): Walker => ({ o: c, move: (t, speed, emote = 0) => c.animate(t, { speed, grounded: true, emote, riding: false, landed: 9 }) });
 const beast = (a: Animal): Walker => ({ o: a, move: (t, speed) => a.animate(t, speed / 4) });
 
-function someone(look: number, scale = 1.2): Character {
+export function someone(look: number, scale = 1.2): Character {
   const p = VILLAGER_PALETTES[look];
   const c = makeCharacter(p.kind, p.palette);
   c.scale.setScalar(scale);
   return c;
 }
-const stand = (o: THREE.Object3D, [x, z]: Point) => o.position.set(x, heightAt(x, z), z);
-const face = (o: THREE.Object3D, [x, z]: Point) => (o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z));
+export const stand = (o: THREE.Object3D, [x, z]: Point) => o.position.set(x, heightAt(x, z), z);
+export const face = (o: THREE.Object3D, [x, z]: Point) => (o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z));
 /** Puts a walker on its new spot, turned the way it went; gives back its speed. */
 function carryTo(w: Walker, [x, z]: Point, dt: number): number {
   const dx = x - w.o.position.x;
@@ -76,7 +76,7 @@ function carryTo(w: Walker, [x, z]: Point, dt: number): number {
   return d / Math.max(dt, 1e-3);
 }
 /** Walks to a spot of its own; true once there. */
-function goTo(w: Walker, to: Point, t: number, dt: number, speed = 7): boolean {
+export function goTo(w: Walker, to: Point, t: number, dt: number, speed = 7): boolean {
   const { x, z } = w.o.position;
   const d = Math.hypot(to[0] - x, to[1] - z);
   if (d < 0.1) return true;
@@ -85,11 +85,11 @@ function goTo(w: Walker, to: Point, t: number, dt: number, speed = 7): boolean {
   w.move(t, speed);
   return false;
 }
-const dot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
+export const dot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** A glow lying on the ground, bent to the slope. */
-function pool(x: number, z: number, r: number, color: string): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+export function pool(x: number, z: number, r: number, color: string): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const geo = new THREE.RingGeometry(0.01, r, 32, 6).rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, heightAt(x + p.getX(i), z + p.getZ(i)) + 0.12);

@@ -19,7 +19,7 @@ import {
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
   ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  BABEL, BABEL_FLOORS, BABEL_SPOT, GROUPS, NOAH_ANIMALS, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
   isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
   storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
@@ -28,8 +28,14 @@ import { canaView, creationView, noahView, samaritanView, waterBucket, wineCup }
 import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { babelView, josephView, sowerView } from './story-more';
 import { starView, type StarStage } from './story-star';
+import { cloak, voiceView } from './story-voice';
+import { wallView } from './story-wall';
+import { harpMesh, harpView } from './story-harp';
+import { storySound } from './story-sound';
+import { createHarp } from './harp';
 import {
-  HARVEST, MAX_SACKS, along, babble, craneSlack, craneSwing, goodYears, leanYears, newSearch, searchStep, sideOf, starRoute, type Search, type YearsRun,
+  GAP_STONES, HARVEST, HUSH, MAX_SACKS, NOISES, STRINGS, WALL_DAYS, along, babble, craneSlack, craneSwing, goodYears, heard, leanYears, listenStep, newListening,
+  newSearch, searchStep, sideOf, starRoute, stoneFits, wallDay, type Listening, type Search, type YearsRun,
 } from './story-play';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
@@ -81,6 +87,9 @@ declare global {
       crane(): { off: number; good: boolean };
       /** Sacks set on the scale. */
       sacks(): number;
+      /** What passes the cave (3 = quiet) and the seconds stood still; the harp string to pluck next. */
+      listening(): { phase: number; still: number } | null;
+      harp(): number | null;
       /** The story of the blank map: the stop to do next, or null when it is not being played. */
       journey(): number | null;
       /** Thirty-second tries: the one open now, and the ones solved. */
@@ -304,9 +313,39 @@ function start(): void {
   const babelV = babelView();
   const josephV = josephView();
   const starV = starView(reduceMotion);
+  const voiceV = voiceView(reduceMotion);
+  const wallV = wallView();
+  const harpV = harpView(reduceMotion);
+  const sound = storySound(() => (audio ??= new AudioContext()));
+  const cloakHeld = cloak();
+  const harpHeld = harpMesh();
+  harpHeld.position.set(0.08, 0.5, 0.5);
+  harpHeld.rotation.y = -0.25;
+  /** 엘리야: what passes the cave, and how long the walker has stood still. */
+  let listening: Listening | null = null;
+  /** 느헤미야: quarter turns of each stone, and the gap the view has turned to. */
+  let turns = [0, 0, 0, 0];
+  let gapSeen: number | null = null;
+  /** 다윗: true while a song that was just played to its end is being told to the story. */
+  let sung = false;
+  const harp = createHarp($('harp'), {
+    sound: (i) => {
+      sound.string(STRINGS[i]);
+      harpV.note(i);
+    },
+    song: () => {
+      sung = true;
+      tickStory(true);
+      sung = false;
+    },
+    leave: () => {
+      harp.close();
+      canvas.focus();
+    },
+  });
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV);
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -372,6 +411,23 @@ function start(): void {
       starV.reset(done);
       starV.setPath([]);
       search = null;
+    }
+    if (key === 'elijah') {
+      voiceV.setActive(false);
+      voiceV.reset(done);
+      listening = null;
+      sound.stop();
+    }
+    if (key === 'nehemiah') {
+      wallV.setActive(false);
+      wallV.reset(done);
+      turns = [0, 0, 0, 0];
+      gapSeen = null;
+    }
+    if (key === 'david') {
+      harpV.setActive(false);
+      harpV.reset(done);
+      harp.close();
     }
   }
   for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
@@ -899,7 +955,7 @@ function start(): void {
   function currentAction(): Action {
     if (talking) return { label: tr('다음'), run: nextLine };
     if (story) {
-      const lab = riding === null && !years && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
+      const lab = riding === null && !years && !harp.shown && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
       if (lab) return { label: lab, run: () => tickStory(true) };
     } else if (mode === 'story' && !mission && riding === null) {
       const c = chapterAt(player.x, player.z, storyDone);
@@ -1060,7 +1116,7 @@ function start(): void {
 
   /* -------------------------------------------------------------- story */
   function dropCarry(): void {
-    carry.remove(basketHeld, lanternHeld, bucketHeld, cupHeld);
+    carry.remove(basketHeld, lanternHeld, bucketHeld, cupHeld, cloakHeld, harpHeld);
     if (sheepV.lost.parent === carry) sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
   }
   /** Moves the walker to another place, with the camera already behind him. */
@@ -1129,6 +1185,14 @@ function start(): void {
     if (key === 'babel') babelV.setActive(true);
     if (key === 'joseph') josephV.setActive(true);
     if (key === 'star') starV.setActive(true);
+    if (key === 'elijah') {
+      voiceV.setActive(true);
+      carry.add(cloakHeld);
+    }
+    if (key === 'nehemiah') wallV.setActive(true);
+    if (key === 'david') harpV.setActive(true);
+    // Their first place may lie behind the visitor.
+    if (key === 'elijah' || key === 'nehemiah' || key === 'david') yaw = yawToward([player.x, player.z], c.steps[0].targets[0] as [number, number]);
     if (key === 'noah') {
       settleScene('noah', false);
       noahV.setRain(true);
@@ -1206,6 +1270,8 @@ function start(): void {
     if (!story || bough !== null) return null;
     const s = currentStep(story);
     if (s.hidden || atCrane()) return null;
+    // At the cave, at a gap or at the harp the pin would only stand in the way.
+    if ((s.held && atCave()) || gapInReach() !== null || (story.key === 'david' && story.step > 0 && nearTo(HARP_SPOT, 4))) return null;
     if (s.targets.includes('father')) return father;
     return storyTarget(story, player.x, player.z);
   }
@@ -1213,6 +1279,8 @@ function start(): void {
   const byStar = () => story?.key === 'star' && !!currentStep(story).hidden;
   /** It does not dawn in the middle of the story, nor while its people are still there for a picture. */
   const holdNight = () => (story ?? linger)?.key === 'star' && daylight(dayClock).night > 0.95;
+  /** These three stay in the light they were set in, however long the visitor takes. */
+  const holdDusk = () => !!story && ['elijah', 'nehemiah', 'david'].includes(story.key);
   function tickStar(dt: number): void {
     if (!byStar()) {
       if (search) starV.setPath([]);
@@ -1225,6 +1293,92 @@ function start(): void {
     if (search.shown > 0 && !was.shown) toast(tr('✨ 별빛이 길을 비춰 줘요'), 2400);
     if (search.shown > 0) starV.setPath(along([[player.x, player.z], ...starRoute([player.x, player.z], STABLE_FRONT)], 2.6, 14));
     else if (was.shown > 0) starV.setPath([]);
+  }
+  const nearTo = ([x, z]: readonly [number, number], r: number) => Math.hypot(player.x - x, player.z - z) < r;
+  const atCave = () => nearTo(CAVE_FRONT, 8);
+  const atWall = () => story?.key === 'nehemiah' && (story.step === 1 || story.step === 3);
+  /** The nearest gap of this step that is still open, within so many units. */
+  function openGap(within: number): number | null {
+    if (!story || !atWall()) return null;
+    const first = story.step === 1 ? 0 : 2;
+    let best: number | null = null;
+    let bestD = within;
+    for (const k of [0, 1]) {
+      const d = Math.hypot(WALL_GAPS[first + k][0] - player.x, WALL_GAPS[first + k][1] - player.z);
+      if (!story.done.has(k) && d < bestD) {
+        bestD = d;
+        best = first + k;
+      }
+    }
+    return best;
+  }
+  const gapInReach = () => openGap(2.6);
+  /** Shows the stone of the gap ahead; the view turns to the wall once, when the walker gets there. */
+  function tickWall(): void {
+    if (story?.key !== 'nehemiah') return;
+    wallV.aim(openGap(8));
+    const n = gapInReach();
+    if (n === null || n === gapSeen) return;
+    gapSeen = n;
+    yaw = yawToward([player.x, player.z], [RAMPART.x, WALL_GAPS[n][1]]);
+    pitch = Math.min(pitch, 0.3);
+  }
+  interface FixedView {
+    eye: [number, number, number];
+    at: [number, number, number];
+  }
+  /** A view from the side or the front, where the walker would otherwise hide what the scene is about. */
+  function sceneView(): FixedView | null {
+    if (!story || posing !== null || riding !== null) return null;
+    // A tall phone sees less from side to side: stand further back.
+    const back = camera.aspect < 0.8 ? 1.4 : 1;
+    if (listening && atCave()) {
+      const y = heightAt(...CAVE_FRONT);
+      return { eye: [CAVE_FRONT[0] + 1.5, y + 4.4, CAVE_FRONT[1] + 7.7], at: [CAVE_FRONT[0], y + 1.7, CAVE_FRONT[1] - 1] };
+    }
+    const n = gapInReach();
+    if (n !== null) {
+      const z = WALL_GAPS[n][1];
+      const y = heightAt(RAMPART.x, z);
+      // From the gate's side, where nobody stands.
+      const side = n < 2 ? 1 : -1;
+      return { eye: [RAMPART.x + 9 * back, y + 3.2 * back, z + side * 5 * back], at: [RAMPART.x + 0.8, y + 1.3, z + side * 0.7] };
+    }
+    if (story.key === 'david' && story.step > 0 && (harp.shown || story.step === 2) && nearTo(HARP_SPOT, 4)) {
+      const y = heightAt(...HARP_SPOT);
+      // On a phone held sideways the strings take the lower half: look lower, so king and player stay above them.
+      const low = harp.shown && canvas.clientHeight < 440 ? 2.6 : 0;
+      return { eye: [HARP_SPOT[0] + 6.5 * back, y + 3 * back, HARP_SPOT[1] + 6 * back], at: [HARP_SPOT[0] - 4, y + 1.5 - low, HARP_SPOT[1] - 0.4] };
+    }
+    return null;
+  }
+  let fixed: FixedView | null = null;
+  let fixedFor = 0;
+  let fixedView = 0;
+  function placeStone(at: [number, number] | undefined): void {
+    const n = WALL_GAPS.findIndex((p) => p === at);
+    if (n < 0) return;
+    wallV.turn(n, GAP_STONES[n].need + 4 * Math.floor(turns[n] / 4));
+    wallV.fill(n);
+    window.setTimeout(() => sound.thud(), 550);
+  }
+  /** Wind, quake and fire go by on their own; then only standing still lets the small voice be heard. */
+  function tickVoice(dt: number): void {
+    if (!listening || story?.key !== 'elijah') return;
+    if (!atCave()) return sound.hush(0);
+    const was = listening;
+    listening = listenStep(was, player.moving || !player.grounded || riding !== null, dt);
+    const { phase } = listening;
+    if (was.phase === 0 && was.at === 0) sound.noise('wind', NOISES[0].seconds);
+    if (phase !== was.phase) {
+      toast([tr('💨 바람이 지나갔어요. 바람 속에는 아무 말도 없었어요'), tr('🪨 땅이 멎었어요. 흔들림 속에도 없었어요'), tr('🔥 불길이 지나갔어요. 불 속에도 없었어요. 이제… 고요해요')][was.phase], 3400);
+      if (phase < NOISES.length) sound.noise(NOISES[phase].key, NOISES[phase].seconds);
+    }
+    sound.hush(phase < NOISES.length ? 0 : listening.still / HUSH);
+  }
+  function tickHarp(): void {
+    if (harp.shown && (story?.key !== 'david' || !nearTo(HARP_SPOT, 2.8))) harp.close();
+    harp.update(storyTime);
   }
   /** Working the crane: the pin would hide the brick, and the camera steps back to show the whole tower. */
   const atCrane = () => story?.key === 'babel' && story.step === 0 && Math.hypot(player.x - BABEL_SPOT[0], player.z - BABEL_SPOT[1]) < 4;
@@ -1247,6 +1401,15 @@ function start(): void {
     if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? tr('가라앉고 있어요! 불빛 쪽으로 눈을 돌려요') : s.hint;
     if (story.key === 'sower' && waiting(story, storyTime)) return story.step === 1 ? tr('🌱 씨앗마다 어떻게 되는지 지켜봐요') : tr('🌾 이삭이 익어 가요…');
     if (story.key === 'babel' && story.step === 0) return T`${s.hint} (${story.done.size}/${BABEL_FLOORS}층)`;
+    if (story.key === 'elijah' && listening) {
+      if (!atCave()) return tr('동굴 앞으로 돌아가요');
+      if (listening.phase < NOISES.length) return [tr('💨 큰 바람이 몰아쳐요'), tr('🪨 땅이 흔들려요'), tr('🔥 불길이 지나가요')][listening.phase];
+      return player.moving ? tr('👣 발소리에 묻혀요. 손을 떼고 가만히 서 보세요') : tr('🤫 그대로 가만히… 작은 소리가 들려요');
+    }
+    if (story.key === 'nehemiah' && story.step > 0) {
+      const jobs = [0, 0, 2, 2, 4][story.step] + (story.step === 2 ? 0 : story.done.size);
+      return T`${s.hint} (${story.done.size}/${s.targets.length}) · ${WALL_DAYS}일 중 ${wallDay(jobs)}일`;
+    }
     if (search && search.stuck > 6) {
       const side = sideOf(yaw, [player.x, player.z], STABLE_FRONT);
       return { ahead: tr('🌟 별이 앞에 있어요. 그대로 걸어요'), left: tr('🌟 별은 왼쪽에 있어요. 고개를 돌려요'), right: tr('🌟 별은 오른쪽에 있어요. 고개를 돌려요'), behind: tr('🌟 별은 뒤쪽에 있어요. 돌아서요') }[side];
@@ -1285,6 +1448,15 @@ function start(): void {
       toast(tr('🧱 앗, 비껴갔어요. 초록빛일 때 다시 놓아 봐요'), 1800);
     }
     if (ev.key === 'joseph') ringYears(ev.step === 1);
+    if (ev.key === 'nehemiah') {
+      const n = gapInReach();
+      if (n !== null) wallV.turn(n, (turns[n] += 1));
+    }
+    if (ev.key === 'david') {
+      harp.open(story!.done.size);
+      placeAt(...HARP_SPOT, KING);
+      pitch = 0.2;
+    }
   }
   const starStage = (s: StarStage) => starV.setStage(s);
   const craneFloor = () => (story?.key === 'babel' && story.step === 0 ? story.done.size : 0);
@@ -1600,6 +1772,88 @@ function start(): void {
           window.setTimeout(() => toast(coarse ? tr('📷 별이 가득해요. 카메라 버튼으로 기념사진을 남겨 보세요') : tr('📷 별이 가득해요. P를 눌러 기념사진을 남겨 보세요'), 4600), 5400);
         } else if (ev.kind === 'step') toast(T`🎁 선물을 놓았어요 (${ev.done}/${ev.total})`, 1500);
         break;
+      // 엘리야와 작은 소리
+      case 'bread-rest':
+        voiceV.eat();
+        toast(tr('🍞 따뜻한 빵과 물. 한숨 자고 나니 다시 걸을 힘이 나요'), 3000);
+        break;
+      case 'cave':
+        listening = newListening();
+        target = null;
+        route = [];
+        // The view comes round to the front (see sceneView); forward now leads to the cave.
+        yaw = yawToward([CAVE_FRONT[0] + 1.5, CAVE_FRONT[1] + 7.7], CAVE_FRONT);
+        banner('story', tr('엘리야와 작은 소리'), tr('⛰️ 동굴 앞에 섰어요'), tr('무언가 지나가요. 어디에서 말을 걸어올까요?'), 3000);
+        break;
+      case 'whisper':
+        listening = null;
+        sound.hush(0);
+        banner('story', tr('엘리야와 작은 소리'), tr('🤫 "여기서 무얼 하고 있니?"'), tr('아주 작고 다정한 소리였어요. 산 아래에 함께 걸을 사람이 있대요.'), 4200);
+        break;
+      case 'mantle':
+        carry.remove(cloakHeld);
+        voiceV.follow();
+        break;
+      // 느헤미야의 성벽
+      case 'together':
+        wallV.gather();
+        banner('story', tr('느헤미야의 성벽'), tr('📣 "함께 지어요!"'), tr('이웃들이 한 칸씩 맡으러 달려와요. E를 누르면 돌이 돌아가고, 모양이 맞으면 쏙 들어가요.'), 4200);
+        break;
+      case 'stone':
+      case 'mock':
+      case 'rampart': {
+        placeStone(ev.at);
+        const n = WALL_GAPS.findIndex((p) => p === ev.at);
+        if (ev.effect === 'stone') toast([tr('🪨 금세공인네 칸이 메워졌어요'), tr('🪨 향료 장수네 칸이 메워졌어요'), tr('🪨 딸들과 함께 온 아버지네 칸이 메워졌어요'), tr('🪨 장사꾼들 칸이 메워졌어요')][n] ?? '', 2200);
+        else if (ev.effect === 'mock') {
+          wallV.setMockers(true);
+          clockTarget = nextPhase(dayClock, 0.71, DAY_LENGTH);
+          banner('story', tr('느헤미야의 성벽'), tr('😏 "여우만 올라가도 무너지겠네!"'), tr('성문 밖에서 비웃는 소리가 들려요. 다투는 대신 파수꾼을 세우고 계속 지어요.'), 4200);
+        } else banner('story', tr('느헤미야의 성벽'), tr('🪨 빈틈이 모두 메워졌어요'), tr('이제 성문에 문짝을 달 차례예요.'), 3000);
+        break;
+      }
+      case 'watch':
+      case 'watched': {
+        const i = WATCH_FIRES.findIndex((p) => p === ev.at);
+        if (i >= 0) wallV.light(i);
+        if (ev.effect === 'watched') {
+          wallV.setMockers(false);
+          toast(tr('🔥 절반은 지키고 절반은 지어요. 비웃던 사람들도 돌아갔어요'), 3200);
+        } else toast(tr('🔥 파수꾼이 불을 밝혔어요'), 1500);
+        break;
+      }
+      case 'door':
+      case 'fifty-two': {
+        const i = GATE_POSTS.findIndex((p) => p === ev.at);
+        if (i >= 0) wallV.hang(i);
+        sound.thud();
+        if (ev.effect === 'fifty-two') {
+          clockTarget = nextPhase(dayClock, 0.3, DAY_LENGTH);
+          wallV.cheer();
+          setEmote(1);
+        } else toast(tr('🚪 문짝 하나를 달았어요. 하나 남았어요'), 1800);
+        break;
+      }
+      // 다윗의 수금
+      case 'harp':
+        harpV.take();
+        carry.add(harpHeld);
+        toast(tr('🎵 수금을 챙겼어요. 연못가 정자에 왕이 앉아 있어요'), 2800);
+        break;
+      case 'song':
+        harpV.setSongs(ev.kind === 'step' ? ev.done : 1);
+        toast(ev.kind === 'step' && ev.done === 1 ? tr('🏮 등불 하나가 켜졌어요. 왕이 귀를 기울여요') : tr('🏮 어둠이 옅어져요. 왕이 고개를 들어요'), 2600);
+        break;
+      case 'peace':
+        harpV.setSongs(3);
+        harp.close();
+        canvas.focus();
+        banner('story', tr('다윗의 수금'), tr('🏮 정자가 환해졌어요'), tr('"네 노래를 들으니 마음이 놓이는구나."'), 3600);
+        break;
+      case 'bow':
+        harpV.bow();
+        setEmote(1);
+        break;
     }
     if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
     if (ev.kind === 'done') {
@@ -1610,14 +1864,24 @@ function start(): void {
       banner('ok', T`${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
       if (all) window.setTimeout(() => toast(tr('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!'), 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 일곱 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 열 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
       else pointToNextChapter();
     }
   }
+  /** Whether E works right now, or whether what the step waits for has happened; undefined when it does not matter. */
+  function storyOk(): boolean | undefined {
+    if (!story) return undefined;
+    const { key, step } = story;
+    if (key === 'babel' && step === 0) return craneGood();
+    if (key === 'joseph' && step < 2) return plan(step === 1).end === 'ok';
+    if (key === 'elijah' && step === 2) return !!listening && heard(listening);
+    if (key === 'david' && step === 1) return sung;
+    const gap = gapInReach();
+    return gap === null ? undefined : stoneFits(GAP_STONES[gap], turns[gap] + 1);
+  }
   function tickStory(act = false): void {
     if (!story) return;
-    const ok = story.key === 'babel' && story.step === 0 ? craneGood() : story.key === 'joseph' && story.step < 2 ? plan(story.step === 1).end === 'ok' : undefined;
-    const ev = updateStory(story, player.x, player.z, storyTime, { act, father, ok });
+    const ev = updateStory(story, player.x, player.z, storyTime, { act, father, ok: storyOk() });
     if (ev) applyStory(ev);
     if (!story) return;
     const p = $('run-p');
@@ -1694,6 +1958,11 @@ function start(): void {
       if (e.code === 'Space' || e.code === 'Enter') return;
     }
     if (!$('bigmap').hidden && e.code !== 'KeyM' && e.code !== 'Escape') return;
+    const string = harp.shown ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : null;
+    if (string) {
+      if (!e.repeat) harp.press(Number(string[1]) - 1);
+      return;
+    }
     const k = KEYMAP[e.code];
     if (k) {
       keys.add(k);
@@ -1728,6 +1997,7 @@ function start(): void {
       demoMenu.open = false;
       if (!$('bigmap').hidden) toggleBigMap(false);
       if (talking) closeTalk();
+      if (harp.shown) harp.close();
     }
     if (e.shiftKey) keys.add('shift');
   });
@@ -2269,7 +2539,20 @@ function start(): void {
     camPos.lerp(tmp, k);
     look.lerp(tmp.set(player.x, player.y + 1.6 + lift + air, player.z), first ? 1 : 1 - Math.exp(-dt * 14));
     camera.position.copy(camPos);
-    camera.lookAt(look);
+    const view = sceneView();
+    if (view) {
+      fixed = view;
+      // Long enough to see the stone slide in after its last turn.
+      fixedFor = playTime + 1.3;
+    }
+    const go = fixed && (view || (playTime < fixedFor && atWall())) ? 1 : 0;
+    fixedView += (go - fixedView) * (reduceMotion ? 1 : Math.min(1, dt * 3.5));
+    if (fixed && fixedView > 0.002) {
+      camera.position.lerp(tmp.set(...fixed.eye), fixedView);
+      camera.lookAt(tmp.set(...fixed.at).sub(look).multiplyScalar(fixedView).add(look));
+    } else camera.lookAt(look);
+    const jolt = voiceV.shake();
+    if (jolt > 0.01) camera.position.add(tmp.set(Math.sin(playTime * 43) * 0.16 * jolt, Math.sin(playTime * 57) * 0.2 * jolt, Math.cos(playTime * 39) * 0.16 * jolt));
     first = false;
   }
 
@@ -2298,7 +2581,7 @@ function start(): void {
       // Real time, not the capped frame step, so dusk comes in about 4 s even on slow devices.
       dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * 0.12);
       if (dayClock >= clockTarget) clockTarget = null;
-    } else if (!reduceMotion && !holdNight()) dayClock += dt;
+    } else if (!reduceMotion && !holdNight() && !holdDusk()) dayClock += dt;
     gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
     nightNow = applyDaylight();
 
@@ -2424,6 +2707,9 @@ function start(): void {
     tickWater(dt);
     tickTower();
     tickStar(storyDt);
+    tickVoice(storyDt);
+    tickWall();
+    tickHarp();
     coinView.update(t, coinsTaken);
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
@@ -2464,7 +2750,7 @@ function start(): void {
         samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
       } else samV.update(t, null, 0, 0);
     }
-    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = storyOn;
+    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = voiceV.visible = wallV.visible = harpV.visible = storyOn;
     if (linger && playTime > linger.until) {
       settleScene(linger.key, true);
       linger = null;
@@ -2488,6 +2774,9 @@ function start(): void {
       babelV.update(t, storyDt);
       josephV.update(t, storyDt);
       starV.update(t, storyDt, { me: [player.x, player.z], eye: camera.position, night: nightNow });
+      voiceV.update(t, storyDt, { me: [player.x, player.z], listening });
+      wallV.update(t, storyDt, [player.x, player.z]);
+      harpV.update(t, storyDt);
       breadV.update(t);
       sheepV.update(t);
     }
@@ -2620,6 +2909,8 @@ function start(): void {
     crane: () => ({ off: craneOff(), good: playTime >= craneReady && craneGood() }),
     sacks: () => sacks,
     starlight: () => (search?.shown ?? 0) > 0,
+    listening: () => listening && { phase: listening.phase, still: listening.still },
+    harp: () => harp.next(),
     journey: () => (journeyOn ? journey.step : null),
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),

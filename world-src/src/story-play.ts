@@ -139,3 +139,85 @@ export function starRoute([x, z]: Point, to: Point): Point[] {
   const south = z > 640;
   return [...(x < -4 && south ? [[0, 680] as Point] : x < 4 && !south ? [[0, NORTH_LANE] as Point] : []), south ? [100, 680] : [east, NORTH_LANE], to];
 }
+
+/* ------------------------------------------------ wind, quake, fire and a small voice */
+/** What passes the cave by itself, and for how many seconds. Then it is quiet. */
+export const NOISES = [
+  { key: 'wind', seconds: 5.5 },
+  { key: 'quake', seconds: 4.5 },
+  { key: 'fire', seconds: 5.5 },
+] as const;
+/** Seconds of standing still before the small voice is heard. */
+export const HUSH = 5;
+export interface Listening {
+  /** Index into NOISES; NOISES.length when all have passed. */
+  phase: number;
+  /** Seconds into the noise. */
+  at: number;
+  /** Seconds stood still in the quiet. */
+  still: number;
+}
+export const newListening = (): Listening => ({ phase: 0, at: 0, still: 0 });
+/** The noises pass whatever the walker does; in the quiet only standing still helps. Steps cover the voice again. */
+export function listenStep(l: Listening, moving: boolean, dt: number): Listening {
+  if (l.phase < NOISES.length) {
+    const at = l.at + dt;
+    return at >= NOISES[l.phase].seconds ? { phase: l.phase + 1, at: 0, still: 0 } : { ...l, at };
+  }
+  return { ...l, still: moving ? Math.max(0, l.still - dt * 2) : Math.min(HUSH, l.still + dt) };
+}
+export const heard = (l: Listening) => l.phase >= NOISES.length && l.still >= HUSH;
+
+/* ------------------------------------------------ stones for the gaps in the wall */
+/** A stone of small blocks in a 3 by 3 frame, seen from the village. */
+export type Cells = readonly [string, string, string];
+export interface GapStone {
+  cells: Cells;
+  /** Quarter turns clockwise until it matches the gap. */
+  need: number;
+}
+/** Each looks different after every quarter turn, so exactly one of the four ways fits. */
+export const GAP_STONES: GapStone[] = [
+  { cells: ['x..', 'x..', 'xxx'], need: 2 },
+  { cells: ['xxx', '.x.', '.x.'], need: 1 },
+  { cells: ['xx.', 'xx.', 'x..'], need: 3 },
+  { cells: ['x..', 'xx.', '.xx'], need: 2 },
+];
+/** The same stone after quarter turns clockwise. */
+export function turnCells(cells: Cells, turns: number): Cells {
+  let c = cells;
+  for (let k = 0; k < ((turns % 4) + 4) % 4; k++) c = [0, 1, 2].map((r) => [0, 1, 2].map((q) => c[2 - q][r]).join('')) as unknown as Cells;
+  return c;
+}
+export const gapCells = (s: GapStone) => turnCells(s.cells, s.need);
+export const stoneFits = (s: GapStone, turns: number) => turnCells(s.cells, turns).join() === gapCells(s).join();
+export const WALL_DAYS = 52;
+/** Days gone by after so many of the six jobs (four gaps, two doors). */
+export const wallDay = (jobs: number) => Math.round((WALL_DAYS * Math.min(6, jobs)) / 6);
+
+/* ------------------------------------------------ songs on four strings */
+/** Short tunes made up for this world, one string number per note. */
+export const SONGS: readonly (readonly number[])[] = [
+  [0, 1, 2],
+  [2, 3, 1, 0],
+  [0, 2, 3, 2, 1],
+];
+/** G, A, C and E: any order of them sounds friendly. */
+export const STRINGS = [392, 440, 523.25, 659.25] as const;
+export interface Playing {
+  song: number;
+  /** Notes of the song already repeated. */
+  at: number;
+  /** Wrong strings in this song. */
+  misses: number;
+}
+export const newPlaying = (song = 0): Playing => ({ song, at: 0, misses: 0 });
+/** One string plucked. A wrong one starts the tune again; nothing is lost. */
+export function pluck(p: Playing, string: number): { next: Playing; result: 'note' | 'wrong' | 'song' } {
+  const tune = SONGS[p.song];
+  if (tune[p.at] !== string) return { next: { ...p, at: 0, misses: p.misses + 1 }, result: 'wrong' };
+  if (p.at + 1 === tune.length) return { next: { song: p.song + 1, at: 0, misses: 0 }, result: 'song' };
+  return { next: { ...p, at: p.at + 1 }, result: 'note' };
+}
+/** After two wrong strings the next one lights up by itself. */
+export const helpString = (p: Playing) => (p.misses >= 2 && p.song < SONGS.length ? SONGS[p.song][p.at] : null);

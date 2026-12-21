@@ -26,10 +26,10 @@ const gap = (p: { x: number; z: number }, t: readonly number[]) => Math.hypot(p.
 afterEach(() => setStoryZone(null));
 
 describe('덧붙인 이야기', () => {
-  it('adds seven stories without touching the eight chapters', () => {
+  it('adds ten stories without touching the eight chapters', () => {
     expect(CHAPTERS).toHaveLength(8);
-    expect(EXTRAS.map((c) => c.key)).toEqual(['zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star']);
-    expect(ALL_CHAPTERS).toHaveLength(15);
+    expect(EXTRAS.map((c) => c.key)).toEqual(['zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david']);
+    expect(ALL_CHAPTERS).toHaveLength(18);
     for (const c of EXTRAS) {
       expect(chapterLabel(c)).toBe('덧붙인 이야기');
       expect(c.motif).toMatch(/\d+장$/);
@@ -52,12 +52,12 @@ describe('덧붙인 이야기', () => {
   });
 
   it('shows the open markers: the next chapter plus the extras left, and finished ones once all are done', () => {
-    expect([...openChapters([])].sort()).toEqual(['babel', 'creation', 'jonah', 'joseph', 'sower', 'star', 'water', 'zacchaeus']);
-    expect([...openChapters(['creation', 'water'])].sort()).toEqual(['babel', 'jonah', 'joseph', 'noah', 'sower', 'star', 'zacchaeus']);
+    expect([...openChapters([])].sort()).toEqual(['babel', 'creation', 'david', 'elijah', 'jonah', 'joseph', 'nehemiah', 'sower', 'star', 'water', 'zacchaeus']);
+    expect([...openChapters(['creation', 'water'])].sort()).toEqual(['babel', 'david', 'elijah', 'jonah', 'joseph', 'nehemiah', 'noah', 'sower', 'star', 'zacchaeus']);
     const over = openChapters([...MAIN, 'water']);
     for (const k of MAIN) expect(over.has(k)).toBe(true);
     expect(over.has('water')).toBe(false);
-    expect(openChapters([...MAIN, ...EXTRAS.map((c) => c.key)]).size).toBe(15);
+    expect(openChapters([...MAIN, ...EXTRAS.map((c) => c.key)]).size).toBe(18);
   });
 
   it('keeps every step reachable in the place it is played', () => {

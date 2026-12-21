@@ -547,7 +547,7 @@ try {
   await finished('joseph');
   await shot('extra-joseph');
   if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/7')) fail('extra story count');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/10')) fail('extra story count');
   console.log('PASS extra story: seven good years kept, seven lean ones shared');
 
   // 별을 따라서: three shepherds, three gates, then no map at all: hold W toward the star.
@@ -585,8 +585,92 @@ try {
   }
   await finished('star');
   await shot('extra-star', 4000);
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('7/7')) fail('extra story count');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('7/10')) fail('extra story count');
   console.log('PASS extra story: following the star without a map, gifts at the stable');
+
+  // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
+  await startAt(163, -104, 'elijah');
+  await toTarget();
+  await press();
+  await step('elijah', 1);
+  await toTarget();
+  await step('elijah', 2);
+  await toTarget();
+  await sp.waitForFunction(() => window.__world.listening()?.phase === 2, null, { timeout: 120000 });
+  await shot('extra-elijah-fire', 1500);
+  await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
+  await toTarget();
+  await press();
+  await finished('elijah');
+  await shot('extra-elijah');
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('8/10')) fail('extra story count');
+  console.log('PASS extra story: a small voice after wind, quake and fire');
+
+  // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
+  const fillGap = async () => {
+    await toTarget();
+    const state = () => sp.evaluate(() => JSON.stringify([window.__world.story(), window.__world.storyTarget()]));
+    const before = await state();
+    for (let i = 0; i < 6; i++) {
+      await press();
+      if ((await state()) !== before) return i + 1;
+    }
+    return fail('the stone never fitted');
+  };
+  await startAt(-86, 605, 'nehemiah');
+  await toTarget();
+  await press();
+  await step('nehemiah', 1);
+  let stoneTurns = (await fillGap()) + (await fillGap());
+  await step('nehemiah', 2);
+  for (let i = 0; i < 2; i++) {
+    await toTarget();
+    await press();
+  }
+  await step('nehemiah', 3);
+  await shot('extra-nehemiah-watch');
+  stoneTurns += (await fillGap()) + (await fillGap());
+  if (stoneTurns < 6) fail(`stones fitted without turning: ${stoneTurns}`);
+  await step('nehemiah', 4);
+  for (let i = 0; i < 2; i++) {
+    await toTarget();
+    await press();
+  }
+  await finished('nehemiah');
+  await shot('extra-nehemiah', 4000);
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('9/10')) fail('extra story count');
+  console.log('PASS extra story: a wall rebuilt one gap at a time');
+
+  // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
+  await startAt(-14, 652, 'david');
+  await toTarget();
+  await press();
+  await step('david', 1);
+  await toTarget();
+  await press();
+  await sp.waitForSelector('#harp:not([hidden])', { timeout: 30000 });
+  const nextString = async () => {
+    await sp.waitForFunction(() => window.__world.harp() !== null, null, { timeout: 60000 });
+    return sp.evaluate(() => window.__world.harp());
+  };
+  for (let i = 0; i < 2; i++) {
+    await sp.keyboard.press(`Digit${(((await nextString()) + 1) % 4) + 1}`);
+    await sw(300);
+  }
+  await nextString();
+  await sp.waitForSelector('.harp-strings .help', { timeout: 30000 });
+  for (let i = 0; i < 12; i++) {
+    await sp.click(`#harp [data-string="${await nextString()}"]`);
+    await sw(120);
+  }
+  await step('david', 2);
+  if (await sp.isVisible('#harp')) fail('the harp panel stayed open after the last song');
+  await shot('extra-david-bright');
+  await press();
+  await finished('david');
+  await shot('extra-david', 3000);
+  if (!(await sp.textContent('#side-list .story-more'))?.includes('10/10')) fail('extra story count');
+  console.log('PASS extra story: three songs for the king');
   await sp.close();
 
   const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

@@ -108,7 +108,7 @@ describe('the three later stories', () => {
     for (const [x, z] of spots) if (!blocked(x, z, index)) expect(blocked(x, z, solid), `${x},${z}`).toBe(false);
   });
   it('keep phone button names short enough to show whole', () => {
-    for (const key of ['sower', 'babel', 'joseph'] as ChapterKey[])
+    for (const key of ['sower', 'babel', 'joseph', 'elijah', 'nehemiah', 'david'] as ChapterKey[])
       for (const s of chapterDef(key).steps)
         for (const label of [s.act, ...(s.acts ?? []), ...(s.others ?? []).map((o) => o.act)]) if (label) expect(label.replace(/^\S+\s/, '').length, label).toBeLessThanOrEqual(6);
   });

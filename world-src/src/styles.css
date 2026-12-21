@@ -287,6 +287,29 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 
 html[lang='en'] .touch-btns button { font-size: 12px; line-height: 1.15; }
 html[lang='en'] .touch-btns button.act { font-size: 13px; }
+/* The four strings of the harp (다윗의 수금); the same colours as on the harp itself. */
+.harp { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding: 12px 16px 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 10px 30px rgba(24, 24, 27, 0.22); text-align: center; z-index: 5; }
+.harp[hidden] { display: none; }
+.harp p { margin: 0 0 8px; font-weight: 700; font-size: 14px; min-height: 1.4em; }
+.harp-strings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.harp-strings button { --c: #dc2626; position: relative; height: 92px; border: 2px solid var(--d-line, #e4e4e7); border-radius: 14px; background: #fff; display: grid; justify-items: center; align-content: space-between; padding: 8px 0 6px; opacity: 0.62; touch-action: manipulation; }
+.harp-strings .s2 { --c: #b45309; }
+.harp-strings .s3 { --c: #15803d; }
+.harp-strings .s4 { --c: #2563eb; }
+.harp-strings i { width: 5px; height: 48px; border-radius: 3px; background: var(--c); }
+.harp-strings b { font: 700 15px var(--d-mono); color: var(--c); }
+.harp.ready .harp-strings button { opacity: 1; cursor: pointer; }
+.harp-strings button.lit { opacity: 1; background: var(--c); border-color: var(--c); transform: translateY(-4px); }
+.harp-strings button.lit i { background: #fff; animation: string-hum 0.12s linear infinite alternate; }
+.harp-strings button.lit b { color: #fff; }
+.harp-strings button.help { border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent); }
+@keyframes string-hum { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@media (prefers-reduced-motion: reduce) { .harp-strings button.lit { transform: none; } .harp-strings button.lit i { animation: none; } }
+.harp-acts { display: flex; justify-content: center; gap: 14px; margin-top: 8px; }
+.harp-acts button { border: 0; background: none; color: var(--d-ink-2); font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 8px; }
+.harp:not([hidden]) ~ .hud-help, .harp:not([hidden]) ~ .touch, .harp:not([hidden]) ~ .hud-card { display: none; }
+@media (max-height: 480px) { .harp { bottom: 8px; padding: 8px 12px 6px; } .harp p { margin-bottom: 4px; } .harp-strings button { height: 66px; padding: 6px 0 4px; } .harp-strings i { height: 28px; } .harp-acts { margin-top: 2px; } }
+@media (max-height: 480px) and (pointer: coarse) { .hud-run.story:not([hidden]) ~ .harp:not([hidden]) ~ .toast { top: 10px; bottom: auto; left: 60%; max-width: 34vw; } }
 /* Language button, camera button and the postcard. */
 /* A cut-off title says less than none; the first screen shows it in full. */
 @media (max-width: 480px) { html[lang='en'] .d-bar :is(.d-title, .d-sep) { display: none; } }
