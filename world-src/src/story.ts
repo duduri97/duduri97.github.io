@@ -7,6 +7,7 @@
  * The lines are written for this world; no translation text is quoted. Each chapter ends with
  * one line naming the chapter it is based on.
  */
+import { LANG, T, tr } from './lang';
 import { BRIDGE, SEA_PATH, type ZoneKey } from './island';
 import { GATE_Z } from './village';
 
@@ -119,89 +120,89 @@ export const FATHER_HOME: Point = [0, 545];
 
 export const CHAPTERS: ChapterDef[] = [
   {
-    key: 'creation', no: 0, emoji: '✨', title: '처음 이레', motif: '창세기 1장', time: 'night',
+    key: 'creation', no: 0, emoji: '✨', title: tr('처음 이레'), motif: tr('창세기 1장'), time: 'night',
     start: CREATION_SPOT,
-    intro: '아무것도 없는 깜깜한 밤. 분수 앞에서 E를 일곱 번 눌러 하루씩 채워 보세요.',
-    outro: '보기에 참 좋았어요. 일곱째 날에는 모두 쉬었어요.',
+    intro: tr('아무것도 없는 깜깜한 밤. 분수 앞에서 E를 일곱 번 눌러 하루씩 채워 보세요.'),
+    outro: tr('보기에 참 좋았어요. 일곱째 날에는 모두 쉬었어요.'),
     steps: [
-      { targets: [0, 1, 2, 3, 4, 5, 6].map(() => CREATION_SPOT), reach: 3, act: '✨ 다음 날', hint: '분수 앞에서 하루씩 채워요', each: 'create', effect: 'rest' },
+      { targets: [0, 1, 2, 3, 4, 5, 6].map(() => CREATION_SPOT), reach: 3, act: tr('✨ 다음 날'), hint: tr('분수 앞에서 하루씩 채워요'), each: 'create', effect: 'rest' },
     ],
   },
   {
-    key: 'noah', no: 1, emoji: '🌈', title: '노아의 방주', motif: '창세기 6~9장', time: 'any',
+    key: 'noah', no: 1, emoji: '🌈', title: tr('노아의 방주'), motif: tr('창세기 6~9장'), time: 'any',
     start: NOAH_START,
-    intro: '하늘이 어두워지고 비가 오기 시작해요. 섬 곳곳의 동물을 한 쌍씩 찾아 서쪽 바닷가의 큰 배로 데려가요.',
-    outro: '비가 그치고 하늘에 무지개가 떴어요. 다시는 물로 땅을 덮지 않겠다는 약속이에요.',
+    intro: tr('하늘이 어두워지고 비가 오기 시작해요. 섬 곳곳의 동물을 한 쌍씩 찾아 서쪽 바닷가의 큰 배로 데려가요.'),
+    outro: tr('비가 그치고 하늘에 무지개가 떴어요. 다시는 물로 땅을 덮지 않겠다는 약속이에요.'),
     steps: [
-      { targets: NOAH_ANIMALS, reach: 3.5, hint: '동물을 한 쌍씩 찾아요', each: 'gather' },
-      { targets: [ARK_DOOR], reach: 4, act: '🚪 방주에 태우기', hint: '서쪽 바닷가의 방주로 데려가요', effect: 'rainbow' },
+      { targets: NOAH_ANIMALS, reach: 3.5, hint: tr('동물을 한 쌍씩 찾아요'), each: 'gather' },
+      { targets: [ARK_DOOR], reach: 4, act: tr('🚪 방주에 태우기'), hint: tr('서쪽 바닷가의 방주로 데려가요'), effect: 'rainbow' },
     ],
   },
   {
-    key: 'sea', no: 2, emoji: '🌊', title: '홍해를 건너다', motif: '출애굽기 14장', time: 'any',
+    key: 'sea', no: 2, emoji: '🌊', title: tr('홍해를 건너다'), motif: tr('출애굽기 14장'), time: 'any',
     start: [SEA_PATH.x, 394],
-    intro: '앞은 바다, 뒤로는 쫓아오는 사람들. 바닷가 끝에서 지팡이를 높이 들어 보세요.',
-    outro: '모두 마른 땅을 밟고 건넜어요. 뒤에서 바다가 다시 닫혀요.',
+    intro: tr('앞은 바다, 뒤로는 쫓아오는 사람들. 바닷가 끝에서 지팡이를 높이 들어 보세요.'),
+    outro: tr('모두 마른 땅을 밟고 건넜어요. 뒤에서 바다가 다시 닫혀요.'),
     steps: [
-      { targets: [SEA_STAFF], reach: 3, act: '🪄 지팡이 들기', hint: '바닷가 끝에서 지팡이를 들어요', effect: 'sea-open' },
-      { targets: [SEA_END], reach: 4, hint: '갈라진 바닷길로 건너편 마을까지', effect: 'sea-close' },
+      { targets: [SEA_STAFF], reach: 3, act: tr('🪄 지팡이 들기'), hint: tr('바닷가 끝에서 지팡이를 들어요'), effect: 'sea-open' },
+      { targets: [SEA_END], reach: 4, hint: tr('갈라진 바닷길로 건너편 마을까지'), effect: 'sea-close' },
     ],
   },
   {
-    key: 'cana', no: 3, emoji: '🫙', title: '가나의 혼인잔치', motif: '요한복음 2장', time: 'any',
+    key: 'cana', no: 3, emoji: '🫙', title: tr('가나의 혼인잔치'), motif: tr('요한복음 2장'), time: 'any',
     start: [-52, 645],
-    intro: '연못가에서 혼례 잔치가 한창인데 마실 것이 떨어졌어요. 연못에서 물을 길어 돌항아리 여섯 개를 채워요.',
-    outro: '잔치를 맡은 이가 놀라요. "가장 좋은 것을 이제야 내놓다니!"',
+    intro: tr('연못가에서 혼례 잔치가 한창인데 마실 것이 떨어졌어요. 연못에서 물을 길어 돌항아리 여섯 개를 채워요.'),
+    outro: tr('잔치를 맡은 이가 놀라요. "가장 좋은 것을 이제야 내놓다니!"'),
     steps: [
-      { targets: [CANA_WELL], reach: 2.6, act: '🪣 물 긷기', hint: '연못에서 물을 길어요', effect: 'draw' },
-      { targets: CANA_JARS.slice(0, 2), reach: 1.9, act: '🫙 물 붓기', hint: '항아리에 물을 부어요', each: 'pour' },
-      { targets: [CANA_WELL], reach: 2.6, act: '🪣 물 긷기', hint: '연못에서 물을 더 길어요', effect: 'draw' },
-      { targets: CANA_JARS.slice(2, 4), reach: 1.9, act: '🫙 물 붓기', hint: '항아리에 물을 부어요', each: 'pour' },
-      { targets: [CANA_WELL], reach: 2.6, act: '🪣 물 긷기', hint: '마지막으로 물을 길어요', effect: 'draw' },
-      { targets: CANA_JARS.slice(4, 6), reach: 1.9, act: '🫙 물 붓기', hint: '항아리를 가득 채워요', each: 'pour', effect: 'wine' },
-      { targets: [CANA_STEWARD], reach: 2.8, act: '🍷 맛보게 하기', hint: '잔치를 맡은 이에게 한 잔 떠다 줘요', effect: 'wedding' },
+      { targets: [CANA_WELL], reach: 2.6, act: tr('🪣 물 긷기'), hint: tr('연못에서 물을 길어요'), effect: 'draw' },
+      { targets: CANA_JARS.slice(0, 2), reach: 1.9, act: tr('🫙 물 붓기'), hint: tr('항아리에 물을 부어요'), each: 'pour' },
+      { targets: [CANA_WELL], reach: 2.6, act: tr('🪣 물 긷기'), hint: tr('연못에서 물을 더 길어요'), effect: 'draw' },
+      { targets: CANA_JARS.slice(2, 4), reach: 1.9, act: tr('🫙 물 붓기'), hint: tr('항아리에 물을 부어요'), each: 'pour' },
+      { targets: [CANA_WELL], reach: 2.6, act: tr('🪣 물 긷기'), hint: tr('마지막으로 물을 길어요'), effect: 'draw' },
+      { targets: CANA_JARS.slice(4, 6), reach: 1.9, act: tr('🫙 물 붓기'), hint: tr('항아리를 가득 채워요'), each: 'pour', effect: 'wine' },
+      { targets: [CANA_STEWARD], reach: 2.8, act: tr('🍷 맛보게 하기'), hint: tr('잔치를 맡은 이에게 한 잔 떠다 줘요'), effect: 'wedding' },
     ],
   },
   {
-    key: 'bread', no: 4, emoji: '🍞', title: '오병이어', motif: '요한복음 6장', time: 'any',
+    key: 'bread', no: 4, emoji: '🍞', title: tr('오병이어'), motif: tr('요한복음 6장'), time: 'any',
     start: [-6, 584],
-    intro: '마당에 배고픈 이웃이 가득해요. 꼬마 별이가 도시락을 내밀어요. 떡 다섯 개와 물고기 두 마리.',
-    outro: '모두 배불리 먹고도 열두 바구니가 남았어요.',
+    intro: tr('마당에 배고픈 이웃이 가득해요. 꼬마 별이가 도시락을 내밀어요. 떡 다섯 개와 물고기 두 마리.'),
+    outro: tr('모두 배불리 먹고도 열두 바구니가 남았어요.'),
     steps: [
-      { targets: BREAD_MATS, reach: 2.6, act: '🍞 나누기', hint: '돗자리마다 떡과 물고기를 나눠요', each: 'share' },
-      { targets: [STORY_KID], reach: 3, act: '🧺 남은 것 모으기', hint: '별이에게 돌아가 남은 것을 모아요', effect: 'baskets' },
+      { targets: BREAD_MATS, reach: 2.6, act: tr('🍞 나누기'), hint: tr('돗자리마다 떡과 물고기를 나눠요'), each: 'share' },
+      { targets: [STORY_KID], reach: 3, act: tr('🧺 남은 것 모으기'), hint: tr('별이에게 돌아가 남은 것을 모아요'), effect: 'baskets' },
     ],
   },
   {
-    key: 'samaritan', no: 5, emoji: '🫏', title: '선한 사마리아인', motif: '누가복음 10장', time: 'dusk',
+    key: 'samaritan', no: 5, emoji: '🫏', title: tr('선한 사마리아인'), motif: tr('누가복음 10장'), time: 'dusk',
     start: [-8, 386],
-    intro: '해 질 녘 돌다리 위에 다친 나그네가 쓰러져 있어요. 먼저 지나간 두 사람은 못 본 척 건너갔어요. 나귀와 함께 가 볼까요?',
-    outro: '주막 주인에게 엽전 두 닢을 맡겼어요. "모자라면 돌아올 때 더 갚을게요."',
+    intro: tr('해 질 녘 돌다리 위에 다친 나그네가 쓰러져 있어요. 먼저 지나간 두 사람은 못 본 척 건너갔어요. 나귀와 함께 가 볼까요?'),
+    outro: tr('주막 주인에게 엽전 두 닢을 맡겼어요. "모자라면 돌아올 때 더 갚을게요."'),
     steps: [
-      { targets: [TRAVELLER], reach: 2.8, act: '🩹 상처 싸매기', hint: '돌다리 위 나그네에게 가요', effect: 'bandage' },
-      { targets: [TRAVELLER], reach: 2.8, act: '🫏 나귀에 태우기', hint: '나그네를 나귀에 태워요', effect: 'mount' },
-      { targets: [INN], reach: 2.8, act: '🪙 주막에 맡기기', hint: '천천히 걸어 대문 안 주막까지', effect: 'inn' },
+      { targets: [TRAVELLER], reach: 2.8, act: tr('🩹 상처 싸매기'), hint: tr('돌다리 위 나그네에게 가요'), effect: 'bandage' },
+      { targets: [TRAVELLER], reach: 2.8, act: tr('🫏 나귀에 태우기'), hint: tr('나그네를 나귀에 태워요'), effect: 'mount' },
+      { targets: [INN], reach: 2.8, act: tr('🪙 주막에 맡기기'), hint: tr('천천히 걸어 대문 안 주막까지'), effect: 'inn' },
     ],
   },
   {
-    key: 'sheep', no: 6, emoji: '🐑', title: '잃은 양 한 마리', motif: '누가복음 15장', time: 'night',
+    key: 'sheep', no: 6, emoji: '🐑', title: tr('잃은 양 한 마리'), motif: tr('누가복음 15장'), time: 'night',
     start: [-7, 744],
-    intro: '우리에 양이 아흔아홉 마리. 한 마리가 보이지 않아요. 등불을 들고 울음소리를 따라가 보세요.',
-    outro: '한 마리를 찾았어요. 온 마을이 함께 기뻐해요.',
+    intro: tr('우리에 양이 아흔아홉 마리. 한 마리가 보이지 않아요. 등불을 들고 울음소리를 따라가 보세요.'),
+    outro: tr('한 마리를 찾았어요. 온 마을이 함께 기뻐해요.'),
     steps: [
-      { targets: [LOST_SHEEP], reach: 3, hidden: true, hint: '메에 소리가 커지는 쪽으로', effect: 'carry' },
-      { targets: [FOLD], reach: 4.5, hint: '양을 안고 우리로 돌아가요', effect: 'fold' },
+      { targets: [LOST_SHEEP], reach: 3, hidden: true, hint: tr('메에 소리가 커지는 쪽으로'), effect: 'carry' },
+      { targets: [FOLD], reach: 4.5, hint: tr('양을 안고 우리로 돌아가요'), effect: 'fold' },
     ],
   },
   {
-    key: 'home', no: 7, emoji: '🏮', title: '돌아온 아들', motif: '누가복음 15장', time: 'before-dawn',
+    key: 'home', no: 7, emoji: '🏮', title: tr('돌아온 아들'), motif: tr('누가복음 15장'), time: 'before-dawn',
     start: [-3, 300],
-    intro: '멀리 떠났던 아들이 집으로 돌아가요. 무슨 말을 해야 할지 몰라 걸음이 무거워요.',
-    outro: '아버지는 아무것도 묻지 않고 잔치를 열었어요.',
+    intro: tr('멀리 떠났던 아들이 집으로 돌아가요. 무슨 말을 해야 할지 몰라 걸음이 무거워요.'),
+    outro: tr('아버지는 아무것도 묻지 않고 잔치를 열었어요.'),
     steps: [
-      { targets: [HOMECOMING], reach: 6, hint: '돌다리를 건너 집으로', effect: 'father-run' },
-      { targets: ['father'], reach: 2.6, hint: '아버지가 달려와요', effect: 'embrace' },
-      { targets: [FEAST], reach: 4, hint: '아버지와 함께 마당으로', effect: 'feast' },
+      { targets: [HOMECOMING], reach: 6, hint: tr('돌다리를 건너 집으로'), effect: 'father-run' },
+      { targets: ['father'], reach: 2.6, hint: tr('아버지가 달려와요'), effect: 'embrace' },
+      { targets: [FEAST], reach: 4, hint: tr('아버지와 함께 마당으로'), effect: 'feast' },
     ],
   },
 ];
@@ -248,10 +249,10 @@ export interface Soil {
   fate: string;
 }
 export const SOILS: Soil[] = [
-  { key: 'path', at: [-60, 727], act: '🌱 길가에 심기', fate: '🐦 단단한 길이라 씨가 묻히지 않아요. 새들이 와서 먹어 버렸어요' },
-  { key: 'rock', at: [-36, 727], act: '🌱 돌밭에 심기', fate: '🪨 싹은 금방 나지만 흙이 얕아요. 해가 뜨자 말라 버려요' },
-  { key: 'good', at: [-60, 744], act: '🌱 흙밭에 심기', fate: '🌱 부드럽고 깊은 흙이에요. 천천히, 튼튼하게 자라요' },
-  { key: 'thorn', at: [-36, 744], act: '🌱 덤불에 심기', fate: '🌿 가시덤불이 함께 자라 싹을 덮어 버려요' },
+  { key: 'path', at: [-60, 727], act: tr('🌱 길가에 심기'), fate: tr('🐦 단단한 길이라 씨가 묻히지 않아요. 새들이 와서 먹어 버렸어요') },
+  { key: 'rock', at: [-36, 727], act: tr('🌱 돌밭에 심기'), fate: tr('🪨 싹은 금방 나지만 흙이 얕아요. 해가 뜨자 말라 버려요') },
+  { key: 'good', at: [-60, 744], act: tr('🌱 흙밭에 심기'), fate: tr('🌱 부드럽고 깊은 흙이에요. 천천히, 튼튼하게 자라요') },
+  { key: 'thorn', at: [-36, 744], act: tr('🌱 덤불에 심기'), fate: tr('🌿 가시덤불이 함께 자라 싹을 덮어 버려요') },
 ];
 export const GOOD_SOIL = SOILS[2];
 export const SOIL_REACH = 4.5;
@@ -265,8 +266,9 @@ export const BABEL: Point = [-150, 402];
 export const BABEL_SPOT: Point = [-150, 416];
 export const BABEL_FLOORS = 6;
 export const GROUPS: { at: Point; hello: string }[] = [
-  { at: [-165, 411], hello: '안녕!' },
-  { at: [-150, 422], hello: 'Hello!' },
+  { at: [-165, 411], hello: tr('안녕!') },
+  // In English the first group says Hello!, so this one greets in Korean.
+  { at: [-150, 422], hello: LANG === 'en' ? '안녕!' : 'Hello!' },
   { at: [-135, 409], hello: '¡Hola!' },
 ];
 /** Solid only while the story journey is on: the foot of the tower and the storehouse. */
@@ -286,78 +288,78 @@ export const BROTHERS: Point[] = [
 
 export const EXTRAS: ChapterDef[] = [
   {
-    key: 'zacchaeus', no: 9, emoji: '🌳', title: '삭개오', motif: '누가복음 19장', time: 'dusk', extra: true,
+    key: 'zacchaeus', no: 9, emoji: '🌳', title: tr('삭개오'), motif: tr('누가복음 19장'), time: 'dusk', extra: true,
     start: [15, 578],
-    intro: '귀한 손님이 등불 행렬과 함께 마을을 지나간대요. 키 작은 삭개오도 꼭 보고 싶어요.',
-    outro: '가진 것을 나누고, 속여 받은 것은 네 배로 갚았어요. 온 집에 웃음이 돌아왔어요.',
+    intro: tr('귀한 손님이 등불 행렬과 함께 마을을 지나간대요. 키 작은 삭개오도 꼭 보고 싶어요.'),
+    outro: tr('가진 것을 나누고, 속여 받은 것은 네 배로 갚았어요. 온 집에 웃음이 돌아왔어요.'),
     steps: [
-      { targets: [CROWD_BACK], reach: 2.4, hint: '구경꾼들 뒤로 가 봐요', effect: 'blocked' },
-      { targets: [TREE_FOOT, TREE_FOOT, TREE_FOOT], reach: 4, act: '🌳 가지 딛고 오르기', hint: '느티나무에 올라가요', each: 'climb', effect: 'see' },
-      { targets: [TREE_FOOT], reach: 4, act: '👇 내려가기', hint: '행렬이 나무 아래 멈췄어요', effect: 'down' },
-      { targets: [ZAC_GATE], reach: 2.8, act: '🚪 집으로 모시기', hint: '손님을 집으로 모셔요', effect: 'welcome' },
-      { targets: NEIGHBOURS, reach: 2, act: '🪙 네 배로 갚기', hint: '이웃에게 엽전을 돌려줘요', each: 'repay', effect: 'fourfold' },
+      { targets: [CROWD_BACK], reach: 2.4, hint: tr('구경꾼들 뒤로 가 봐요'), effect: 'blocked' },
+      { targets: [TREE_FOOT, TREE_FOOT, TREE_FOOT], reach: 4, act: tr('🌳 가지 딛고 오르기'), hint: tr('느티나무에 올라가요'), each: 'climb', effect: 'see' },
+      { targets: [TREE_FOOT], reach: 4, act: tr('👇 내려가기'), hint: tr('행렬이 나무 아래 멈췄어요'), effect: 'down' },
+      { targets: [ZAC_GATE], reach: 2.8, act: tr('🚪 집으로 모시기'), hint: tr('손님을 집으로 모셔요'), effect: 'welcome' },
+      { targets: NEIGHBOURS, reach: 2, act: tr('🪙 네 배로 갚기'), hint: tr('이웃에게 엽전을 돌려줘요'), each: 'repay', effect: 'fourfold' },
     ],
   },
   {
-    key: 'water', no: 10, emoji: '🌊', title: '물 위를 걷다', motif: '마태복음 14장', time: 'night', extra: true,
+    key: 'water', no: 10, emoji: '🌊', title: tr('물 위를 걷다'), motif: tr('마태복음 14장'), time: 'night', extra: true,
     start: [-116, 668],
-    intro: '바람 부는 밤, 배를 타고 호수로 나가요. 저 멀리 물 위에 빛이 보여요.',
-    outro: '바람이 멎고 물결이 잔잔해졌어요. 모두 무사히 뭍으로 돌아왔어요.',
+    intro: tr('바람 부는 밤, 배를 타고 호수로 나가요. 저 멀리 물 위에 빛이 보여요.'),
+    outro: tr('바람이 멎고 물결이 잔잔해졌어요. 모두 무사히 뭍으로 돌아왔어요.'),
     steps: [
-      { targets: [BOAT_DOCK], reach: 3, act: '⛵ 배에 타기', hint: '서쪽 바닷가의 배로 가요', effect: 'sail' },
-      { targets: [SEA_LIGHT], reach: 4, hint: '불빛을 바라보며 물 위를 걸어요', effect: 'calm', zone: 'water' },
-      { targets: [SEA_BOAT], reach: 5, act: '⛵ 배에 오르기', hint: '바람이 멎었어요. 함께 배로 돌아가요', effect: 'ashore', zone: 'water' },
+      { targets: [BOAT_DOCK], reach: 3, act: tr('⛵ 배에 타기'), hint: tr('서쪽 바닷가의 배로 가요'), effect: 'sail' },
+      { targets: [SEA_LIGHT], reach: 4, hint: tr('불빛을 바라보며 물 위를 걸어요'), effect: 'calm', zone: 'water' },
+      { targets: [SEA_BOAT], reach: 5, act: tr('⛵ 배에 오르기'), hint: tr('바람이 멎었어요. 함께 배로 돌아가요'), effect: 'ashore', zone: 'water' },
     ],
   },
   {
-    key: 'jonah', no: 11, emoji: '🐋', title: '요나와 큰 물고기', motif: '요나 1~3장', time: 'any', extra: true,
+    key: 'jonah', no: 11, emoji: '🐋', title: tr('요나와 큰 물고기'), motif: tr('요나 1~3장'), time: 'any', extra: true,
     start: [150, 668],
-    intro: '가라는 곳 말고 반대쪽으로 가는 배를 탔어요. 그런데 하늘이 심상치 않아요.',
-    outro: '도시 사람들이 귀를 기울이고 마음을 돌이켰어요. 멀리 돌아왔지만 늦지 않았어요.',
+    intro: tr('가라는 곳 말고 반대쪽으로 가는 배를 탔어요. 그런데 하늘이 심상치 않아요.'),
+    outro: tr('도시 사람들이 귀를 기울이고 마음을 돌이켰어요. 멀리 돌아왔지만 늦지 않았어요.'),
     steps: [
-      { targets: [JONAH_PIER], reach: 3, act: '⛵ 배에 타기', hint: '동쪽 바닷가의 배로 가요', effect: 'storm' },
-      { targets: [JONAH_FISH], reach: 2.6, act: '🐋 물고기 입속으로', hint: '폭풍이 몰아쳐요! 뱃머리로 가요', effect: 'swallow', zone: 'ship' },
-      { targets: BELLY_LAMPS, reach: 2.4, act: '🏮 등불 켜기', hint: '깜깜한 뱃속, 하루에 하나씩 등불을 켜요', each: 'lamp', effect: 'three-days', zone: 'belly' },
-      { targets: [BELLY_HEART], reach: 2.8, act: '🙏 마음 돌이키기', hint: '가장 안쪽 빛으로 가요', effect: 'spit', zone: 'belly' },
-      { targets: [CITY], reach: 4, hint: '이번에는 가라는 도시로 걸어가요', effect: 'city' },
+      { targets: [JONAH_PIER], reach: 3, act: tr('⛵ 배에 타기'), hint: tr('동쪽 바닷가의 배로 가요'), effect: 'storm' },
+      { targets: [JONAH_FISH], reach: 2.6, act: tr('🐋 물고기 입속으로'), hint: tr('폭풍이 몰아쳐요! 뱃머리로 가요'), effect: 'swallow', zone: 'ship' },
+      { targets: BELLY_LAMPS, reach: 2.4, act: tr('🏮 등불 켜기'), hint: tr('깜깜한 뱃속, 하루에 하나씩 등불을 켜요'), each: 'lamp', effect: 'three-days', zone: 'belly' },
+      { targets: [BELLY_HEART], reach: 2.8, act: tr('🙏 마음 돌이키기'), hint: tr('가장 안쪽 빛으로 가요'), effect: 'spit', zone: 'belly' },
+      { targets: [CITY], reach: 4, hint: tr('이번에는 가라는 도시로 걸어가요'), effect: 'city' },
     ],
   },
   {
-    key: 'sower', no: 12, emoji: '🌱', title: '씨 뿌리는 사람', motif: '마태복음 13장', time: 'any', extra: true,
+    key: 'sower', no: 12, emoji: '🌱', title: tr('씨 뿌리는 사람'), motif: tr('마태복음 13장'), time: 'any', extra: true,
     start: [-48, 718],
-    intro: '마을 뒤 들판에 네 가지 땅이 있어요. 씨앗을 골고루 뿌리고 어떻게 되는지 지켜보세요.',
-    outro: '좋은 땅에 떨어진 씨는 백 배나 되는 열매를 맺었어요. 마음도 땅과 같대요.',
+    intro: tr('마을 뒤 들판에 네 가지 땅이 있어요. 씨앗을 골고루 뿌리고 어떻게 되는지 지켜보세요.'),
+    outro: tr('좋은 땅에 떨어진 씨는 백 배나 되는 열매를 맺었어요. 마음도 땅과 같대요.'),
     steps: [
-      { targets: SOILS.map((s) => s.at), reach: SOIL_REACH, act: '🌱 심기', acts: SOILS.map((s) => s.act), hint: '네 땅에 씨를 뿌려요', each: 'sow', effect: 'sown' },
+      { targets: SOILS.map((s) => s.at), reach: SOIL_REACH, act: tr('🌱 심기'), acts: SOILS.map((s) => s.act), hint: tr('네 땅에 씨를 뿌려요'), each: 'sow', effect: 'sown' },
       {
         targets: [GOOD_SOIL.at], reach: SOIL_REACH, act: GOOD_SOIL.act, hidden: true, wait: 6, effect: 'field',
-        others: SOILS.filter((s) => s !== GOOD_SOIL).map(({ at, act }) => ({ at, act })), hint: '남은 씨앗 한 줌, 어느 땅에 심을까요?',
+        others: SOILS.filter((s) => s !== GOOD_SOIL).map(({ at, act }) => ({ at, act })), hint: tr('남은 씨앗 한 줌, 어느 땅에 심을까요?'),
       },
-      { targets: SHEAVES, reach: 2.2, act: '🌾 거두기', wait: 4.5, hint: '이삭이 누렇게 익으면 거둬요', each: 'reap', effect: 'harvest' },
+      { targets: SHEAVES, reach: 2.2, act: tr('🌾 거두기'), wait: 4.5, hint: tr('이삭이 누렇게 익으면 거둬요'), each: 'reap', effect: 'harvest' },
     ],
   },
   {
-    key: 'babel', no: 13, emoji: '🧱', title: '바벨탑', motif: '창세기 11장', time: 'any', extra: true,
+    key: 'babel', no: 13, emoji: '🧱', title: tr('바벨탑'), motif: tr('창세기 11장'), time: 'any', extra: true,
     start: [-128, 412],
-    intro: '사람들이 모여 하늘에 닿는 탑을 쌓고 있어요. 흔들리는 벽돌이 탑 위에 올 때 E를 눌러 놓아 보세요.',
-    outro: '탑은 멈췄고, 사람들은 온 땅으로 흩어져 저마다의 말로 살아갔어요.',
+    intro: tr('사람들이 모여 하늘에 닿는 탑을 쌓고 있어요. 흔들리는 벽돌이 탑 위에 올 때 E를 눌러 놓아 보세요.'),
+    outro: tr('탑은 멈췄고, 사람들은 온 땅으로 흩어져 저마다의 말로 살아갔어요.'),
     steps: [
-      { targets: Array.from({ length: BABEL_FLOORS }, () => BABEL_SPOT), reach: 3, act: '🧱 벽돌 놓기', hint: '벽돌이 초록빛일 때 놓아요', each: 'brick', effect: 'babble' },
+      { targets: Array.from({ length: BABEL_FLOORS }, () => BABEL_SPOT), reach: 3, act: tr('🧱 벽돌 놓기'), hint: tr('벽돌이 초록빛일 때 놓아요'), each: 'brick', effect: 'babble' },
       {
-        targets: [GROUPS[0].at], reach: 3.2, act: '👋 인사하기', hidden: true, wait: 3.5, effect: 'scatter',
-        others: GROUPS.slice(1).map((g) => ({ at: g.at, act: '👋 인사하기' })), hint: '말이 통하는 이웃을 찾아요',
+        targets: [GROUPS[0].at], reach: 3.2, act: tr('👋 인사하기'), hidden: true, wait: 3.5, effect: 'scatter',
+        others: GROUPS.slice(1).map((g) => ({ at: g.at, act: tr('👋 인사하기') })), hint: tr('말이 통하는 이웃을 찾아요'),
       },
     ],
   },
   {
-    key: 'joseph', no: 14, emoji: '🏺', title: '요셉의 창고', motif: '창세기 41~45장', time: 'any', extra: true,
+    key: 'joseph', no: 14, emoji: '🏺', title: tr('요셉의 창고'), motif: tr('창세기 41~45장'), time: 'any', extra: true,
     start: [120, 403],
-    intro: '일곱 해는 풍년, 그다음 일곱 해는 흉년이래요. 해마다 몇 자루를 모을지 저울에서 정하고 종을 쳐 보세요.',
-    outro: '창고 덕분에 모두 배고픈 해를 넘겼어요. 멀어졌던 형제들도 다시 만났어요.',
+    intro: tr('일곱 해는 풍년, 그다음 일곱 해는 흉년이래요. 해마다 몇 자루를 모을지 저울에서 정하고 종을 쳐 보세요.'),
+    outro: tr('창고 덕분에 모두 배고픈 해를 넘겼어요. 멀어졌던 형제들도 다시 만났어요.'),
     steps: [
-      { targets: [YEAR_BELL], reach: 2.6, act: '🔔 종 치기', others: [{ at: GRAIN_SCALE, act: '⚖️ 한 자루 더' }], hint: '저울에서 양을 정하고 종을 쳐요', effect: 'stored' },
-      { targets: [YEAR_BELL], reach: 2.6, act: '🔔 종 치기', others: [{ at: GRAIN_SCALE, act: '⚖️ 한 자루 더' }], hint: '나눌 양을 정하고 종을 쳐요', effect: 'shared' },
-      { targets: BROTHERS, reach: 2.3, act: '🌾 나눠 주기', wait: 3, hint: '멀리서 온 형제들에게 곡식을 줘요', each: 'give', effect: 'reunion' },
+      { targets: [YEAR_BELL], reach: 2.6, act: tr('🔔 종 치기'), others: [{ at: GRAIN_SCALE, act: tr('⚖️ 한 자루 더') }], hint: tr('저울에서 양을 정하고 종을 쳐요'), effect: 'stored' },
+      { targets: [YEAR_BELL], reach: 2.6, act: tr('🔔 종 치기'), others: [{ at: GRAIN_SCALE, act: tr('⚖️ 한 자루 더') }], hint: tr('나눌 양을 정하고 종을 쳐요'), effect: 'shared' },
+      { targets: BROTHERS, reach: 2.3, act: tr('🌾 나눠 주기'), wait: 3, hint: tr('멀리서 온 형제들에게 곡식을 줘요'), each: 'give', effect: 'reunion' },
     ],
   },
 ];
@@ -368,8 +370,8 @@ export const CHAPTER_REACH = 3;
 
 /** "여는 장" for the creation, "N장" for the rest, "덧붙인 이야기" for the extras. */
 export function chapterLabel(c: ChapterDef): string {
-  if (c.extra) return '덧붙인 이야기';
-  return c.no === 0 ? '여는 장' : `${c.no}장`;
+  if (c.extra) return tr('덧붙인 이야기');
+  return c.no === 0 ? tr('여는 장') : T`${c.no}장`;
 }
 
 export function chapterDef(key: ChapterKey): ChapterDef {

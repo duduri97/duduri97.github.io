@@ -2,6 +2,7 @@
  * Builds the three.js scene for the island: painted ground, sea, sample buildings, trees, clouds,
  * the five project landmarks and the walker. Everything is procedural; no image or model files.
  */
+import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { coastRadius } from './sampleData';
@@ -310,7 +311,7 @@ function signTexture(l: Landmark): THREE.CanvasTexture {
     g.fillStyle = '#18181b';
     g.textAlign = 'left';
     g.font = "800 60px 'Pretendard Variable', Pretendard, sans-serif";
-    g.fillText(l.place.replace('언덕 위 ', ''), 140, 76);
+    g.fillText(l.place.replace(tr('언덕 위 '), ''), 140, 76);
     tex.needsUpdate = true;
   };
   draw();

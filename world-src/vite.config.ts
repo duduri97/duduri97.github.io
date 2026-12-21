@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     outDir: '../world',
     emptyOutDir: true,
+    // lang.ts waits for the English text before anything is drawn; these are the first browsers that can.
+    target: ['chrome89', 'edge89', 'firefox89', 'safari15'],
     chunkSizeWarningLimit: 900,
   },
   test: {

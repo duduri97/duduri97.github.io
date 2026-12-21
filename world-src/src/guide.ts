@@ -3,6 +3,7 @@
  * on a scooter; in the story journey: walk, start the first chapter). Pure rules only; doing
  * something early simply ticks it off.
  */
+import { T, tr } from './lang';
 import { LANDMARKS, type Landmark } from './island';
 
 export type GuideMode = 'tour' | 'story';
@@ -59,8 +60,8 @@ export function updateGuide(g: Guide, mode: GuideMode, f: GuideFacts): GuideStep
 }
 
 export function guideText(step: GuideStep, touch: boolean, building?: Landmark | null): string {
-  if (step === 'walk') return touch ? '왼쪽 원을 밀어서 걸어 보세요' : 'W를 눌러 앞으로 걸어 보세요';
-  if (step === 'building') return `노란 표시를 따라 ${building?.place ?? '건물'} 앞으로 가 보세요`;
-  if (step === 'scooter') return touch ? '스쿠터 옆에서 타기를 눌러 보세요' : '스쿠터 옆에서 E를 눌러 타 보세요';
-  return touch ? '보라색 표시에서 시작 버튼을 눌러요' : '보라색 표시로 가서 E로 시작해요';
+  if (step === 'walk') return touch ? tr('왼쪽 원을 밀어서 걸어 보세요') : tr('W를 눌러 앞으로 걸어 보세요');
+  if (step === 'building') return T`노란 표시를 따라 ${building?.place ?? tr('건물')} 앞으로 가 보세요`;
+  if (step === 'scooter') return touch ? tr('스쿠터 옆에서 타기를 눌러 보세요') : tr('스쿠터 옆에서 E를 눌러 타 보세요');
+  return touch ? tr('보라색 표시에서 시작 버튼을 눌러요') : tr('보라색 표시로 가서 E로 시작해요');
 }

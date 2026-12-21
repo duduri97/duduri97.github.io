@@ -3,6 +3,7 @@
  * trial-view.ts. Everything here mirrors something the real repository does: the numbers and the
  * pipe network are copied from there, not invented.
  */
+import { tr } from './lang';
 import type { LandmarkKey } from './island';
 
 export type TrialKey = Extract<LandmarkKey, 'qa' | 'sql' | 'twin'>;
@@ -19,16 +20,16 @@ export interface Trial {
 
 export const TRIALS: Trial[] = [
   {
-    key: 'qa', emoji: '🧩', place: '검수소', title: '꼬인 도형 풀기', brief: '꼭짓점을 끌어 꼬인 선을 풀고 검수 도장을 받아 보세요.', stamp: '검수\n통과',
-    real: '실제 프로젝트는 PostGIS가 꼬인 자리를 찾아 주고(ST_IsValidDetail), 버튼 한 번으로 고쳐요(ST_MakeValid). 검사를 통과한 버전만 배포할 수 있어요.',
+    key: 'qa', emoji: '🧩', place: tr('검수소'), title: tr('꼬인 도형 풀기'), brief: tr('꼭짓점을 끌어 꼬인 선을 풀고 검수 도장을 받아 보세요.'), stamp: tr('검수\n통과'),
+    real: tr('실제 프로젝트는 PostGIS가 꼬인 자리를 찾아 주고(ST_IsValidDetail), 버튼 한 번으로 고쳐요(ST_MakeValid). 검사를 통과한 버전만 배포할 수 있어요.'),
   },
   {
-    key: 'sql', emoji: '📚', place: '도서관', title: '빨리 찾기', brief: '한 계정의 최근 발송 이력 20건을 두 가지 방법으로 찾아 보세요.', stamp: '281\n→ 23',
-    real: 'PostgreSQL 16에 합성 데이터 3만 건을 넣고 잰 값이에요. 조회 조건도 함께 고쳤고, 두 방법의 결과 20건은 순서까지 같았어요.',
+    key: 'sql', emoji: '📚', place: tr('도서관'), title: tr('빨리 찾기'), brief: tr('한 계정의 최근 발송 이력 20건을 두 가지 방법으로 찾아 보세요.'), stamp: '281\n→ 23',
+    real: tr('PostgreSQL 16에 합성 데이터 3만 건을 넣고 잰 값이에요. 조회 조건도 함께 고쳤고, 두 방법의 결과 20건은 순서까지 같았어요.'),
   },
   {
-    key: 'twin', emoji: '🔧', place: '관제센터', title: '터진 관 막기', brief: '물이 새는 관을 보고 잠글 밸브를 골라 보세요. 단수되는 집은 적을수록 좋아요.', stamp: '누수\n차단',
-    real: '실제 데모에서는 관을 고르면 잠글 밸브와 단수되는 건물을 바로 계산해 보여줘요. 상수·가스·전력 세 가지 망이 있어요.',
+    key: 'twin', emoji: '🔧', place: tr('관제센터'), title: tr('터진 관 막기'), brief: tr('물이 새는 관을 보고 잠글 밸브를 골라 보세요. 단수되는 집은 적을수록 좋아요.'), stamp: tr('누수\n차단'),
+    real: tr('실제 데모에서는 관을 고르면 잠글 밸브와 단수되는 건물을 바로 계산해 보여줘요. 상수·가스·전력 세 가지 망이 있어요.'),
   },
 ];
 export const isTrial = (key: string): key is TrialKey => TRIALS.some((t) => t.key === key);
@@ -42,8 +43,8 @@ const TOUCH = 6;
 const MIN_AREA = 6000;
 
 export const SHAPES: { name: string; points: Pt[] }[] = [
-  { name: '창고 건물', points: [[170, 90], [470, 270], [470, 90], [170, 270]] },
-  { name: '길모퉁이 땅', points: [[150, 130], [330, 60], [500, 130], [230, 300], [430, 290]] },
+  { name: tr('창고 건물'), points: [[170, 90], [470, 270], [470, 90], [170, 270]] },
+  { name: tr('길모퉁이 땅'), points: [[150, 130], [330, 60], [500, 130], [230, 300], [430, 290]] },
 ];
 
 export type ShapeCheck = { ok: true; area: number } | { ok: false; reason: 'cross' | 'touch' | 'flat'; at: Pt };
@@ -105,12 +106,12 @@ export interface IndexCard {
   note: string;
 }
 export const CARDS: IndexCard[] = [
-  { title: '상태', columns: 'status', right: false, note: '‘발송 완료’만 모으면 모든 계정의 이력이 섞여 있어요. 우리 계정을 또 골라내야 해요.' },
+  { title: tr('상태'), columns: 'status', right: false, note: tr('‘발송 완료’만 모으면 모든 계정의 이력이 섞여 있어요. 우리 계정을 또 골라내야 해요.') },
   {
-    title: '계정 → 상태 → 최신순', columns: 'account_no, status, sent_at DESC, id DESC', right: true,
-    note: '우리 계정의 ‘발송 완료’ 자리로 바로 가서, 최신순으로 20건만 읽고 멈췄어요. 따로 정렬할 일도 없어요.',
+    title: tr('계정 → 상태 → 최신순'), columns: 'account_no, status, sent_at DESC, id DESC', right: true,
+    note: tr('우리 계정의 ‘발송 완료’ 자리로 바로 가서, 최신순으로 20건만 읽고 멈췄어요. 따로 정렬할 일도 없어요.'),
   },
-  { title: '최신순', columns: 'sent_at DESC', right: false, note: '최신순이지만 다른 계정 이력이 사이사이 끼어 있어요. 우리 것 20건이 나올 때까지 계속 넘겨야 해요.' },
+  { title: tr('최신순'), columns: 'sent_at DESC', right: false, note: tr('최신순이지만 다른 계정 이력이 사이사이 끼어 있어요. 우리 것 20건이 나올 때까지 계속 넘겨야 해요.') },
 ];
 
 /* ------------------------------------------------ control centre: which valves to shut */
@@ -127,15 +128,15 @@ export interface Pipe {
 }
 /** The water network of realtime-3d-twin (src/utilityValveGraph.ts), same ids and households. */
 export const NODES: NetNode[] = [
-  { id: 'W-SRC', label: '배수지', kind: 'source' },
-  { id: 'V-W1', label: '간선밸브', kind: 'valve' },
-  { id: 'W-J1', label: '분기 맨홀', kind: 'junction' },
-  { id: 'V-W2', label: '북측밸브', kind: 'valve' },
-  { id: 'V-W3', label: '남측밸브', kind: 'valve' },
-  { id: 'W-B1', label: '시청 별관', kind: 'building', homes: 180 },
-  { id: 'W-B2', label: '복합문화센터', kind: 'building', homes: 120 },
-  { id: 'W-B3', label: '중앙오피스텔', kind: 'building', homes: 310 },
-  { id: 'W-B4', label: '남부주상복합', kind: 'building', homes: 240 },
+  { id: 'W-SRC', label: tr('배수지'), kind: 'source' },
+  { id: 'V-W1', label: tr('간선밸브'), kind: 'valve' },
+  { id: 'W-J1', label: tr('분기 맨홀'), kind: 'junction' },
+  { id: 'V-W2', label: tr('북측밸브'), kind: 'valve' },
+  { id: 'V-W3', label: tr('남측밸브'), kind: 'valve' },
+  { id: 'W-B1', label: tr('시청 별관'), kind: 'building', homes: 180 },
+  { id: 'W-B2', label: tr('복합문화센터'), kind: 'building', homes: 120 },
+  { id: 'W-B3', label: tr('중앙오피스텔'), kind: 'building', homes: 310 },
+  { id: 'W-B4', label: tr('남부주상복합'), kind: 'building', homes: 240 },
 ];
 export const PIPES: Pipe[] = [
   { id: 'PW-1', from: 'W-SRC', to: 'V-W1' },
@@ -148,8 +149,8 @@ export const PIPES: Pipe[] = [
   { id: 'PW-8', from: 'V-W3', to: 'W-B4' },
 ];
 export const RUPTURES: { pipe: string; brief: string }[] = [
-  { pipe: 'PW-5', brief: '시청 별관으로 가는 관이 터졌어요. 어느 밸브를 잠글까요?' },
-  { pipe: 'PW-2', brief: '이번에는 가운데 굵은 관이 터졌어요. 물은 양쪽에서 새요.' },
+  { pipe: 'PW-5', brief: tr('시청 별관으로 가는 관이 터졌어요. 어느 밸브를 잠글까요?') },
+  { pipe: 'PW-2', brief: tr('이번에는 가운데 굵은 관이 터졌어요. 물은 양쪽에서 새요.') },
 ];
 
 const kindOf = (id: string) => NODES.find((n) => n.id === id)!.kind;

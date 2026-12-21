@@ -1,3 +1,4 @@
+import { LANG, T, saveLang, tr, translatePage } from './lang';
 import * as THREE from 'three';
 import './styles.css';
 import {
@@ -31,12 +32,13 @@ import { ANIMAL_NAMES, ARK_KINDS } from './animals';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
 import { createTrialRoom } from './trial-view';
+import { createPhotoRoom, photoSize } from './photo';
 
 type Mode = 'tour' | 'story';
 /** What the visit counter hears from the world: only these names plus a building or story name. */
 type WorldEvent =
   | 'world_card_opened' | 'world_project_opened' | 'world_try_started' | 'world_try_completed'
-  | 'world_story_started' | 'world_story_completed' | 'world_guide_completed';
+  | 'world_story_started' | 'world_story_completed' | 'world_guide_completed' | 'world_photo_saved' | 'world_language_used';
 const track = (event: WorldEvent, item: string) => window.portalBeacon?.trackWorld?.(event, item);
 
 declare global {
@@ -99,6 +101,8 @@ function webglAvailable(): boolean {
   }
 }
 
+translatePage(document.body);
+document.documentElement.dataset.ready = '';
 if (!webglAvailable()) {
   $('intro').hidden = true;
   $('nogl').hidden = false;
@@ -187,6 +191,17 @@ function start(): void {
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
   let mission: MissionRun | null = null;
+  const langBtn = $('btn-lang');
+  langBtn.textContent = LANG === 'ko' ? 'EN' : '한국어';
+  langBtn.setAttribute('aria-label', LANG === 'ko' ? 'English' : '한국어');
+  langBtn.lang = LANG === 'ko' ? 'en' : 'ko';
+  langBtn.addEventListener('click', () => {
+    // Progress is kept in the browser, so a reload only moves the walker back to the start.
+    saveLang(LANG === 'ko' ? 'en' : 'ko');
+    const u = new URL(location.href);
+    u.searchParams.delete('lang');
+    location.replace(u);
+  });
   let playTime = 0;
   /** Real seconds for the waits in a story: slow devices draw fewer frames but do not wait longer. */
   let storyTime = 0;
@@ -411,34 +426,34 @@ function start(): void {
     $('quest-count').textContent = `${visited.size}/${LANDMARKS.length}`;
     $('quest-list').innerHTML = LANDMARKS.map(
       (l) =>
-        `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? '🏅 체험' : visited.has(l.key) ? '봤어요' : '가기 →'}</span></button></li>`,
+        `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? tr('🏅 체험') : visited.has(l.key) ? tr('봤어요') : tr('가기 →')}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
-    $('mode-switch').textContent = mode === 'story' ? '🗺️ 미니 미션' : '📖 이야기 여정';
+    $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
     if (mode === 'story') {
-      $('side-title').textContent = '📖 이야기 여정';
+      $('side-title').textContent = tr('📖 이야기 여정');
       $('side-count').textContent = `${CHAPTERS.filter((c) => storyDone.includes(c.key)).length}/${CHAPTERS.length}`;
       const row = (c: (typeof CHAPTERS)[number]) => {
         const now = story?.key === c.key;
         const done = storyDone.includes(c.key);
         const open = isUnlocked(c.key, storyDone);
-        const note = now ? '진행 중' : done ? c.motif : open ? '시작점 →' : '🔒';
+        const note = now ? tr('진행 중') : done ? c.motif : open ? tr('시작점 →') : '🔒';
         return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}<span class="stars">${note}</span></button></li>`;
       };
       const extraDone = EXTRAS.filter((c) => storyDone.includes(c.key)).length;
-      $('side-list').innerHTML = `${CHAPTERS.map(row).join('')}<li class="story-more"><span>덧붙인 이야기</span><small>${extraDone}/${EXTRAS.length} · 순서 없이</small></li>${EXTRAS.map(row).join('')}`;
+      $('side-list').innerHTML = `${CHAPTERS.map(row).join('')}<li class="story-more"><span>${tr('덧붙인 이야기')}</span><small>${extraDone}/${EXTRAS.length} · ${tr('순서 없이')}</small></li>${EXTRAS.map(row).join('')}`;
       // Fourteen stories can be longer than the panel: keep the one being played in sight.
       const now = $('side-list').querySelector<HTMLElement>('.now');
       const box = $('quest');
       if (now) box.scrollTop += Math.max(0, now.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 12);
     } else {
       const done = MISSIONS.filter((m) => best[m.key]).length;
-      $('side-title').textContent = '미니 미션';
+      $('side-title').textContent = tr('미니 미션');
       $('side-count').textContent = `${done}/${MISSIONS.length}`;
       $('side-list').innerHTML = MISSIONS.map((m) => {
         const now = mission?.key === m.key;
         const stars = best[m.key] ? '★'.repeat(best[m.key]!) + '☆'.repeat(3 - best[m.key]!) : '';
-        return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? '진행 중' : stars || '시작점 →'}</span></button></li>`;
+        return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? tr('진행 중') : stars || tr('시작점 →')}</span></button></li>`;
       }).join('');
     }
     $('coin-count').textContent = `🪙 ${coinsTaken.size}/${COIN_COUNT}`;
@@ -480,8 +495,8 @@ function start(): void {
   $('mode-switch').addEventListener('click', () => {
     setMode(mode === 'story' ? 'tour' : 'story');
     if (!$('intro').hidden) return;
-    if (mode === 'story') banner('story', '이야기 여정', '📖 여덟 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.');
-    else toast('🗺️ 미니 미션으로 바꿨어요', 1500);
+    if (mode === 'story') banner('story', tr('이야기 여정'), tr('📖 여덟 장면을 걸어요'), tr('보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.'));
+    else toast(tr('🗺️ 미니 미션으로 바꿨어요'), 1500);
     canvas.focus();
   });
   $('quest').addEventListener('click', (e) => {
@@ -551,18 +566,18 @@ function start(): void {
     const trial = TRIALS.find((t) => t.key === l.key);
     // The try comes first until it is solved; after that the real project does.
     const tryFirst = trial && !trialsDone.has(l.key);
-    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${trial.emoji} 30초 체험${tryFirst ? '' : ' 다시'}</button>` : '';
+    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${trial.emoji} ${tryFirst ? tr('30초 체험') : tr('30초 체험 다시')}</button>` : '';
     card.innerHTML = `
       <div class="card-top"><span class="emoji" aria-hidden="true">${l.emoji}</span><div><span class="d-label">${l.no} · ${l.place}</span><h2>${l.name}</h2></div></div>
       <p>${l.line}</p>
       <span class="stat">${l.stat}</span>
       <div class="actions">
         ${tryFirst ? tryButton : ''}
-        <a class="${tryFirst ? 'btn-ghost' : 'btn-primary'}" href="${l.href}" target="_blank" rel="noreferrer" data-open>${isDemo ? '데모 열기 ↗' : '저장소 열기 ↗'}</a>
+        <a class="${tryFirst ? 'btn-ghost' : 'btn-primary'}" href="${l.href}" target="_blank" rel="noreferrer" data-open>${isDemo ? tr('데모 열기 ↗') : tr('저장소 열기 ↗')}</a>
         ${isDemo ? `<a class="btn-ghost" href="https://github.com/duduri97/${l.repo}" target="_blank" rel="noreferrer">GitHub</a>` : ''}
         ${tryFirst ? '' : tryButton}
       </div>
-      ${coarse ? '' : `<span class="hint">${trial ? '<kbd>E</kbd> 체험 · ' : ''}<kbd>Enter</kbd> ${isDemo ? '데모' : '저장소'} 열기 · 계속 걸으면 닫혀요</span>`}`;
+      ${coarse ? '' : `<span class="hint">${trial ? '<kbd>E</kbd> ' + tr('체험') + ' · ' : ''}<kbd>Enter</kbd> ${isDemo ? tr('데모 열기 · 계속 걸으면 닫혀요') : tr('저장소 열기 · 계속 걸으면 닫혀요')}</span>`}`;
     card.hidden = false;
     track('world_card_opened', l.key);
     if (destination && Math.hypot(destination.x - l.door[0], destination.z - l.door[1]) < 2) destination = null;
@@ -573,9 +588,9 @@ function start(): void {
       window.portalBeacon?.trackAction();
       if (!celebrated && visited.size >= LANDMARKS.length) {
         celebrated = true;
-        toast('🎉 프로젝트 5곳을 모두 둘러봤어요! 고마워요.', 5000);
+        toast(tr('🎉 프로젝트 5곳을 모두 둘러봤어요! 고마워요.'), 5000);
       } else {
-        toast(`${l.emoji} ${l.place} 발견! (${visited.size}/${LANDMARKS.length})`, 2200);
+        toast(T`${l.emoji} ${l.place} 발견! (${visited.size}/${LANDMARKS.length})`, 2200);
       }
     }
   }
@@ -600,7 +615,7 @@ function start(): void {
       canvas.focus();
       if (trialsDone.size === TRIALS.length && !load<number>(TRIAL_KEY + '-all', 0)) {
         save(TRIAL_KEY + '-all', 1);
-        toast('🏅 체험 세 곳을 모두 풀었어요! 고마워요.', 5000);
+        toast(tr('🏅 체험 세 곳을 모두 풀었어요! 고마워요.'), 5000);
       }
     },
   });
@@ -614,6 +629,62 @@ function start(): void {
     room.open(key);
   }
 
+  /* ----------------------------------------------------------- photos */
+  /** Until when the walker holds still and waves at the camera; the picture is taken then. */
+  let posing: number | null = null;
+  const photoRoom = createPhotoRoom($<HTMLDialogElement>('photo-room'), {
+    kept: (how) => {
+      track('world_photo_saved', how);
+      if (how === 'save') toast(tr('📷 사진을 저장했어요'), 1800);
+    },
+    retake: () => startPhoto(),
+    closed: () => canvas.focus(),
+    failed: () => toast(tr('사진을 만들지 못했어요. 다시 찍어 주세요.'), 2600),
+  });
+  function startPhoto(): void {
+    if (!$('intro').hidden || room.current || photoRoom.open || posing !== null) return;
+    keys.clear();
+    joy.x = joy.y = 0;
+    target = null;
+    route = [];
+    if (!$('bigmap').hidden) toggleBigMap(false);
+    if (riding !== null) {
+      scooters[riding] = { ...scooters[riding], speed: 0 };
+      yaw = scooters[riding].heading + 0.5;
+    } else {
+      emote = 1;
+      emoteUntil = playTime + 3;
+    }
+    posing = storyTime + 1.4;
+    toast(tr('📷 하나, 둘, 셋!'), 1200);
+  }
+  /** Draws one frame at the size of the picture, copies it, and puts the screen back. */
+  function takePhoto(): void {
+    posing = null;
+    const [w, h] = photoSize(canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    const picture = document.createElement('canvas');
+    picture.width = w;
+    picture.height = h;
+    const ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    pin.visible = false;
+    renderer.render(scene, camera);
+    picture.getContext('2d')!.drawImage(canvas, 0, 0, w, h);
+    renderer.setPixelRatio(ratio);
+    resize();
+    renderer.render(scene, camera);
+    if (!reduceMotion) {
+      const flash = $('flash');
+      flash.hidden = false;
+      window.setTimeout(() => (flash.hidden = true), 350);
+    }
+    void photoRoom.show(picture, tr(regionAt(player.x, player.z)));
+  }
+  $('btn-photo').addEventListener('click', startPhoto);
+
   /* ------------------------------------------------ the first minute */
   function endGuide(completed: boolean): void {
     if (!guide) return;
@@ -623,7 +694,7 @@ function start(): void {
     $('guide').hidden = true;
     if (!completed) return;
     track('world_guide_completed', mode);
-    if (mode === 'tour') toast('👍 이제 자유롭게 다녀요. 남쪽 돌다리를 건너면 한옥 마을이에요 🏯', 4500);
+    if (mode === 'tour') toast(tr('👍 이제 자유롭게 다녀요. 남쪽 돌다리를 건너면 한옥 마을이에요 🏯'), 4500);
   }
   function tickGuide(): void {
     if (!guide || $('intro').hidden === false) return;
@@ -678,7 +749,7 @@ function start(): void {
     emote = 0;
     player = { ...player, x: s.x, z: s.z, y: s.y, vy: 0, grounded: true, heading: s.heading };
     yaw = s.heading + Math.PI;
-    toast('🛴 스쿠터 탑승! W 가속 · S 브레이크 · A/D 방향 · H 경적', 2600);
+    toast(tr('🛴 스쿠터 탑승! W 가속 · S 브레이크 · A/D 방향 · H 경적'), 2600);
   }
   function dismount(): void {
     if (riding === null) return;
@@ -690,32 +761,32 @@ function start(): void {
     riding = null;
   }
 
-  type Action = { label: string; run(): void } | null;
+  type Action = { label: string; run(): void; /** A long title: the round phone button just says 시작. */ start?: true } | null;
   function currentAction(): Action {
-    if (talking) return { label: '다음', run: nextLine };
+    if (talking) return { label: tr('다음'), run: nextLine };
     if (story) {
       const lab = riding === null && !years && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
       if (lab) return { label: lab, run: () => tickStory(true) };
     } else if (mode === 'story' && !mission && riding === null) {
       const c = chapterAt(player.x, player.z, storyDone);
-      if (c) return { label: `${c.emoji} ${c.extra ? c.title : chapterLabel(c)} 시작`, run: () => beginChapter(c.key) };
+      if (c) return { label: T`${c.emoji} ${c.extra ? c.title : chapterLabel(c)} 시작`, run: () => beginChapter(c.key), start: true };
     }
     if (!mission && !story && mode === 'tour') {
       const m = markerAt(player.x, player.z);
-      if (m) return { label: `${m.emoji} ${m.title} 시작`, run: () => beginMission(m.key) };
+      if (m) return { label: T`${m.emoji} ${m.title} 시작`, run: () => beginMission(m.key), start: true };
     }
     if (riding === null) {
       const n = npcInReach(player.x, player.z);
       if (n) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
       if (current && !story && !mission && isTrial(current.key)) {
         const { key } = current;
-        return { label: `${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
+        return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
       const s = nearestScooter(scooters, player.x, player.z);
-      if (s) return { label: '🛴 타기', run: () => mount(s) };
+      if (s) return { label: tr('🛴 타기'), run: () => mount(s) };
       return null;
     }
-    return { label: '내리기', run: dismount };
+    return { label: tr('내리기'), run: dismount };
   }
   function act(): void {
     currentAction()?.run();
@@ -741,7 +812,7 @@ function start(): void {
     } catch {
       /* no audio */
     }
-    toast('빵빵! 🛴', 900);
+    toast(tr('빵빵! 🛴'), 900);
   }
 
   function setEmote(kind: number): void {
@@ -762,7 +833,7 @@ function start(): void {
       village.lanterns.forEach((_, i) => vview.setLantern(i, false));
       if (daylight(dayClock).night < 0.6) {
         clockTarget = nextDusk(dayClock) + DAY_LENGTH * 0.06;
-        toast('🌇 해가 지는 중이에요…', 2200);
+        toast(tr('🌇 해가 지는 중이에요…'), 2200);
       }
     }
     banner('start', 'MISSION', `${def.emoji} ${def.title}`, def.brief);
@@ -783,10 +854,10 @@ function start(): void {
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
-      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
+      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
       $('run-p').textContent = storyHint();
       $('run-stop').addEventListener('click', () => {
-        toast('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.', 2200);
+        toast(tr('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.'), 2200);
         endStory(false);
         canvas.focus();
       });
@@ -799,9 +870,9 @@ function start(): void {
     }
     const def = MISSIONS.find((m) => m.key === mission!.key)!;
     box.hidden = false;
-    box.innerHTML = `<span>${def.emoji} ${def.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">그만두기</button>`;
+    box.innerHTML = `<span>${def.emoji} ${def.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
     $('run-stop').addEventListener('click', () => {
-      toast('미션을 멈췄어요.', 1500);
+      toast(tr('미션을 멈췄어요.'), 1500);
       endMission();
       canvas.focus();
     });
@@ -819,20 +890,20 @@ function start(): void {
       t.classList.toggle('low', !!def.limit && left < 15);
     }
     const p = $('run-p');
-    if (p) p.textContent = mission.key === 'delivery' ? '→ 전망대' : `${mission.done.size}/${mission.key === 'errors' ? 5 : village.lanterns.length}`;
+    if (p) p.textContent = mission.key === 'delivery' ? tr('→ 전망대') : `${mission.done.size}/${mission.key === 'errors' ? 5 : village.lanterns.length}`;
     if (mission.key === 'lanterns') for (const i of mission.done) if (!before.has(i)) vview.setLantern(i, true);
     if (!ev) return;
     if (ev.kind === 'progress') {
-      toast(mission.key === 'errors' ? `🧩 꼬인 도형을 고쳤어요 (${ev.done}/${ev.total})` : `🏮 청사초롱을 켰어요 (${ev.done}/${ev.total})`, 1600);
+      toast(mission.key === 'errors' ? T`🧩 꼬인 도형을 고쳤어요 (${ev.done}/${ev.total})` : T`🏮 청사초롱을 켰어요 (${ev.done}/${ev.total})`, 1600);
     } else if (ev.kind === 'success') {
       const prev = best[ev.key] ?? 0;
       best[ev.key] = Math.max(prev, ev.stars);
       save(MISSION_KEY, best);
-      banner('ok', 'MISSION CLEAR', `${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}`, `${def.title} 성공! ${Math.round(ev.seconds)}초`);
+      banner('ok', 'MISSION CLEAR', `${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}`, T`${def.title} 성공! ${Math.round(ev.seconds)}초`);
       window.portalBeacon?.trackAction();
       endMission();
     } else {
-      banner('fail', 'MISSION FAILED', '아쉬워요!', `${ev.reason}. 시작점에서 다시 도전해요.`);
+      banner('fail', 'MISSION FAILED', tr('아쉬워요!'), T`${ev.reason}. 시작점에서 다시 도전해요.`);
       endMission();
     }
   }
@@ -924,16 +995,16 @@ function start(): void {
     const d = daylight(dayClock);
     if (c.time === 'night' && d.night < 0.6) {
       clockTarget = nextPhase(dayClock, 0.86, DAY_LENGTH);
-      toast('🌙 밤이 되는 중이에요…', 2200);
+      toast(tr('🌙 밤이 되는 중이에요…'), 2200);
     } else if (c.time === 'dusk' && !(d.dusk > 0.4 && d.phase > 0.5)) {
       clockTarget = nextPhase(dayClock, 0.73, DAY_LENGTH);
-      toast('🌇 해가 지는 중이에요…', 2200);
+      toast(tr('🌇 해가 지는 중이에요…'), 2200);
     } else if (c.time === 'before-dawn' && !(d.phase > 0.05 && d.phase < 0.18)) {
       clockTarget = nextPhase(dayClock, 0.1, DAY_LENGTH);
-      toast('🌌 새벽이 오기 전, 어두운 밤이에요…', 2200);
+      toast(tr('🌌 새벽이 오기 전, 어두운 밤이에요…'), 2200);
     }
     bleatAt = playTime + 1.5;
-    banner('story', `${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
+    banner('story', T`${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
     track('world_story_started', key);
     renderQuest();
@@ -994,26 +1065,26 @@ function start(): void {
     const s = currentStep(story);
     if (story.key === 'sheep' && story.step === 0) {
       const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
-      return w > 0.88 ? '바로 옆이에요!' : w > 0.7 ? '메에— 아주 가까워요' : w > 0.45 ? '메에— 소리가 커져요' : w > 0.2 ? '메에… 멀리서 들려요' : '소리가 안 들려요';
+      return w > 0.88 ? tr('바로 옆이에요!') : w > 0.7 ? tr('메에— 아주 가까워요') : w > 0.45 ? tr('메에— 소리가 커져요') : w > 0.2 ? tr('메에… 멀리서 들려요') : tr('소리가 안 들려요');
     }
-    if (story.key === 'creation') return `${s.hint} (${story.done.size}/7일)`;
-    if (story.key === 'noah' && story.step === 0) return `${s.hint} (${story.done.size}/7쌍)`;
+    if (story.key === 'creation') return T`${s.hint} (${story.done.size}/7일)`;
+    if (story.key === 'noah' && story.step === 0) return T`${s.hint} (${story.done.size}/7쌍)`;
     if (story.key === 'cana' && story.step < 6) {
       const filled = Math.floor(story.step / 2) * 2 + (story.step % 2 === 1 ? story.done.size : 0);
-      return `${s.hint} · 항아리 ${filled}/6`;
+      return T`${s.hint} · 항아리 ${filled}/6`;
     }
-    if (story.key === 'bread' && story.step === 0) return `${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
-    if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? '가라앉고 있어요! 불빛 쪽으로 눈을 돌려요' : s.hint;
-    if (story.key === 'sower' && waiting(story, storyTime)) return story.step === 1 ? '🌱 씨앗마다 어떻게 되는지 지켜봐요' : '🌾 이삭이 익어 가요…';
-    if (story.key === 'babel' && story.step === 0) return `${s.hint} (${story.done.size}/${BABEL_FLOORS}층)`;
+    if (story.key === 'bread' && story.step === 0) return T`${s.hint} (${story.done.size}/${s.targets.length}) · 떡 5 · 물고기 2`;
+    if (story.key === 'water' && story.step === 1) return sunk > 0.05 ? tr('가라앉고 있어요! 불빛 쪽으로 눈을 돌려요') : s.hint;
+    if (story.key === 'sower' && waiting(story, storyTime)) return story.step === 1 ? tr('🌱 씨앗마다 어떻게 되는지 지켜봐요') : tr('🌾 이삭이 익어 가요…');
+    if (story.key === 'babel' && story.step === 0) return T`${s.hint} (${story.done.size}/${BABEL_FLOORS}층)`;
     if (story.key === 'joseph' && story.step < 2) {
       if (years) {
         const y = Math.min(years.run.stock.length, Math.floor((storyTime - years.from) / YEAR_LENGTH) + 1);
-        return `${years.lean ? '🍂 흉년' : '🌾 풍년'} ${y}년째 · 창고 ${Math.max(0, years.run.stock[y - 1])}자루`;
+        return T`${years.lean ? tr('🍂 흉년') : tr('🌾 풍년')} ${y}년째 · 창고 ${Math.max(0, years.run.stock[y - 1])}자루`;
       }
       return story.step === 0
-        ? `거둔 ${HARVEST.good}자루 중 ${sacks}자루 모으기 · 한 해에 ${HARVEST.eaten}자루는 먹어요`
-        : `거둔 ${HARVEST.lean}자루에 ${sacks}자루 보태기 · 한 해에 ${HARVEST.eaten}자루 필요 · 창고 ${store}`;
+        ? T`거둔 ${HARVEST.good}자루 중 ${sacks}자루 모으기 · 한 해에 ${HARVEST.eaten}자루는 먹어요`
+        : T`거둔 ${HARVEST.lean}자루에 ${sacks}자루 보태기 · 한 해에 ${HARVEST.eaten}자루 필요 · 창고 ${store}`;
     }
     if (s.targets.length > 1) return `${s.hint} (${story.done.size}/${s.targets.length})`;
     return s.hint;
@@ -1025,7 +1096,7 @@ function start(): void {
       if (ev.key === 'babel') {
         const { hello } = GROUPS.find((g) => g.at === ev.at)!;
         setEmote(1);
-        toast(`${hello} 👋 말은 달라도 반갑게 손을 흔들어요. 말이 통하는 이웃은 어디 있을까요?`, 3200);
+        toast(T`${hello} 👋 말은 달라도 반갑게 손을 흔들어요. 말이 통하는 이웃은 어디 있을까요?`, 3200);
       }
       if (ev.key === 'joseph') {
         sacks = (sacks % MAX_SACKS) + 1;
@@ -1037,7 +1108,7 @@ function start(): void {
       babelV.drop(craneOff(), false);
       craneMisses += 1;
       craneReady = playTime + 0.9;
-      toast('🧱 앗, 비껴갔어요. 초록빛일 때 다시 놓아 봐요', 1800);
+      toast(tr('🧱 앗, 비껴갔어요. 초록빛일 때 다시 놓아 봐요'), 1800);
     }
     if (ev.key === 'joseph') ringYears(ev.step === 1);
   }
@@ -1063,7 +1134,7 @@ function start(): void {
     if (storyTime - from < Math.max(3, run.stock.length) * YEAR_LENGTH + 0.4) return;
     years = null;
     if (run.end !== 'ok') {
-      toast(`🏺 ${run.say}. 저울을 바꾸고 다시 종을 쳐 봐요`, 4600);
+      toast(T`🏺 ${run.say}. 저울을 바꾸고 다시 종을 쳐 봐요`, 4600);
       josephV.setMood(false);
       josephV.setStock(lean ? store : 0, perPile);
     } else if (!lean) {
@@ -1071,10 +1142,10 @@ function start(): void {
       sacks = 1;
       josephV.setScale(1);
       josephV.setLean(true);
-      banner('story', '요셉의 창고', '🍂 흉년이 왔어요', `창고에 ${store}자루가 있어요. 이제 해마다 얼마씩 나눌까요?`);
+      banner('story', tr('요셉의 창고'), tr('🍂 흉년이 왔어요'), T`창고에 ${store}자루가 있어요. 이제 해마다 얼마씩 나눌까요?`);
     } else {
       josephV.callBrothers();
-      banner('story', '요셉의 창고', '👣 먼 길을 온 사람들', '흉년을 피해 곡식을 구하러 왔어요. 그런데… 낯익은 얼굴이에요.');
+      banner('story', tr('요셉의 창고'), tr('👣 먼 길을 온 사람들'), tr('흉년을 피해 곡식을 구하러 왔어요. 그런데… 낯익은 얼굴이에요.'));
     }
   }
   function applyStory(ev: StoryEvent): void {
@@ -1087,14 +1158,14 @@ function start(): void {
         creationV.setDay(day);
         if (day === 1) clockTarget = nextPhase(dayClock, 0.3, DAY_LENGTH);
         const DAYS: [string, string][] = [
-          ['💡 빛이 생겼어요', '깜깜한 어둠 속에 첫 빛이 비쳐요'],
-          ['☁️ 하늘과 물', '위로는 구름, 아래로는 물이 나뉘어요'],
-          ['🌱 땅과 풀과 나무', '분수 둘레에 풀꽃과 나무가 자라요'],
-          ['☀️ 해와 달', '낮과 밤을 비출 빛이 걸렸어요'],
-          ['🐟 물고기와 새', '물에는 물고기, 하늘에는 새가 날아요'],
-          ['🐄 들짐승과 사람', '동물들이 모이고, 사람도 함께 있어요'],
+          [tr('💡 빛이 생겼어요'), tr('깜깜한 어둠 속에 첫 빛이 비쳐요')],
+          [tr('☁️ 하늘과 물'), tr('위로는 구름, 아래로는 물이 나뉘어요')],
+          [tr('🌱 땅과 풀과 나무'), tr('분수 둘레에 풀꽃과 나무가 자라요')],
+          [tr('☀️ 해와 달'), tr('낮과 밤을 비출 빛이 걸렸어요')],
+          [tr('🐟 물고기와 새'), tr('물에는 물고기, 하늘에는 새가 날아요')],
+          [tr('🐄 들짐승과 사람'), tr('동물들이 모이고, 사람도 함께 있어요')],
         ];
-        if (day < 7) banner('story', `${['첫', '둘', '셋', '넷', '다섯', '여섯'][day - 1]}째 날`, DAYS[day - 1][0], DAYS[day - 1][1], 2400);
+        if (day < 7) banner('story', T`${[tr('첫'), tr('둘'), tr('셋'), tr('넷'), tr('다섯'), tr('여섯')][day - 1]}째 날`, DAYS[day - 1][0], DAYS[day - 1][1], 2400);
         else setEmote(1);
         break;
       }
@@ -1104,9 +1175,9 @@ function start(): void {
           followers.push(i);
           const pp = noahV.pairs[i].position;
           chainPos.push([pp.x, pp.z]);
-          toast(`🐾 ${ANIMAL_NAMES[ARK_KINDS[i]]} 한 쌍이 따라와요 (${followers.length}/${NOAH_ANIMALS.length})`, 2000);
+          toast(T`🐾 ${ANIMAL_NAMES[ARK_KINDS[i]]} 한 쌍이 따라와요 (${followers.length}/${NOAH_ANIMALS.length})`, 2000);
         }
-        if (followers.length === NOAH_ANIMALS.length) banner('story', '노아의 방주', '🐾 일곱 쌍이 다 모였어요', '서쪽 바닷가의 방주로 데려가요.', 2800);
+        if (followers.length === NOAH_ANIMALS.length) banner('story', tr('노아의 방주'), tr('🐾 일곱 쌍이 다 모였어요'), tr('서쪽 바닷가의 방주로 데려가요.'), 2800);
         break;
       }
       case 'rainbow':
@@ -1118,7 +1189,7 @@ function start(): void {
         break;
       case 'draw':
         carry.add(bucketHeld);
-        toast('🪣 물을 길었어요', 1400);
+        toast(tr('🪣 물을 길었어요'), 1400);
         break;
       case 'pour':
       case 'wine': {
@@ -1128,7 +1199,7 @@ function start(): void {
         if (ev.effect === 'wine') {
           canaV.setWine(true);
           carry.add(cupHeld);
-          banner('story', '가나의 혼인잔치', '🍷 물이 포도주가 되었어요', '한 잔 떠서 잔치를 맡은 이에게 가져가요.');
+          banner('story', tr('가나의 혼인잔치'), tr('🍷 물이 포도주가 되었어요'), tr('한 잔 떠서 잔치를 맡은 이에게 가져가요.'));
         }
         break;
       }
@@ -1138,11 +1209,11 @@ function start(): void {
         break;
       case 'bandage':
         samV.setStage('bandaged');
-        toast('🩹 상처를 씻고 싸맸어요', 1800);
+        toast(tr('🩹 상처를 씻고 싸맸어요'), 1800);
         break;
       case 'mount':
         samV.setStage('riding');
-        toast('🫏 나그네를 나귀에 태웠어요. 천천히 걸어요', 2400);
+        toast(tr('🫏 나그네를 나귀에 태웠어요. 천천히 걸어요'), 2400);
         break;
       case 'inn':
         samV.setStage('inn');
@@ -1151,7 +1222,7 @@ function start(): void {
       case 'sea-open':
         setSeaPathOpen(true);
         seaV.setOpen(true);
-        banner('story', '홍해를 건너다', '🌊 바다가 갈라졌어요!', '양옆에 물이 벽처럼 섰어요. 마른 땅을 밟고 건너요.');
+        banner('story', tr('홍해를 건너다'), tr('🌊 바다가 갈라졌어요!'), tr('양옆에 물이 벽처럼 섰어요. 마른 땅을 밟고 건너요.'));
         break;
       case 'sea-close':
         setSeaPathOpen(false);
@@ -1163,7 +1234,7 @@ function start(): void {
           if (Math.hypot(x - player.x, z - player.z) < Math.hypot(BREAD_MATS[best][0] - player.x, BREAD_MATS[best][1] - player.z)) best = i;
         });
         breadV.setShared(best, true);
-        if (ev.kind === 'step') toast(`🍞 나눴어요 (${ev.done}/${ev.total}) · 바구니는 그대로 떡 5개, 물고기 2마리`, 2200);
+        if (ev.kind === 'step') toast(T`🍞 나눴어요 (${ev.done}/${ev.total}) · 바구니는 그대로 떡 5개, 물고기 2마리`, 2200);
         break;
       }
       case 'baskets':
@@ -1176,7 +1247,7 @@ function start(): void {
         sheepV.lost.rotation.set(0, Math.PI / 2, 0);
         sheepV.lost.scale.setScalar(0.62);
         bleat(1);
-        banner('story', '잃은 양 한 마리', '🐑 찾았다!', '어깨에 메고 우리로 돌아가요.');
+        banner('story', tr('잃은 양 한 마리'), tr('🐑 찾았다!'), tr('어깨에 메고 우리로 돌아가요.'));
         break;
       case 'fold':
         carry.remove(lanternHeld);
@@ -1184,12 +1255,12 @@ function start(): void {
         break;
       case 'father-run':
         fatherMode = 'run';
-        toast('🏮 저 멀리 대문에서 누군가 달려와요', 2600);
+        toast(tr('🏮 저 멀리 대문에서 누군가 달려와요'), 2600);
         break;
       case 'embrace':
         fatherMode = 'walk';
         setEmote(1);
-        banner('story', '돌아온 아들', '🤗 아버지가 꼭 안아 줘요', '"어서 오너라. 잔치를 열자꾸나."');
+        banner('story', tr('돌아온 아들'), tr('🤗 아버지가 꼭 안아 줘요'), tr('"어서 오너라. 잔치를 열자꾸나."'));
         break;
       case 'feast':
         fatherMode = 'feast';
@@ -1198,36 +1269,36 @@ function start(): void {
         break;
       // 삭개오
       case 'blocked':
-        toast('👀 키 큰 이웃들에 가려 하나도 안 보여요. 저 느티나무라면…', 3200);
+        toast(tr('👀 키 큰 이웃들에 가려 하나도 안 보여요. 저 느티나무라면…'), 3200);
         break;
       case 'climb':
       case 'see':
         bough = ev.kind === 'step' ? ev.done - 1 : null;
         target = null;
         route = [];
-        if (ev.effect === 'climb') toast(`🌳 영차! (${(bough ?? 0) + 1}/3)`, 1000);
+        if (ev.effect === 'climb') toast(T`🌳 영차! (${(bough ?? 0) + 1}/3)`, 1000);
         else {
           zacV.setStage('passing');
           yaw = yawToward([BOUGHS[2][0], BOUGHS[2][2]], [22, 606]);
           pitch = 0.42;
-          banner('story', '삭개오', '🏮 등불 행렬이 보여요!', '환한 빛이 마을 길을 따라 다가와요.');
+          banner('story', tr('삭개오'), tr('🏮 등불 행렬이 보여요!'), tr('환한 빛이 마을 길을 따라 다가와요.'));
         }
         break;
       case 'down':
         bough = null;
         placeAt(16.8, 596.3, [40, 597.5]);
         zacV.setStage('stopped');
-        banner('story', '삭개오', '"어서 내려오너라"', '"오늘은 네 집에 머물고 싶구나."');
+        banner('story', tr('삭개오'), tr('"어서 내려오너라"'), tr('"오늘은 네 집에 머물고 싶구나."'));
         break;
       case 'welcome':
         zacV.setStage('home');
-        toast('🍚 손님을 맞아 밥상을 차렸어요. 이제 이웃에게 갚을 차례예요', 2800);
+        toast(tr('🍚 손님을 맞아 밥상을 차렸어요. 이제 이웃에게 갚을 차례예요'), 2800);
         break;
       case 'repay':
       case 'fourfold': {
         const j = NEIGHBOURS.findIndex((p) => p === ev.at);
         if (j >= 0) zacV.setRepaid(j, true);
-        if (ev.kind === 'step') toast(`🪙 한 닢은 네 닢으로 (${ev.done}/${ev.total})`, 1600);
+        if (ev.kind === 'step') toast(T`🪙 한 닢은 네 닢으로 (${ev.done}/${ev.total})`, 1600);
         break;
       }
       // 물 위를 걷다
@@ -1235,12 +1306,12 @@ function start(): void {
         waterV.setStage('sea');
         waterSince = playTime;
         gustTold = false;
-        banner('story', '물 위를 걷다', '✨ 물 위에 빛이 있어요', '불빛을 화면 가운데 두고 걸어요. 눈을 돌리면 가라앉아요.', 4200);
+        banner('story', tr('물 위를 걷다'), tr('✨ 물 위에 빛이 있어요'), tr('불빛을 화면 가운데 두고 걸어요. 눈을 돌리면 가라앉아요.'), 4200);
         break;
       case 'calm':
         sunk = 0;
         waterV.setStage('calm');
-        banner('story', '물 위를 걷다', '🤝 두려워하지 않아도 돼요', '바람이 멎었어요. 함께 배로 돌아가요.');
+        banner('story', tr('물 위를 걷다'), tr('🤝 두려워하지 않아도 돼요'), tr('바람이 멎었어요. 함께 배로 돌아가요.'));
         break;
       case 'ashore':
         break;
@@ -1248,23 +1319,23 @@ function start(): void {
       case 'storm':
         jonahV.setStage('storm');
         noahV.setRain(true);
-        banner('story', '요나와 큰 물고기', '⛈️ 폭풍이 몰아쳐요!', '뱃머리 앞으로 커다란 물고기가 떠올라요.');
+        banner('story', tr('요나와 큰 물고기'), tr('⛈️ 폭풍이 몰아쳐요!'), tr('뱃머리 앞으로 커다란 물고기가 떠올라요.'));
         break;
       case 'swallow':
         jonahV.setStage('belly');
         noahV.setRain(false);
-        banner('story', '요나와 큰 물고기', '🐋 물고기 뱃속', '깜깜하지만 다친 데는 없어요. 등불을 켜 볼까요?');
+        banner('story', tr('요나와 큰 물고기'), tr('🐋 물고기 뱃속'), tr('깜깜하지만 다친 데는 없어요. 등불을 켜 볼까요?'));
         break;
       case 'lamp':
       case 'three-days': {
         const j = BELLY_LAMPS.findIndex((p) => p === ev.at);
         if (j >= 0) jonahV.setLamp(j, true);
-        toast(ev.effect === 'three-days' ? '🏮 셋째 날. 안쪽에서 따뜻한 빛이 비쳐요' : `🏮 ${ev.kind === 'step' && ev.done === 2 ? '둘째' : '첫째'} 날이 지나요`, 2000);
+        toast(ev.effect === 'three-days' ? tr('🏮 셋째 날. 안쪽에서 따뜻한 빛이 비쳐요') : T`🏮 ${ev.kind === 'step' && ev.done === 2 ? tr('둘째') : tr('첫째')} 날이 지나요`, 2000);
         break;
       }
       case 'spit':
         jonahV.setStage('ashore');
-        banner('story', '요나와 큰 물고기', '🏖️ 다시 땅을 밟았어요', '물고기가 바닷가에 내려 주고 돌아가요.');
+        banner('story', tr('요나와 큰 물고기'), tr('🏖️ 다시 땅을 밟았어요'), tr('물고기가 바닷가에 내려 주고 돌아가요.'));
         break;
       case 'city':
         jonahV.setStage('city');
@@ -1277,12 +1348,12 @@ function start(): void {
         break;
       case 'field':
         sowerV.ripen();
-        banner('story', '씨 뿌리는 사람', '🌱 부드럽고 깊은 흙이에요', '뿌리가 깊이 내리고, 이삭이 자라요.', 3000);
+        banner('story', tr('씨 뿌리는 사람'), tr('🌱 부드럽고 깊은 흙이에요'), tr('뿌리가 깊이 내리고, 이삭이 자라요.'), 3000);
         break;
       case 'reap':
       case 'harvest':
         if (ev.at) sowerV.reap(ev.at);
-        if (ev.kind === 'step') toast(`🌾 ${['서른', '예순'][ev.done - 1]} 배! (${ev.done}/${ev.total})`, 1500);
+        if (ev.kind === 'step') toast(T`🌾 ${[tr('서른'), tr('예순')][ev.done - 1]} 배! (${ev.done}/${ev.total})`, 1500);
         break;
       // 바벨탑
       case 'brick':
@@ -1293,8 +1364,8 @@ function start(): void {
         craneMisses = 0;
         if (ev.effect === 'babble') {
           babelV.scatter();
-          banner('story', '바벨탑', '🗣️ 서로 말이 안 통해요!', '벽돌을 달라는 말도 못 알아들어 일이 멈췄어요. 말이 통하는 이웃을 찾아봐요.', 3400);
-        } else if (ev.kind === 'step' && ev.done === 3) toast('👂 어? 이웃들 말이 조금 이상하게 들려요', 2600);
+          banner('story', tr('바벨탑'), tr('🗣️ 서로 말이 안 통해요!'), tr('벽돌을 달라는 말도 못 알아들어 일이 멈췄어요. 말이 통하는 이웃을 찾아봐요.'), 3400);
+        } else if (ev.kind === 'step' && ev.done === 3) toast(tr('👂 어? 이웃들 말이 조금 이상하게 들려요'), 2600);
         break;
       case 'scatter':
         setEmote(1);
@@ -1307,7 +1378,7 @@ function start(): void {
       case 'give':
       case 'reunion':
         if (ev.at) josephV.give(ev.at, ev.effect === 'reunion');
-        if (ev.kind === 'step') toast(`🌾 곡식을 나눠 줬어요 (${ev.done}/${ev.total})`, 1500);
+        if (ev.kind === 'step') toast(T`🌾 곡식을 나눠 줬어요 (${ev.done}/${ev.total})`, 1500);
         break;
     }
     if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
@@ -1316,10 +1387,10 @@ function start(): void {
       save(STORY_KEY, storyDone);
       endStory(true);
       const all = !c.extra && nextChapter(storyDone) === null;
-      banner('ok', `${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
+      banner('ok', T`${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
-      if (all) window.setTimeout(() => toast('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!', 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast('📖 덧붙인 이야기 여섯 편도 모두 만났어요. 고마워요!', 5000), 5400);
+      if (all) window.setTimeout(() => toast(tr('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!'), 6000), 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 여섯 편도 모두 만났어요. 고마워요!'), 5000), 5400);
       else pointToNextChapter();
     }
   }
@@ -1354,7 +1425,7 @@ function start(): void {
     }
   }
   /** What the builders say: clear at first, mixed up more with every floor, then a greeting each. */
-  const SHOUTS = ['벽돌 좀 주세요!', '더 높이 올려요!', '여기로 가져와요!'];
+  const SHOUTS = [tr('벽돌 좀 주세요!'), tr('더 높이 올려요!'), tr('여기로 가져와요!')];
   function renderSpeech(): void {
     const key = story?.key ?? linger?.key;
     speech.forEach((el, i) => {
@@ -1382,14 +1453,14 @@ function start(): void {
     yaw += wind * dt;
     if (wind && !gustTold) {
       gustTold = true;
-      toast(coarse ? '💨 바람이 불어요! 화면을 끌어 불빛을 다시 봐요' : '💨 바람이 불어요! 마우스로 끌어 불빛을 다시 봐요', 3000);
+      toast(coarse ? tr('💨 바람이 불어요! 화면을 끌어 불빛을 다시 봐요') : tr('💨 바람이 불어요! 마우스로 끌어 불빛을 다시 봐요'), 3000);
     }
     sunk = sinkStep(sunk, gazeAngle(yaw, me, SEA_LIGHT), dt, coarse ? 1.05 : GAZE_LIMIT);
     if (sunk >= 1) {
       sunk = 0;
       waterSince = playTime;
       placeAt(...ZONES.water.spawn, SEA_LIGHT);
-      toast('🤝 손을 내밀어 건져 주었어요. 불빛을 보며 다시 걸어 봐요', 3400);
+      toast(tr('🤝 손을 내밀어 건져 주었어요. 불빛을 보며 다시 걸어 봐요'), 3400);
     }
   }
 
@@ -1398,7 +1469,7 @@ function start(): void {
     KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyQ: 'q', KeyZ: 'q', KeyC: 'c',
   };
   addEventListener('keydown', (e) => {
-    if ($('intro').hidden === false || room.current) return;
+    if ($('intro').hidden === false || room.current || photoRoom.open || posing !== null) return;
     if ((e.target as HTMLElement).closest('input, textarea, summary, a, button') && e.code !== 'Escape') {
       if (e.code === 'Space' || e.code === 'Enter') return;
     }
@@ -1423,12 +1494,14 @@ function start(): void {
       setEmote(1);
     } else if (e.code === 'Digit2' && !e.repeat) {
       setEmote(2);
+    } else if (e.code === 'KeyP' && !e.repeat) {
+      startPhoto();
     } else if (e.code === 'KeyM' && !e.repeat) {
       toggleBigMap();
     } else if (e.code === 'KeyR' && !e.repeat) {
       runToggle = !runToggle;
       $('btn-run').setAttribute('aria-pressed', String(runToggle));
-      toast(runToggle ? '🏃 달리기 켜짐' : '🚶 걷기', 1200);
+      toast(runToggle ? tr('🏃 달리기 켜짐') : tr('🚶 걷기'), 1200);
     } else if (e.code === 'Enter' && current) {
       ($('card').querySelector('[data-open]') as HTMLAnchorElement | null)?.click();
     } else if (e.code === 'Escape') {
@@ -1494,7 +1567,7 @@ function start(): void {
 
   // Touch joystick and buttons.
   if (coarse) {
-    document.querySelector('.intro-keys')!.innerHTML = '<li>왼쪽 원으로 이동</li><li>노란 버튼: 타기·대화</li><li>끌어서 시점</li><li>지도 눌러 크게</li>';
+    document.querySelector('.intro-keys')!.innerHTML = [tr('왼쪽 원으로 이동'), tr('노란 버튼: 타기·대화'), tr('끌어서 시점'), tr('지도 눌러 크게')].map((s) => `<li>${s}</li>`).join('');
     const pad = $('joy');
     const knob = $('joy-knob');
     let jid: number | null = null;
@@ -1789,9 +1862,9 @@ function start(): void {
     bctx.textAlign = 'center';
     bctx.fillStyle = 'rgba(24, 24, 27, 0.75)';
     const [vx, vz] = toBig(HANOK.x + 95, HANOK.z - 150);
-    bctx.fillText('🏯 한옥 마을', vx, vz);
+    bctx.fillText(tr('🏯 한옥 마을'), vx, vz);
     const [bx, bz] = toBig(BRIDGE.x + 30, (BRIDGE.z0 + BRIDGE.z1) / 2);
-    bctx.fillText('돌다리', bx, bz);
+    bctx.fillText(tr('돌다리'), bx, bz);
     const dot = (pos: [number, number], fill: string, text: string, r: number) => {
       bctx.beginPath();
       bctx.arc(pos[0], pos[1], r, 0, Math.PI * 2);
@@ -1848,7 +1921,7 @@ function start(): void {
     }
     const wx = cx / BIG_K + MAP_X0;
     const wz = cz / BIG_K + MAP_Z0;
-    if (!blocked(wx, wz, colliders)) walkToPoint(wx, wz, '📍 고른 곳');
+    if (!blocked(wx, wz, colliders)) walkToPoint(wx, wz, tr('📍 고른 곳'));
   });
 
   /* ------------------------------------------------------------- sky */
@@ -1875,7 +1948,7 @@ function start(): void {
     vview.setNight(d.night);
     lamps.setNight(d.night);
     for (const v of scooterViews) v.setHeadlight(d.night);
-    const label = d.night > 0.5 ? '🌙 밤' : d.dusk > 0.4 ? (d.phase < 0.5 ? '🌅 새벽' : '🌇 노을') : '☀️ 낮';
+    const label = d.night > 0.5 ? tr('🌙 밤') : d.dusk > 0.4 ? (d.phase < 0.5 ? tr('🌅 새벽') : tr('🌇 노을')) : tr('☀️ 낮');
     if (label !== lastSky) {
       lastSky = label;
       $('clock').textContent = label;
@@ -1895,7 +1968,7 @@ function start(): void {
   addEventListener('resize', () => {
     resize();
     // Resizing wipes the canvas, and nothing redraws it while a try is open.
-    if (room.current) renderer.render(scene, camera);
+    if (room.current || photoRoom.open) renderer.render(scene, camera);
   });
   resize();
 
@@ -1915,10 +1988,12 @@ function start(): void {
     if (['buildings', 'landmark', 'houses', 'gate', 'pavilion', 'belly'].includes(o.name)) occluders.push(o);
   });
   function placeCamera(dt: number): void {
+    // In a photo the walker stands low in the picture, with the place above; most of all on a tall one.
+    const air = posing === null ? 0 : camera.aspect < 0.8 ? 1.7 : 0.7;
     // Closer up in the tree and inside the fish, so the scene is not hidden behind the camera.
     craneView += ((atCrane() ? 1 : 0) - craneView) * (reduceMotion ? 1 : Math.min(1, dt * 2.5));
-    const d = craneView > 0.01 ? dist + (Math.max(dist, 21) - dist) * craneView : riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
-    const pt = riding !== null ? Math.min(pitch, 0.32) : pitch + (Math.min(pitch, 0.12) - pitch) * craneView;
+    const d = posing !== null ? 7.5 : craneView > 0.01 ? dist + (Math.max(dist, 21) - dist) * craneView : riding !== null ? Math.max(dist, 16) : bough !== null ? Math.min(dist, 9) : storyZone() === 'belly' ? Math.min(dist, 11) : dist;
+    const pt = posing !== null ? 0.14 : riding !== null ? Math.min(pitch, 0.32) : pitch + (Math.min(pitch, 0.12) - pitch) * craneView;
     const lift = craneView * (2.4 + craneFloor() * 0.75);
     const cx = player.x + Math.sin(yaw) * Math.cos(pt) * d;
     const cz = player.z + Math.cos(yaw) * Math.cos(pt) * d;
@@ -1938,7 +2013,7 @@ function start(): void {
     tmp.set(fx, cy, fz);
     const k = first || reduceMotion ? 1 : 1 - Math.exp(-dt * 10);
     camPos.lerp(tmp, k);
-    look.lerp(tmp.set(player.x, player.y + 1.6 + lift, player.z), first ? 1 : 1 - Math.exp(-dt * 14));
+    look.lerp(tmp.set(player.x, player.y + 1.6 + lift + air, player.z), first ? 1 : 1 - Math.exp(-dt * 14));
     camera.position.copy(camPos);
     camera.lookAt(look);
     first = false;
@@ -1955,7 +2030,7 @@ function start(): void {
   let lastPrompt = '';
   function frame(): void {
     const rawDt = clock.getDelta();
-    if (room.current) {
+    if (room.current || photoRoom.open) {
       requestAnimationFrame(frame);
       return;
     }
@@ -1975,14 +2050,15 @@ function start(): void {
 
     if (keys.has('q')) yaw += dt * 1.8;
     if (keys.has('c')) yaw -= dt * 1.8;
-    const fwd = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + joy.y;
-    const right = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + joy.x;
+    const still = posing !== null ? 0 : 1;
+    const fwd = still * ((keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + joy.y);
+    const right = still * ((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + joy.x);
 
     let speed = 0;
     if (riding !== null) {
       const s = driveStep(scooters[riding], { throttle: Math.max(-1, Math.min(1, fwd)), steer: Math.max(-1, Math.min(1, right)), brake: false }, dt, colliders);
       scooters[riding] = s;
-      if (s.bumped && Math.abs(s.speed) > 2) toast('쿵! 💥', 700);
+      if (s.bumped && Math.abs(s.speed) > 2) toast(tr('쿵! 💥'), 700);
       player = { ...player, x: s.x, z: s.z, y: s.y, heading: s.heading, moving: Math.abs(s.speed) > 0.2, grounded: true, vy: 0 };
       speed = Math.abs(s.speed);
       steerNow += (right - steerNow) * Math.min(1, dt * 8);
@@ -2026,6 +2102,7 @@ function start(): void {
       speed = Math.hypot(vx, vz) * (player.moving ? 1 : 0);
       if (speed > 0.5 && emote) emote = 0;
     }
+    if (posing !== null && riding === null) player.heading = yaw;
     if (emote && playTime > emoteUntil) emote = 0;
     if (player.grounded && !wasGrounded) landedAt = t;
     wasGrounded = player.grounded;
@@ -2070,8 +2147,8 @@ function start(): void {
       cc.classList.remove('bump');
       void cc.offsetWidth;
       cc.classList.add('bump');
-      if (coinsTaken.size >= COIN_COUNT) banner('ok', 'COLLECTION', '🪙 엽전 30개 완성!', '섬 구석구석을 다 돌아봤네요. 고마워요!');
-      else toast(`🪙 엽전 ${coinsTaken.size}/${COIN_COUNT}`, 900);
+      if (coinsTaken.size >= COIN_COUNT) banner('ok', 'COLLECTION', tr('🪙 엽전 30개 완성!'), tr('섬 구석구석을 다 돌아봤네요. 고마워요!'));
+      else toast(T`🪙 엽전 ${coinsTaken.size}/${COIN_COUNT}`, 900);
     }
 
     tickMission();
@@ -2182,11 +2259,11 @@ function start(): void {
     const reg = regionAt(player.x, player.z);
     if (reg !== region && reg !== '바다') {
       region = reg;
-      $('region').textContent = reg;
+      $('region').textContent = tr(reg);
       if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스' || reg === '바닷길')) {
         regionShownAt = playTime;
-        if (!mission && !story) banner('region', 'AREA', reg, reg === '한옥 마을' ? '기와지붕 사이로 청사초롱이 걸린 마을' : '');
-        else if (reg === '바닷길') banner('region', 'AREA', '🌊 바닷길', '양옆으로 바닷물이 벽처럼 섰어요');
+        if (!mission && !story) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
+        else if (reg === '바닷길') banner('region', 'AREA', tr('🌊 바닷길'), tr('양옆으로 바닷물이 벽처럼 섰어요'));
       }
     }
 
@@ -2199,10 +2276,11 @@ function start(): void {
       $('prompt').innerHTML = a ? `<kbd>E</kbd>${a.label}` : '';
       const btn = $('btn-act');
       btn.hidden = !a;
-      btn.textContent = a?.label.endsWith(' 시작') ? '시작' : a ? a.label.replace(/^\S+\s/, '').slice(0, 6) || a.label : '';
+      btn.textContent = a?.start ? tr('시작') : a ? a.label.replace(/^\S+\s/, '').slice(0, LANG === 'ko' ? 6 : 16) || a.label : '';
     }
 
-    renderer.render(scene, camera);
+    if (posing !== null && storyTime > posing) takePhoto();
+    else renderer.render(scene, camera);
 
     // Labels above landmarks and nearby villagers.
     LANDMARKS.forEach((l, i) => {
@@ -2295,7 +2373,7 @@ function start(): void {
   requestAnimationFrame(frame);
   const enter = $<HTMLButtonElement>('enter');
   enter.disabled = false;
-  enter.textContent = '들어가기';
+  enter.textContent = tr('들어가기');
   enter.focus();
   enter.addEventListener('click', () => {
     $('intro').hidden = true;
@@ -2304,11 +2382,12 @@ function start(): void {
     else $('help').hidden = false;
     canvas.focus();
     window.__world!.ready = true;
+    track('world_language_used', LANG);
     window.portalBeacon?.trackAction();
     if (mode === 'story') {
       pointToNextChapter();
-      banner('story', '이야기 여정', '📖 여덟 장면을 걸어요', '보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.', 4000);
-    } else if (!startLm) banner('region', 'WELCOME', '프로젝트 캠퍼스', '스쿠터를 타고 섬을 둘러보세요 🛴');
+      banner('story', tr('이야기 여정'), tr('📖 여덟 장면을 걸어요'), tr('보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.'), 4000);
+    } else if (!startLm) banner('region', 'WELCOME', tr('프로젝트 캠퍼스'), tr('스쿠터를 타고 섬을 둘러보세요 🛴'));
   });
   if (startLm) enter.click();
 }

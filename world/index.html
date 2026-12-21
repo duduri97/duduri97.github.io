@@ -13,9 +13,18 @@
     <meta property="og:url" content="https://duduri97.github.io/world/" />
     <meta property="og:image" content="https://duduri97.github.io/assets/cards/world.webp" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>d</text></svg>" />
+    <!-- Hides the Korean text for a moment when the page is about to turn English (src/lang.ts decides the same way). -->
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search).get('lang'), s = null;
+        try { s = localStorage.getItem('duduri97-world-lang'); } catch (e) {}
+        var l = /^(ko|en)$/.test(q) ? q : /^(ko|en)$/.test(s) ? s : (navigator.languages || []).some(function (x) { return /^ko/i.test(x); }) ? 'ko' : 'en';
+        document.documentElement.lang = l;
+      })();
+    </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous" />
-    <script type="module" crossorigin src="./assets/index-DIQNtVMN.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ylTlp2QM.css">
+    <script type="module" crossorigin src="./assets/index-CFtgzVL0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CfYabhkC.css">
   </head>
   <body>
     <header class="d-bar" id="bar">
@@ -36,6 +45,7 @@
             <a href="https://duduri97.github.io/#tools">🧰 작은 도구</a>
           </div>
         </details>
+        <button type="button" class="d-link lang" id="btn-lang" aria-label="English">EN</button>
         <a class="d-link d-hide-sm" href="https://github.com/duduri97/duduri97.github.io/tree/main/world-src" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
     </header>
@@ -47,7 +57,7 @@
       <section class="hud-quest" id="quest" aria-label="둘러본 프로젝트와 미션" hidden>
         <div class="quest-head">
           <span class="d-label">Portfolio · World</span>
-          <span class="hud-stats"><span class="coin-count" id="coin-count" title="모은 엽전">🪙 0/30</span><span class="clock" id="clock" title="섬의 시간">☀️ 낮</span></span>
+          <span class="hud-stats"><span class="coin-count" id="coin-count" title="모은 엽전">🪙 0/30</span><span class="clock" id="clock" title="섬의 시간">☀️ 낮</span><button type="button" class="photo-btn" id="btn-photo" aria-label="기념사진 찍기" title="기념사진 찍기">📷</button></span>
           <strong>프로젝트 5곳 둘러보기 <b id="quest-count">0/5</b></strong>
         </div>
         <ol class="quest-list" id="quest-list"></ol>
@@ -78,6 +88,8 @@
       <section class="hud-card" id="card" aria-live="polite" hidden></section>
 
       <dialog class="room" id="room" aria-labelledby="room-title"></dialog>
+      <dialog class="room photo-room" id="photo-room" aria-labelledby="photo-title"></dialog>
+      <div class="flash" id="flash" aria-hidden="true" hidden></div>
 
       <div class="hud-help" id="help" hidden>
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
@@ -87,6 +99,7 @@
         <span><kbd>H</kbd> 경적</span>
         <span><kbd>1</kbd><kbd>2</kbd> 인사·춤</span>
         <span><kbd>M</kbd> 지도</span>
+        <span><kbd>P</kbd> 사진</span>
       </div>
 
       <div class="touch" id="touch" hidden>

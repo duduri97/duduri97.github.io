@@ -5,6 +5,7 @@
  * World units: 1 unit = SCALE metres. x = east, z = south (three.js: -z is north),
  * origin = centre of the 3 x 3 district grid.
  */
+import { tr } from './lang';
 import {
   AREA_SIZE_M,
   DONG_SIZE_M,
@@ -238,32 +239,32 @@ const HILL_TOP = metresToWorld(3000, 3000);
 
 export const LANDMARKS: Landmark[] = [
   {
-    key: 'twin', no: 1, emoji: '🏙️', name: '3D 디지털 트윈', place: '관제센터',
-    line: '설비 1만 대와 땅속 관로를 2D 지도와 3D로 함께 봐요.', stat: '설비 10,000대 · Draw Call 1회',
+    key: 'twin', no: 1, emoji: '🏙️', name: tr('3D 디지털 트윈'), place: tr('관제센터'),
+    line: tr('설비 1만 대와 땅속 관로를 2D 지도와 3D로 함께 봐요.'), stat: tr('설비 10,000대 · Draw Call 1회'),
     href: `${HOME}realtime-3d-twin/?from=world#preset=subsurface`, repo: 'realtime-3d-twin',
     x: -52, z: -50, hx: 11, hz: 8, door: [-52, -36],
   },
   {
-    key: 'qa', no: 2, emoji: '✅', name: '공간데이터 QA', place: '검수소',
-    line: '꼬인 도형을 찾아 고치고, 검사를 통과한 버전만 배포해요.', stat: '면적 왜곡 +59.1% 보정',
+    key: 'qa', no: 2, emoji: '✅', name: tr('공간데이터 QA'), place: tr('검수소'),
+    line: tr('꼬인 도형을 찾아 고치고, 검사를 통과한 버전만 배포해요.'), stat: tr('면적 왜곡 +59.1% 보정'),
     href: `${HOME}spatial-data-qa/?from=world`, repo: 'spatial-data-qa',
     x: 52, z: -50, hx: 9, hz: 7, door: [52, -37],
   },
   {
-    key: 'api', no: 3, emoji: '⚡', name: '공간 OpenAPI', place: '타일 공장',
-    line: '지도 타일과 공간분석을 API로 내주는 게이트웨이예요.', stat: '벡터 타일 11,182 TPS',
+    key: 'api', no: 3, emoji: '⚡', name: tr('공간 OpenAPI'), place: tr('타일 공장'),
+    line: tr('지도 타일과 공간분석을 API로 내주는 게이트웨이예요.'), stat: tr('벡터 타일 11,182 TPS'),
     href: 'https://github.com/duduri97/spatial-openapi-sdk', repo: 'spatial-openapi-sdk',
     x: -52, z: 52, hx: 10, hz: 8, door: [-52, 38],
   },
   {
-    key: 'sql', no: 4, emoji: '🐘', name: 'SQL 튜닝 실험실', place: '도서관',
-    line: '느린 조회를 실행계획으로 찾아 인덱스로 줄여요.', stat: '읽은 버퍼 281 → 23',
+    key: 'sql', no: 4, emoji: '🐘', name: tr('SQL 튜닝 실험실'), place: tr('도서관'),
+    line: tr('느린 조회를 실행계획으로 찾아 인덱스로 줄여요.'), stat: tr('읽은 버퍼 281 → 23'),
     href: 'https://github.com/duduri97/sql-tuning-lab', repo: 'sql-tuning-lab',
     x: 52, z: 52, hx: 10, hz: 7, door: [52, 39],
   },
   {
-    key: 'map', no: 5, emoji: '🗺️', name: '2D·3D 지도 뷰어', place: '언덕 위 전망대',
-    line: '이 섬을 2D 지도와 3D 지형으로 오가며 봐요. 같은 섬이에요!', stat: '2D ↔ 3D 전환 · 위치 그대로',
+    key: 'map', no: 5, emoji: '🗺️', name: tr('2D·3D 지도 뷰어'), place: tr('언덕 위 전망대'),
+    line: tr('이 섬을 2D 지도와 3D 지형으로 오가며 봐요. 같은 섬이에요!'), stat: tr('2D ↔ 3D 전환 · 위치 그대로'),
     href: `${HOME}spatial-map-viewer/?from=world`, repo: 'spatial-map-viewer',
     x: HILL_TOP[0], z: HILL_TOP[1], hx: 3.2, hz: 3.2, door: [HILL_TOP[0] - 7, HILL_TOP[1] + 7],
   },

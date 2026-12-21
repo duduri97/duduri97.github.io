@@ -26,7 +26,7 @@ function watch(page) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
   watch(page);
   await page.goto(BASE, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
@@ -182,7 +182,7 @@ try {
   await page.close();
 
   // Story journey: choose it on the intro, then walk the eight chapters in order.
-  const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const sp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
   watch(sp);
   await sp.goto(BASE, { waitUntil: 'load' });
   await sp.waitForFunction(() => window.__world, null, { timeout: 60000 });
@@ -549,7 +549,7 @@ try {
   console.log('PASS extra story: seven good years kept, seven lean ones shared');
   await sp.close();
 
-  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   watch(phone);
   await phone.goto(BASE, { waitUntil: 'load' });
   await phone.waitForFunction(() => window.__world, null, { timeout: 60000 });
@@ -567,6 +567,55 @@ try {
   if (width > 390) fail(`horizontal overflow ${width}`);
   console.log('PASS mobile joystick, ride button and no overflow');
   await phone.close();
+
+  // English: a browser without Korean gets an English world, down to the last label. The photo is
+  // made and saved here, and the button goes back to Korean.
+  const en = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  watch(en);
+  await en.goto(BASE);
+  await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+  const hangul = () =>
+    en.evaluate(() => {
+      const found = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, #btn-lang')) found.push(walk.currentNode.nodeValue);
+      for (const el of document.querySelectorAll('[aria-label]:not(#btn-lang), [title], [alt]')) found.push(el.getAttribute('aria-label') ?? '', el.getAttribute('title') ?? '', el.getAttribute('alt') ?? '');
+      return found.filter((t) => /[가-힣]/.test(t));
+    });
+  const english = async (where) => {
+    const left = await hangul();
+    if (left.length) fail(`Korean left ${where}: ${left.join(' | ')}`);
+  };
+  if ((await en.getAttribute('html', 'lang')) !== 'en' || (await en.textContent('#intro h1')) !== 'Portfolio World') fail('no English first screen');
+  await english('on the first screen');
+  await en.click('[data-mode="story"]');
+  await en.click('#enter');
+  await en.waitForTimeout(800);
+  await english('in the story list');
+  await en.evaluate(() => window.__world.warp('qa'));
+  await en.waitForSelector('#card [data-try]');
+  await english('on a card');
+  await en.click('#card [data-try]');
+  await en.waitForSelector('#room[open]');
+  await english('in a try');
+  await en.keyboard.press('Escape');
+  await en.waitForFunction(() => window.__world.trial() === null && document.activeElement.id === 'world', null, { timeout: 30_000 });
+  await en.keyboard.press('KeyP');
+  await en.waitForSelector('#photo-room[open]', { timeout: 30_000 });
+  await english('on the postcard');
+  const [file] = await Promise.all([en.waitForEvent('download'), en.click('#photo-room [download]')]);
+  if (!/^portfolio-world-\d{8}-\d{4}\.png$/.test(file.suggestedFilename())) fail(`photo name ${file.suggestedFilename()}`);
+  const size = await en.evaluate(() => [document.querySelector('.photo').naturalWidth, document.querySelector('.photo').naturalHeight].join('x'));
+  if (size !== '1688x1194') fail(`photo size ${size}`);
+  if (process.env.E2E_SHOTS) await en.screenshot({ path: `${process.env.E2E_SHOTS}/photo.png` });
+  await en.keyboard.press('Escape');
+  await en.waitForFunction(() => !document.getElementById('photo-room').open && document.activeElement.id === 'world');
+  await en.click('#btn-lang');
+  await en.waitForFunction(() => document.documentElement.lang === 'ko');
+  await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+  if ((await en.textContent('#intro h1')) !== '포트폴리오 월드') fail('the button did not bring Korean back');
+  await en.close();
+  console.log('OK: English world, postcard saved, back to Korean');
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);
   if (strangers.size) fail(`requests outside the portfolio: ${[...strangers].slice(0, 3).join(' | ')}`);

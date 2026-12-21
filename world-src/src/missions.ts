@@ -2,6 +2,7 @@
  * Side missions, coins and the day/night clock. Plain state machines so they are unit-tested
  * without WebGL; main.ts draws them and feeds in the walker position and the time.
  */
+import { tr } from './lang';
 import { BACK_HILL, BRIDGE, HANOK, LANDMARKS, PLAZA_RADIUS, insideHanok, landMargin } from './island';
 import { mulberry32 } from './sampleData';
 import type { Spot, Village } from './village';
@@ -106,21 +107,21 @@ export const ERROR_SPOTS: [number, number][] = [
 
 export const MISSIONS: MissionDef[] = [
   {
-    key: 'delivery', emoji: '📦', title: '타일 배달',
+    key: 'delivery', emoji: '📦', title: tr('타일 배달'),
     start: [api.door[0] + 9, api.door[1] - 2],
-    brief: '타일 공장에서 지도 타일 상자를 받아 언덕 위 전망대까지 배달해요. 스쿠터를 타면 빨라요!',
+    brief: tr('타일 공장에서 지도 타일 상자를 받아 언덕 위 전망대까지 배달해요. 스쿠터를 타면 빨라요!'),
     stars: [40, 60], limit: 90,
   },
   {
-    key: 'errors', emoji: '🧩', title: '꼬인 도형 찾기',
+    key: 'errors', emoji: '🧩', title: tr('꼬인 도형 찾기'),
     start: [qa.door[0] + 9, qa.door[1] + 1],
-    brief: '섬 곳곳에 숨은 주황색 꼬인 도형 5개를 찾아 고쳐 주세요. 미니맵에 가장 가까운 곳이 보여요.',
+    brief: tr('섬 곳곳에 숨은 주황색 꼬인 도형 5개를 찾아 고쳐 주세요. 미니맵에 가장 가까운 곳이 보여요.'),
     stars: [150, 260],
   },
   {
-    key: 'lanterns', emoji: '🏮', title: '청사초롱 켜기',
+    key: 'lanterns', emoji: '🏮', title: tr('청사초롱 켜기'),
     start: [6, 546],
-    brief: '해가 지면 한옥 마을에 청사초롱 8개를 켜 주세요. 등 가까이 가면 켜져요.',
+    brief: tr('해가 지면 한옥 마을에 청사초롱 8개를 켜 주세요. 등 가까이 가면 켜져요.'),
     stars: [60, 100],
   },
 ];
@@ -158,7 +159,7 @@ export function starsFor(def: MissionDef, seconds: number): 1 | 2 | 3 {
 export function updateMission(run: MissionRun, village: Village, x: number, z: number, now: number): MissionEvent | null {
   const def = MISSIONS.find((m) => m.key === run.key)!;
   const seconds = now - run.startedAt;
-  if (def.limit && seconds > def.limit) return { kind: 'fail', key: run.key, reason: '시간이 다 됐어요' };
+  if (def.limit && seconds > def.limit) return { kind: 'fail', key: run.key, reason: tr('시간이 다 됐어요') };
   const targets = missionTargets(run.key, village);
   let progressed = false;
   targets.forEach(([tx, tz], i) => {

@@ -68,6 +68,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .quest-list button:hover, .quest-list button:focus-visible { background: var(--d-surface-2); outline: none; }
 .quest-list .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--d-line); font-size: 11px; font-weight: 700; color: var(--d-muted); flex: none; }
 .quest-list .done .n { background: var(--d-ok); border-color: var(--d-ok); color: #fff; }
+.quest-list .go, .side-list .stars { white-space: nowrap; }
 .quest-list .go { margin-left: auto; font-size: 11px; color: var(--d-muted); }
 .quest-list .done .go { color: var(--d-ok); }
 
@@ -181,7 +182,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .btn-ghost:hover { border-color: var(--d-accent); color: var(--d-accent); }
 .hud-card .hint { font-size: 12px; color: var(--d-muted); }
 
-.hud-help { left: 14px; bottom: 14px; max-width: calc(100% - 520px); display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--d-r-pill); font-size: 12px; color: var(--d-ink-2); }
+.hud-help { left: 14px; bottom: 14px; max-width: calc(100% - 250px); display: flex; gap: 6px 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--d-r-pill); font-size: 12px; color: var(--d-ink-2); }
 .toast { left: 50%; top: 14px; transform: translateX(-50%); padding: 10px 16px; border-radius: var(--d-r-pill); font-weight: 600; font-size: 14px; animation: rise 0.25s ease-out; }
 
 .intro, .nogl {
@@ -270,6 +271,27 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .hud-run.story .p { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
   .hud-run.story:not([hidden]) ~ .toast { top: auto; bottom: 12px; max-width: 46vw; font-size: 13px; text-align: center; }
 }
+
+html[lang='en'] .touch-btns button { font-size: 12px; line-height: 1.15; }
+html[lang='en'] .touch-btns button.act { font-size: 13px; }
+/* Language button, camera button and the postcard. */
+/* A cut-off title says less than none; the first screen shows it in full. */
+@media (max-width: 480px) { html[lang='en'] .d-bar :is(.d-title, .d-sep) { display: none; } }
+.lang { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animation: reveal 0.01s 5s forwards; }
+/* Should the script never come, the Korean page is better than none. */
+@keyframes reveal { to { opacity: 1; } }
+.photo-btn { min-width: 30px; padding: 2px 8px; border: 1px solid var(--d-line); border-radius: var(--d-r-pill); background: var(--d-surface); font-size: 13px; line-height: 1.4; cursor: pointer; }
+/* A finger needs more room than the little button shows. */
+.photo-btn { position: relative; }
+.photo-btn::after { content: ''; position: absolute; inset: -10px -8px; }
+.photo-btn:hover { border-color: var(--d-accent); }
+.photo-room img { display: block; width: auto; max-width: 100%; max-height: calc(100dvh - 250px); min-height: 160px; margin: 0 auto; border-radius: 6px; box-shadow: 0 10px 28px rgba(24, 24, 27, 0.24); }
+.photo-note { margin: 0; font-size: 13px; color: var(--d-muted); text-align: center; word-break: keep-all; }
+.photo-room .room-acts { justify-content: center; }
+.flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash 0.35s ease-out forwards; }
+.flash[hidden] { display: none; }
+@keyframes flash { from { opacity: 0.9; } to { opacity: 0; } }
 
 /* Inside a building: the thirty-second tries. */
 .room { width: min(720px, calc(100% - 20px)); max-height: calc(100dvh - 20px); margin: auto; padding: 18px 20px 16px; border: 1px solid var(--d-line); border-radius: 22px; background: var(--d-surface); color: var(--d-ink); box-shadow: var(--d-shadow); overflow-y: auto; }

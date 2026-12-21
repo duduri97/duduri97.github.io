@@ -223,7 +223,8 @@ export function makeCharacter(kind: CharKind, palette: Palette = PALETTES[kind])
     }
     if (s.emote === 1 && s.speed < 0.5) {
       armR = Math.PI * 0.95;
-      armSideR = -0.35 + Math.sin(t * 10) * 0.35;
+      // Out to the side: straight up, the hand hides behind the big head.
+      armSideR = 0.75 + Math.sin(t * 10) * 0.3;
     } else if (s.emote === 2 && s.speed < 0.5) {
       spin = t * 5;
       armL = Math.PI * 0.85 + Math.sin(t * 8) * 0.3;

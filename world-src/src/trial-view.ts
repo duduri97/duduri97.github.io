@@ -2,6 +2,7 @@
  * The inside of a building: one dialog, three small tries. It owns its own markup and knows
  * nothing about the 3D world; main.ts opens it and hears when it starts, is solved and closes.
  */
+import { T, tr } from './lang';
 import { LANDMARKS } from './island';
 import {
   CARDS, FLOOR, INDEX_READS, NODES, PIPES, RUPTURES, SCAN_READS, SHAPES, TRIALS, checkShape, judgeValves, moveVertex, supply, turnPages,
@@ -34,7 +35,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
   let current: Trial | null = null;
   dialog.innerHTML = `
     <div class="room-head"><span class="emoji" aria-hidden="true"></span><div><span class="d-label"></span><h2 id="room-title" tabindex="-1"></h2></div>
-      <button type="button" class="room-close" data-close aria-label="체험 닫기">✕</button></div>
+      <button type="button" class="room-close" data-close aria-label="${tr('체험 닫기')}">✕</button></div>
     <p class="room-brief"></p>
     <div class="room-stage"></div>
     <p class="room-say" role="status"></p>
@@ -67,9 +68,9 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
   /* ------------------------------------------------ inspection hall */
   function qa(round = 0): void {
     const shape = SHAPES[round];
-    clear(`${round + 1}/${SHAPES.length} · ${shape.name} — 꼭짓점을 끌어서 꼬인 선을 풀어 주세요.`);
+    clear(T`${round + 1}/${SHAPES.length} · ${shape.name} — 꼭짓점을 끌어서 꼬인 선을 풀어 주세요.`);
     let pts: Pt[] = shape.points;
-    const svg = el('svg', { viewBox: `0 0 ${FLOOR[0]} ${FLOOR[1]}`, class: 'floor', role: 'group', 'aria-label': `꼬인 도형: ${shape.name}` });
+    const svg = el('svg', { viewBox: `0 0 ${FLOOR[0]} ${FLOOR[1]}`, class: 'floor', role: 'group', 'aria-label': T`꼬인 도형: ${shape.name}` });
     const grid = el('g', { class: 'grid' }, svg);
     for (let x = 40; x < FLOOR[0]; x += 40) el('line', { x1: x, y1: 0, x2: x, y2: FLOOR[1] }, grid);
     for (let y = 40; y < FLOOR[1]; y += 40) el('line', { x1: 0, y1: y, x2: FLOOR[0], y2: y }, grid);
@@ -78,7 +79,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     el('circle', { r: 20 }, mark);
     el('path', { d: 'M-7 -7L7 7M7 -7L-7 7' }, mark);
     const dots = pts.map((_, i) => {
-      const g = el('g', { class: 'dot', tabindex: 0, role: 'button', 'aria-label': `꼭짓점 ${i + 1}. 방향키로 옮겨요` }, svg);
+      const g = el('g', { class: 'dot', tabindex: 0, role: 'button', 'aria-label': T`꼭짓점 ${i + 1}. 방향키로 옮겨요` }, svg);
       el('circle', { r: 15 }, g);
       el('text', { 'text-anchor': 'middle', dy: 6 }, g, String(i + 1));
       g.addEventListener('keydown', (e) => {
@@ -90,11 +91,11 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
       });
       return g;
     });
-    const stamp = button('도장 받기', () => {
+    const stamp = button(tr('도장 받기'), () => {
       const r = checkShape(pts);
       if (!r.ok) return;
       if (round + 1 < SHAPES.length) return qa(round + 1);
-      finish('두 도형 모두 검수를 통과했어요!');
+      finish(tr('두 도형 모두 검수를 통과했어요!'));
     });
     function draw(): void {
       const r = checkShape(pts);
@@ -104,11 +105,11 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
       mark.style.display = r.ok ? 'none' : '';
       if (!r.ok) mark.setAttribute('transform', `translate(${r.at.map(Math.round).join(' ')})`);
       stamp.disabled = !r.ok;
-      stamp.textContent = !r.ok ? '선을 풀면 통과' : round + 1 < SHAPES.length ? '통과! 다음 도형 →' : '검수 도장 받기';
-      if (r.ok) say('선이 풀렸어요. 이제 면적을 제대로 잴 수 있어요.', 'ok');
+      stamp.textContent = !r.ok ? tr('선을 풀면 통과') : round + 1 < SHAPES.length ? tr('통과! 다음 도형 →') : tr('검수 도장 받기');
+      if (r.ok) say(tr('선이 풀렸어요. 이제 면적을 제대로 잴 수 있어요.'), 'ok');
       else
         say(
-          { cross: '빨간 표시에서 선이 서로 지나가요. 이대로는 면적도 틀리게 나와요.', touch: '꼭짓점이 다른 선에 붙어 있어요. 조금 더 떼어 주세요.', flat: '너무 납작해요. 조금 더 펼쳐 주세요.' }[r.reason],
+          { cross: tr('빨간 표시에서 선이 서로 지나가요. 이대로는 면적도 틀리게 나와요.'), touch: tr('꼭짓점이 다른 선에 붙어 있어요. 조금 더 떼어 주세요.'), flat: tr('너무 납작해요. 조금 더 펼쳐 주세요.') }[r.reason],
           'bad',
         );
     }
@@ -160,42 +161,42 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     return {
       fill(n) {
         s.fill(n);
-        box.querySelector('.n')!.textContent = `${n}칸 읽음`;
+        box.querySelector('.n')!.textContent = T`${n}칸 읽음`;
       },
     };
   }
   function sql(): void {
-    clear('도서관에 이력 3만 건이 있어요. ACC-00001 계정의 ‘발송 완료’ 중 가장 최근 20건을 찾아 주세요. (한 칸 = 읽은 버퍼 1개)');
+    clear(tr('도서관에 이력 3만 건이 있어요. ACC-00001 계정의 ‘발송 완료’ 중 가장 최근 20건을 찾아 주세요. (한 칸 = 읽은 버퍼 1개)'));
     let read = 0;
-    const whole = lane('① 책장을 처음부터 넘기기', SCAN_READS);
+    const whole = lane(tr('① 책장을 처음부터 넘기기'), SCAN_READS);
     whole.fill(0);
-    say('먼저 색인 없이 찾아 봐요. 버튼을 눌러 책장을 넘기세요.');
-    const turn = button('📖 넘기기', () => {
+    say(tr('먼저 색인 없이 찾아 봐요. 버튼을 눌러 책장을 넘기세요.'));
+    const turn = button(tr('📖 넘기기'), () => {
       read = turnPages(read);
       whole.fill(read);
       if (read < SCAN_READS) {
-        say(read > SCAN_READS / 2 ? '20건쯤은 이미 봤지만 멈출 수 없어요. 더 최근 것이 뒤에 있을지도 몰라요.' : '아직이에요. 다른 계정 이력이 잔뜩 섞여 있어요.');
+        say(read > SCAN_READS / 2 ? tr('20건쯤은 이미 봤지만 멈출 수 없어요. 더 최근 것이 뒤에 있을지도 몰라요.') : tr('아직이에요. 다른 계정 이력이 잔뜩 섞여 있어요.'));
         return;
       }
       turn.remove();
-      say(`${SCAN_READS}칸을 다 읽고, 모은 것을 최신순으로 정렬하고서야 20건을 골랐어요. 이번엔 색인 카드를 골라 보세요.`, 'bad');
+      say(T`${SCAN_READS}칸을 다 읽고, 모은 것을 최신순으로 정렬하고서야 20건을 골랐어요. 이번엔 색인 카드를 골라 보세요.`, 'bad');
       pickCard();
     });
     function pickCard(): void {
       const row = document.createElement('div');
       row.className = 'cards';
       row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', '색인 카드 고르기');
+      row.setAttribute('aria-label', tr('색인 카드 고르기'));
       for (const c of CARDS) {
         const b = button('', () => {
           say(c.note, c.right ? 'ok' : 'bad');
           if (!c.right) return b.classList.add('wrong');
           row.remove();
-          const short = lane('② 색인 카드로 찾기', INDEX_READS);
+          const short = lane(tr('② 색인 카드로 찾기'), INDEX_READS);
           short.fill(INDEX_READS);
-          button('결과 보기', () => finish(`같은 20건인데 읽은 양이 ${SCAN_READS}칸에서 ${INDEX_READS}칸으로 줄었어요!`)).focus();
+          button(tr('결과 보기'), () => finish(T`같은 20건인데 읽은 양이 ${SCAN_READS}칸에서 ${INDEX_READS}칸으로 줄었어요!`)).focus();
         }, 'index-card', row);
-        b.innerHTML = `<small>색인</small><b>${c.title}</b><code>${c.columns}</code>`;
+        b.innerHTML = `<small>${tr('색인')}</small><b>${c.title}</b><code>${c.columns}</code>`;
       }
       stage.append(row);
       (row.firstElementChild as HTMLElement).focus();
@@ -216,7 +217,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     const tall = innerWidth < 620;
     const pos = tall ? TALL : WIDE;
     const closed = new Set<string>();
-    const svg = el('svg', { viewBox: tall ? '0 0 360 350' : '0 0 640 282', class: 'pipes', role: 'group', 'aria-label': '상수관 그림. 밸브를 누르면 잠기고 열려요' });
+    const svg = el('svg', { viewBox: tall ? '0 0 360 350' : '0 0 640 282', class: 'pipes', role: 'group', 'aria-label': tr('상수관 그림. 밸브를 누르면 잠기고 열려요') });
     const lines = PIPES.map((p) => el('line', { x1: pos[p.from][0], y1: pos[p.from][1], x2: pos[p.to][0], y2: pos[p.to][1], class: p.id === broken ? 'pipe broken' : 'pipe' }, svg));
     const bp = PIPES.find((p) => p.id === broken)!;
     const burst = el('g', { class: 'burst', transform: `translate(${(pos[bp.from][0] + pos[bp.to][0]) / 2} ${(pos[bp.from][1] + pos[bp.to][1]) / 2})` }, svg);
@@ -234,12 +235,12 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
         draws.push(() => {
           const dry = supply(broken, closed).dry.includes(n.id);
           g.classList.toggle('dry', dry);
-          state.textContent = dry ? `단수 ${n.homes}세대` : `${n.homes}세대`;
+          state.textContent = dry ? T`단수 ${n.homes}세대` : T`${n.homes}세대`;
         });
       } else if (n.kind === 'valve') {
         g.setAttribute('tabindex', '0');
         g.setAttribute('role', 'switch');
-        g.setAttribute('aria-label', `${n.label} 잠그기`);
+        g.setAttribute('aria-label', T`${n.label} 잠그기`);
         el('circle', { r: 30, class: 'hit' }, g);
         el('circle', { r: 19 }, g);
         const wheel = el('path', { d: 'M-9 0H9M0 -9V9', class: 'wheel' }, g);
@@ -262,7 +263,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
           g.classList.toggle('shut', shut);
           g.setAttribute('aria-checked', String(shut));
           wheel.setAttribute('transform', shut ? 'rotate(45)' : '');
-          name.textContent = shut ? `${n.label} 잠금` : n.label;
+          name.textContent = shut ? T`${n.label} 잠금` : n.label;
         });
       } else {
         el('circle', { r: n.kind === 'source' ? 22 : 9 }, g);
@@ -277,21 +278,21 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
       PIPES.forEach((p, i) => lines[i].classList.toggle('wet', wet.has(p.id)));
       burst.classList.toggle('leaking', wet.has(broken));
       for (const d of draws) d();
-      say(closed.size ? `지금 ${homes ? `${homes}세대가 단수예요` : '단수된 집은 없어요'}. ${wet.has(broken) ? '물은 아직 새고 있어요.' : '새던 물은 멈췄어요.'}` : '밸브를 눌러 잠가 보세요.');
+      say(closed.size ? T`지금 ${homes ? T`${homes}세대가 단수예요` : tr('단수된 집은 없어요')}. ${wet.has(broken) ? tr('물은 아직 새고 있어요.') : tr('새던 물은 멈췄어요.')}` : tr('밸브를 눌러 잠가 보세요.'));
     }
-    const check = button('이대로 수리 시작', () => {
+    const check = button(tr('이대로 수리 시작'), () => {
       const r = judgeValves(broken, closed);
-      if (r.verdict === 'leak') return say('아직 물이 새고 있어요. 배수지에서 터진 곳까지 오는 길을 막아야 해요.', 'bad');
-      if (r.verdict === 'wide') return say(`물은 멈췄지만 ${r.homes}세대가 단수예요. 터진 곳에 더 가까운 밸브만 잠그면 ${r.best}세대로 줄어요.`, 'bad');
-      if (r.verdict === 'back') return say('위쪽 물은 멈췄지만, 아래쪽 관에 남은 물이 거꾸로 흘러나와요. 양쪽을 모두 막아 주세요.', 'bad');
+      if (r.verdict === 'leak') return say(tr('아직 물이 새고 있어요. 배수지에서 터진 곳까지 오는 길을 막아야 해요.'), 'bad');
+      if (r.verdict === 'wide') return say(T`물은 멈췄지만 ${r.homes}세대가 단수예요. 터진 곳에 더 가까운 밸브만 잠그면 ${r.best}세대로 줄어요.`, 'bad');
+      if (r.verdict === 'back') return say(tr('위쪽 물은 멈췄지만, 아래쪽 관에 남은 물이 거꾸로 흘러나와요. 양쪽을 모두 막아 주세요.'), 'bad');
       if (round + 1 < RUPTURES.length) {
-        say(`딱 맞아요! 단수를 ${r.best}세대로 막았어요.`, 'ok');
+        say(T`딱 맞아요! 단수를 ${r.best}세대로 막았어요.`, 'ok');
         svg.classList.add('done');
         check.remove();
-        button('다음 관 →', () => twin(round + 1)).focus();
+        button(tr('다음 관 →'), () => twin(round + 1)).focus();
         return;
       }
-      finish('두 곳 모두 막았어요! 굵은 관은 네 건물이 다 단수라 우회 급수가 필요해요.');
+      finish(tr('두 곳 모두 막았어요! 굵은 관은 네 건물이 다 단수라 우회 급수가 필요해요.'));
     });
     stage.append(svg);
     draw();
@@ -315,11 +316,11 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
     a.href = l.href;
     a.target = '_blank';
     a.rel = 'noreferrer';
-    a.textContent = l.href.includes('duduri97.github.io') ? '진짜 데모 열기 ↗' : '진짜 저장소 열기 ↗';
+    a.textContent = l.href.includes('duduri97.github.io') ? tr('진짜 데모 열기 ↗') : tr('진짜 저장소 열기 ↗');
     a.addEventListener('click', () => hooks.project(t.key));
     acts.append(a);
-    button('다시 해 보기', () => begin(t), 'btn-ghost');
-    button('섬으로 돌아가기', () => dialog.close(), 'btn-ghost');
+    button(tr('다시 해 보기'), () => begin(t), 'btn-ghost');
+    button(tr('섬으로 돌아가기'), () => dialog.close(), 'btn-ghost');
     a.focus();
     hooks.solved(t.key);
   }
@@ -340,7 +341,7 @@ export function createTrialRoom(dialog: HTMLDialogElement, hooks: TrialHooks): T
       if (current) return;
       current = TRIALS.find((t) => t.key === key)!;
       q<HTMLElement>('.emoji').textContent = current.emoji;
-      q<HTMLElement>('.d-label').textContent = `${current.place} · 30초 체험`;
+      q<HTMLElement>('.d-label').textContent = T`${current.place} · 30초 체험`;
       q<HTMLElement>('h2').textContent = current.title;
       begin(current);
       dialog.showModal();

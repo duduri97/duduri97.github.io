@@ -3,6 +3,7 @@
  * with its pairs and the rainbow over the bridge, the wedding by the pond, and the Samaritan's
  * donkey and the inn by the village gate. Procedural meshes only, like story-view.ts.
  */
+import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { LANDMARKS, SEA_LEVEL, heightAt } from './island';
@@ -545,7 +546,7 @@ export function samaritanView(): SamaritanView {
   pole.position.set(hx + 4.5, hy + 2.3, hz);
   const flag = mesh(
     new THREE.PlaneGeometry(1.1, 2.2),
-    new THREE.MeshLambertMaterial({ map: labelTexture('주막', '#fafaf9', '#1c1917'), side: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({ map: labelTexture(tr('주막'), '#fafaf9', '#1c1917'), side: THREE.DoubleSide }),
     false,
   );
   flag.position.set(hx + 4.5 + 0.65, hy + 3.3, hz);

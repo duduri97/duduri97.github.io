@@ -2,6 +2,7 @@
  * Small round animals for the story journey (the ark's pairs, the creation's sixth day, the
  * Samaritan's donkey). Same chunky 2-3 heads-tall style as the characters; procedural only.
  */
+import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { tooFar } from './characters';
@@ -10,7 +11,7 @@ export type AnimalKind = 'sheep' | 'cow' | 'hen' | 'rabbit' | 'deer' | 'duck' | 
 /** The seven pairs that board the ark, in the order of NOAH_ANIMALS. */
 export const ARK_KINDS: AnimalKind[] = ['cow', 'sheep', 'deer', 'rabbit', 'dog', 'hen', 'duck'];
 export const ANIMAL_NAMES: Record<AnimalKind, string> = {
-  sheep: '양', cow: '소', hen: '닭', rabbit: '토끼', deer: '사슴', duck: '오리', dog: '강아지', donkey: '나귀',
+  sheep: tr('양'), cow: tr('소'), hen: tr('닭'), rabbit: tr('토끼'), deer: tr('사슴'), duck: tr('오리'), dog: tr('강아지'), donkey: tr('나귀'),
 };
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
