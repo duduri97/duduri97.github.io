@@ -15,6 +15,12 @@ const fail = (msg) => {
 };
 // On GitHub the reason shows on the run's page, not only in the log.
 if (process.env.GITHUB_ACTIONS) process.on('uncaughtExceptionMonitor', (e) => console.log(`::error title=browser test::${String(e.stack).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`));
+// Waits, then until the world has drawn what just changed. On GitHub one frame takes over 0.3 seconds, and E
+// pressed before it still belongs to the place just left.
+const rest = async (page, ms) => {
+  await page.waitForTimeout(ms);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+};
 const errors = [];
 const strangers = new Set();
 function watch(page) {
@@ -117,7 +123,7 @@ try {
   console.log('PASS all five landmarks visited');
 
   // Scooter: hop on with E, ride forward, hop off.
-  const wait = (ms) => page.waitForTimeout(ms);
+  const wait = (ms) => rest(page, ms);
   await page.evaluate(() => window.__world.warpTo(-5, 31));
   await wait(300);
   await page.keyboard.press('KeyE');
@@ -195,7 +201,7 @@ try {
   if (!(await sp.textContent('#side-list'))?.includes('홍해를 건너다')) fail('chapter list not shown');
   if (!(await sp.isDisabled('#side-list button[data-chapter="bread"]'))) fail('chapter 2 should be locked');
   console.log('PASS choose the story journey');
-  const sw = (ms) => sp.waitForTimeout(ms);
+  const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
     await sp.evaluate(([a, b]) => window.__world.warpTo(a, b), [x, z]);
     await sw(250);
@@ -680,6 +686,7 @@ try {
   await phone.click('#enter');
   if (!(await phone.isVisible('#joy'))) fail('touch joystick is not shown on a phone');
   await phone.evaluate(() => window.__world.warpTo(-5, 31));
+  await rest(phone, 0);
   await phone.waitForSelector('#btn-act:not([hidden])', { timeout: 30000 });
   await phone.tap('#btn-act');
   await phone.waitForFunction(() => window.__world.riding(), null, { timeout: 30000 });
@@ -714,7 +721,7 @@ try {
   await english('on the first screen');
   await en.click('[data-mode="story"]');
   await en.click('#enter');
-  await en.waitForTimeout(800);
+  await rest(en, 800);
   await english('in the story list');
   await en.evaluate(() => window.__world.warp('qa'));
   await en.waitForSelector('#card [data-try]');
