@@ -26,7 +26,27 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Playwright smoke (enter, walk, card, mobile)
+
+  # The browser draws slowly without a graphics card, so the parts of the test run side by side.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tour, chapters, extras-1, extras-2, extras-3, pages, outage]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: world-src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: world-src/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Playwright (${{ matrix.part }})
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
@@ -42,4 +62,4 @@ jobs:
             sleep 0.5
           done
           test "$READY" -eq 1
-          node e2e/smoke.mjs
+          node e2e/smoke.mjs ${{ matrix.part }}

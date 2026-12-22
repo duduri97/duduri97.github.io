@@ -34,8 +34,20 @@ export interface Screen {
   body: HTMLElement[];
   acts: RoomAct[];
 }
+/** What a try that lives outside this file gets to work with. */
+export interface RoomKit {
+  /** Empties the stage and the buttons, and says what to do now. */
+  clear(brief: string): void;
+  say(text: string, tone?: '' | 'ok' | 'bad'): void;
+  button(label: string, run: () => void, cls?: string, parent?: HTMLElement): HTMLButtonElement;
+  act(a: RoomAct): HTMLButtonElement;
+  stage: HTMLElement;
+  acts: HTMLElement;
+}
 export interface TrialRoom {
   open(key: TrialKey): void;
+  /** Runs a try of a story in the room. */
+  play(head: Pick<Screen, 'emoji' | 'label' | 'title'>, run: (kit: RoomKit) => void): void;
   /** Shows a page: opens the room, or turns to it when the room is open already. */
   show(screen: Screen): void;
   close(): void;
@@ -45,7 +57,7 @@ export interface TrialRoom {
 
 const SVG = 'http://www.w3.org/2000/svg';
 type Attrs = Record<string, string | number>;
-function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs, parent?: Element, text?: string): SVGElementTagNameMap[K] {
+export function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs, parent?: Element, text?: string): SVGElementTagNameMap[K] {
   const e = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
   if (text !== undefined) e.textContent = text;
@@ -549,6 +561,15 @@ export function createTrialRoom(dialog: HTMLDialogElement, piece: Piece, calm: b
       if (!dialog.open) dialog.showModal();
       q<HTMLElement>('h2').focus();
       hooks.started(key);
+    },
+    play(h, run) {
+      current = null;
+      head(h.emoji, h.label, h.title);
+      say('');
+      run({ clear, say, button, act: actButton, stage, acts });
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+      q<HTMLElement>('h2').focus();
     },
     show(screen) {
       current = null;

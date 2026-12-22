@@ -9,12 +9,15 @@ import { tr } from './lang';
 import { SCALE, type Building, type Island, type LandmarkKey, type Road } from './island';
 
 export type LayerKey = 'shape' | 'record' | 'tile' | 'pipe' | 'height';
-export interface JourneyStop {
+/** One building of a project story: this one, or the night of outage.ts. */
+export interface TaleStop {
   key: LandmarkKey;
   /** What there is to do, for the bar at the top. */
   hint: string;
-  /** Why the blank piece needs this building. */
+  /** Why the story needs this building. */
   why: string;
+}
+export interface JourneyStop extends TaleStop {
   /** What the walker gets for the map here (nothing at the first look). */
   layer?: { key: LayerKey; name: string };
 }

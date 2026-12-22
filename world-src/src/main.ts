@@ -43,9 +43,14 @@ import { TRIALS, isTrial, type TrialKey } from './trials';
 import { createTrialRoom } from './trial-view';
 import { PIECE, STOPS, cutPiece, journeyDone, readJourney } from './journey';
 import { againScreen, endScreen, layerPart, noticeScreen, type JourneyTravel } from './journey-view';
+import { OUTAGE_STOPS, litAt, newOutage, outageDone, readOutage } from './outage';
+import { planScreen, playFix, reportScreen, type OutageHooks } from './outage-view';
+import { cityLights } from './outage-lights';
 import { createPhotoRoom, photoSize } from './photo';
 
 type Mode = 'tour' | 'story';
+/** The stories through the five project buildings; one at a time, each with its own place kept. */
+type TaleKey = 'atlas' | 'outage';
 /** What the visit counter hears from the world: only these names plus a building or story name. */
 type WorldEvent =
   | 'world_card_opened' | 'world_project_opened' | 'world_try_started' | 'world_try_completed'
@@ -92,6 +97,9 @@ declare global {
       harp(): number | null;
       /** The story of the blank map: the stop to do next, or null when it is not being played. */
       journey(): number | null;
+      /** The night without lights: the stop to do next, and the neighbourhoods that have power (0..1). */
+      outage(): number | null;
+      power(): Record<LandmarkKey, number>;
       /** Thirty-second tries: the one open now, and the ones solved. */
       trial(): TrialKey | null;
       trialsDone(): TrialKey[];
@@ -161,6 +169,8 @@ function start(): void {
   scene.add(vview.group);
   const lamps = promenadeLamps();
   scene.add(lamps);
+  const windows = cityLights(island.buildings, lowPower ? 0.3 : 0.5);
+  scene.add(windows);
   const walkable = [ground, vview.ground, vview.group.getObjectByName('bridge-deck')!];
   const tourColliders = new BoxIndex(worldColliders(island, village));
   const storyColliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
@@ -205,10 +215,12 @@ function start(): void {
   const visited = new Set<LandmarkKey>(load<LandmarkKey[]>(STORE, []));
   const TRIAL_KEY = 'duduri97-world-trials';
   const trialsDone = new Set<LandmarkKey>(load<LandmarkKey[]>(TRIAL_KEY, []).filter(isTrial));
-  /** "빈 지도를 채워라": how far it got, and whether it is being played now. */
+  /** "빈 지도를 채워라" and "불 꺼진 밤": how far they got, and which one is being played now. */
   const JOURNEY_KEY = 'duduri97-world-journey';
   let journey = readJourney(load<unknown>(JOURNEY_KEY, null));
-  let journeyOn = false;
+  const OUTAGE_KEY = 'duduri97-world-outage';
+  let outage = readOutage(load<unknown>(OUTAGE_KEY, null));
+  let tale: TaleKey | null = null;
   let celebrated = visited.size >= LANDMARKS.length;
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
@@ -508,9 +520,10 @@ function start(): void {
         `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? tr('🏅 체험') : visited.has(l.key) ? tr('봤어요') : tr('가기 →')}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
-    const jb = $('journey-btn');
-    jb.hidden = mode === 'story' || journeyOn || !!mission;
-    $('journey-go').textContent = journey.step > 0 ? T`이어서 ${journey.step + 1}/${STOPS.length}` : journey.finished ? tr('✓ 다시 하기') : tr('시작 →');
+    for (const [id, s, stops] of [['journey', journey, STOPS], ['outage', outage, OUTAGE_STOPS]] as const) {
+      $(`${id}-btn`).hidden = mode === 'story' || !!tale || !!mission;
+      $(`${id}-go`).textContent = s.step > 0 ? T`이어서 ${s.step + 1}/${stops.length}` : s.finished ? tr('✓ 다시 하기') : tr('시작 →');
+    }
     $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
     if (mode === 'story') {
       $('side-title').textContent = tr('📖 이야기 여정');
@@ -560,7 +573,7 @@ function start(): void {
     if (m === mode) return;
     if (mission) endMission();
     if (story) endStory(false);
-    if (journeyOn) pauseJourney();
+    if (tale) pauseTale();
     mode = m;
     useColliders();
     save(MODE_KEY, m);
@@ -648,12 +661,12 @@ function start(): void {
     const isDemo = l.href.includes('duduri97.github.io');
     const trial = TRIALS.find((t) => t.key === l.key);
     // The try comes first until it is solved; after that the real project does.
-    const here = journeyStop()?.key === l.key;
+    const here = taleStop()?.key === l.key;
     const tryFirst = trial && (here || !trialsDone.has(l.key));
-    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${here ? journeyLabel() : `${trial.emoji} ${tryFirst ? tr('30초 체험') : tr('30초 체험 다시')}`}</button>` : '';
+    const tryButton = trial ? `<button type="button" class="${tryFirst ? 'btn-primary' : 'btn-ghost'}" data-try>${here ? taleLabel() : `${trial.emoji} ${tryFirst ? tr('30초 체험') : tr('30초 체험 다시')}`}</button>` : '';
     card.innerHTML = `
       <div class="card-top"><span class="emoji" aria-hidden="true">${l.emoji}</span><div><span class="d-label">${l.no} · ${l.place}</span><h2>${l.name}</h2></div></div>
-      <p>${here ? journeyStop()!.why : l.line}</p>
+      <p>${here ? taleStop()!.why : l.line}</p>
       <span class="stat">${l.stat}</span>
       <div class="actions">
         ${tryFirst ? tryButton : ''}
@@ -693,14 +706,15 @@ function start(): void {
       trialsDone.add(key);
       save(TRIAL_KEY, [...trialsDone]);
       // Before the page is drawn: it shows the map as it is with this building done.
-      afterSolved = journeyStop()?.key === key;
+      afterSolved = tale === 'atlas' && taleStop()?.key === key;
       if (afterSolved) stepJourney(key);
       renderQuest();
     },
     after: () => (afterSolved ? layerPart(piece, journey.step, travel, endJourney) : null),
     project: (key) => track('world_project_opened', key),
     closed: () => {
-      if (journeyOn && journey.step >= STOPS.length) closeJourney();
+      if (tale === 'atlas' && journey.step >= STOPS.length) closeJourney();
+      if (tale === 'outage' && outage.step >= OUTAGE_STOPS.length) closeOutage();
       if (current) showCard(current);
       canvas.focus();
       // The number of tries is kept, so people who had solved the first three hear it again at five.
@@ -717,7 +731,8 @@ function start(): void {
     joy.x = joy.y = 0;
     target = null;
     route = [];
-    if (journeyStop()?.key !== key) return room.open(key);
+    if (taleStop()?.key !== key) return room.open(key);
+    if (tale === 'outage') return openOutage();
     if (journey.step === 0) {
       stepJourney(key);
       return room.show(noticeScreen(piece, travel));
@@ -725,7 +740,7 @@ function start(): void {
     if (!trialsDone.has(key)) return room.open(key);
     // Solved on an earlier visit: take the layer straight away, or play it again.
     room.show(
-      againScreen(key, journeyStop()!.why, [
+      againScreen(key, taleStop()!.why, [
         {
           label: tr('🧩 조각 받고 계속하기'),
           run: () => {
@@ -742,21 +757,35 @@ function start(): void {
 
   /* ------------------------------------------ the blank map, five buildings */
   let afterSolved = false;
-  const journeyStop = () => (journeyOn && !mission && !story ? (STOPS[journey.step] ?? null) : null);
-  const journeyLabel = () => (journey.step === 0 ? tr('🧩 지도 펴 보기') : T`🧩 ${journey.step + 1}/${STOPS.length} 이어 하기`);
+  const taleStops = () => (tale === 'outage' ? OUTAGE_STOPS : STOPS);
+  const taleStep = () => (tale === 'outage' ? outage.step : journey.step);
+  const taleStop = () => (tale && !mission && !story ? (taleStops()[taleStep()] ?? null) : null);
+  const taleLabel = () => {
+    const n = taleStep();
+    if (tale === 'outage') return n === 0 ? tr('🚨 경보 보기') : T`🚨 ${n + 1}/${OUTAGE_STOPS.length} 이어 하기`;
+    return n === 0 ? tr('🧩 지도 펴 보기') : T`🧩 ${n + 1}/${STOPS.length} 이어 하기`;
+  };
   /** Where the pin and the yellow line lead, until the walker is there. */
-  function journeyTarget(): [number, number] | null {
-    const s = journeyStop();
+  function taleTarget(): [number, number] | null {
+    const s = taleStop();
     return s && current?.key !== s.key ? LANDMARKS.find((l) => l.key === s.key)!.door : null;
   }
   const travel: JourneyTravel = {
     ride: () => {
       room.close();
-      hopTo(STOPS[journey.step].key);
+      if (tale !== 'outage') return hopTo(taleStops()[taleStep()].key);
+      // First the lights come back here; they are what the visitor has just worked for.
+      const n = outage.step;
+      const done = LANDMARKS.find((l) => l.key === OUTAGE_STOPS[n - 1].key)!;
+      yaw = towardCity(done.key);
+      toast(T`💡 ${done.place} 둘레에 불이 들어왔어요`, 2000);
+      window.setTimeout(() => {
+        if (tale === 'outage' && outage.step === n && !room.busy) hopTo(OUTAGE_STOPS[n].key);
+      }, 2000);
     },
     walk: () => {
       room.close();
-      goTo(STOPS[journey.step].key);
+      goTo(taleStops()[taleStep()].key);
     },
   };
   /** Straight to a building's door, behind a short flash. */
@@ -767,6 +796,7 @@ function start(): void {
       window.setTimeout(() => (flash.hidden = true), 350);
     }
     warpTo(key);
+    if (tale === 'outage') yaw = towardCity(key);
     destination = null;
     // The robot lands beside the walker, not between them and the view.
     const [x, z] = [player.x + Math.cos(yaw) * 2.2, player.z - Math.sin(yaw) * 2.2];
@@ -781,22 +811,29 @@ function start(): void {
     route = [];
     yaw = Math.atan2(l.door[0] - l.x, l.door[1] - l.z);
   }
-  function beginJourney(): void {
-    if (journeyOn || mission || story || mode !== 'tour') return;
+  function beginTale(key: TaleKey): void {
+    if (tale || mission || story || mode !== 'tour') return;
     endGuide(false);
     if (talking) closeTalk();
-    if (journey.step === 0) track('world_story_started', 'atlas');
-    journeyOn = true;
+    tale = key;
+    if (taleStep() === 0) track('world_story_started', key);
     $('quest').classList.remove('open');
-    hopTo(STOPS[journey.step].key);
+    hopTo(taleStops()[taleStep()].key);
     if (current) showCard(current);
-    banner('story', tr('프로젝트 이야기'), tr('🧩 빈 지도를 채워라'), tr('또롱이와 함께 다섯 건물을 돌며 지도 한 조각을 완성해요.'));
+    if (key === 'atlas') banner('story', tr('프로젝트 이야기'), tr('🧩 빈 지도를 채워라'), tr('또롱이와 함께 다섯 건물을 돌며 지도 한 조각을 완성해요.'));
+    else {
+      if (daylight(dayClock).night < 0.95) clockTarget = nextPhase(dayClock, 0.86, DAY_LENGTH);
+      outageSince = storyTime;
+      banner('story', tr('프로젝트 이야기'), tr('🚨 불 꺼진 밤'), tr('섬의 불이 하나씩 꺼져요. 또롱이와 까닭을 찾아 아침 전에 되살려요.'));
+    }
     renderQuest();
     renderRun();
   }
   /** Leaves the story where it is; the button in the panel picks it up again. */
-  function pauseJourney(): void {
-    journeyOn = false;
+  function pauseTale(): void {
+    // Nobody is left standing in the dark: the night was only for the story.
+    if (tale === 'outage') clockTarget = nextPhase(dayClock, 0.3, DAY_LENGTH);
+    tale = null;
     npcViews[ROBOT].position.set(NPCS[ROBOT].x, heightAt(NPCS[ROBOT].x, NPCS[ROBOT].z), NPCS[ROBOT].z);
     renderQuest();
     renderRun();
@@ -814,10 +851,57 @@ function start(): void {
   }
   function closeJourney(): void {
     journey = { step: 0, finished: true };
-    pauseJourney();
+    pauseTale();
     toast(tr('🧩 지도를 완성했어요! 이제 자유롭게 둘러보세요.'), 4000);
   }
-  $('journey-btn').addEventListener('click', beginJourney);
+  $('journey-btn').addEventListener('click', () => beginTale('atlas'));
+
+  /* ------------------------------------------ the night without lights */
+  /** When the story began, in real seconds: the neighbourhoods go dark one after another. */
+  let outageSince = 0;
+  const outageHooks: OutageHooks = {
+    started: (fix) => track('world_try_started', fix),
+    solved: (fix, goes) => {
+      track('world_try_completed', fix);
+      stepOutage(goes);
+      const l = LANDMARKS.find((m) => m.key === OUTAGE_STOPS[outage.step].key)!;
+      return [
+        { label: T`${l.emoji} ${l.place}까지 바로 가기`, run: travel.ride },
+        { label: tr('🚶 걸어가기'), run: travel.walk, ghost: true },
+      ];
+    },
+    project: (key) => track('world_project_opened', key),
+  };
+  function stepOutage(goes: number): void {
+    outage = outageDone(outage, OUTAGE_STOPS[outage.step].key, goes);
+    save(OUTAGE_KEY, outage.step === OUTAGE_STOPS.length ? newOutage(true) : outage);
+    if (outage.step === OUTAGE_STOPS.length) track('world_story_completed', 'outage');
+    renderRun();
+  }
+  function openOutage(): void {
+    if (outage.step < OUTAGE_STOPS.length - 1) return playFix(room, outage.step, outageHooks);
+    planScreen(room, (plan) => {
+      stepOutage(1);
+      reportScreen(room, outage, plan, outageHooks, () => room.close());
+    });
+  }
+  /** The lights are back, and so is the sun. */
+  function closeOutage(): void {
+    outage = newOutage(true);
+    pauseTale();
+    banner('ok', tr('불 꺼진 밤 · 끝'), tr('🌅 아침이 밝아 와요'), tr('섬의 불이 모두 돌아왔어요. 이제 자유롭게 둘러보세요.'), 4000);
+  }
+  /** The view past a building onto its neighbourhood, or down from the hill: the lights are what matters that night. */
+  function towardCity(key: LandmarkKey): number {
+    return yawToward([player.x, player.z], key === 'map' ? [0, 0] : [Math.sign(player.x) * 300, Math.sign(player.z) * 300]);
+  }
+  /** Which neighbourhoods have power: in the story they go out one by one and come back fix by fix. */
+  function powered(key: LandmarkKey): boolean {
+    if (tale !== 'outage' || litAt(outage.step).includes(key)) return true;
+    // The control centre, where the visitor stands, is the last one.
+    return storyTime - outageSince < 4.5 + ((LANDMARKS.findIndex((l) => l.key === key) + 4) % 5) * 0.7;
+  }
+  $('outage-btn').addEventListener('click', () => beginTale('outage'));
 
   /* ----------------------------------------------------------- photos */
   /** Until when the walker holds still and waves at the camera; the picture is taken then. */
@@ -890,7 +974,7 @@ function start(): void {
     if (!guide || $('intro').hidden === false) return;
     const step = updateGuide(guide, mode, { x: player.x, z: player.z, yaw, nearBuilding: !!current, riding: riding !== null, inStory: !!story });
     if (!step) return endGuide(true);
-    const show = !mission && !story && !journeyOn;
+    const show = !mission && !story && !tale;
     if (step !== guideStep || $('guide').hidden === show) {
       guideStep = step;
       const all = GUIDE_STEPS[mode];
@@ -901,7 +985,7 @@ function start(): void {
   }
   /** Where the yellow pin and line point during the guide. */
   function guideTarget(): [number, number] | null {
-    if (!guide || mission || story || journeyOn) return null;
+    if (!guide || mission || story || tale) return null;
     if (guideStep === 'building') return guide.building?.door ?? null;
     if (guideStep !== 'scooter') return null;
     const s = [...scooters].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
@@ -968,10 +1052,10 @@ function start(): void {
     if (riding === null) {
       const n = npcInReach(player.x, player.z);
       // The guide robot walks along during its story, so nobody stands at its place.
-      if (n && !(journeyOn && n === NPCS[ROBOT])) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
+      if (n && !(tale && n === NPCS[ROBOT])) return { label: `💬 ${n.name}`, run: () => openTalk(n) };
       if (current && !story && !mission && isTrial(current.key)) {
         const { key } = current;
-        if (journeyStop()?.key === key) return { label: journeyLabel(), run: () => openTrial(key) };
+        if (taleStop()?.key === key) return { label: taleLabel(), run: () => openTrial(key) };
         return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
       const s = nearestScooter(scooters, player.x, player.z);
@@ -1016,7 +1100,7 @@ function start(): void {
   /* ----------------------------------------------------------- missions */
   function beginMission(key: MissionKey): void {
     const def = MISSIONS.find((m) => m.key === key)!;
-    if (journeyOn) pauseJourney();
+    if (tale) pauseTale();
     mission = startMission(key, playTime);
     destination = null;
     target = null;
@@ -1043,7 +1127,7 @@ function start(): void {
   }
   function renderRun(): void {
     const box = $('run');
-    const stop = journeyStop();
+    const stop = taleStop();
     box.classList.toggle('story', !!story || !!stop);
     box.classList.toggle('journey', !!stop);
     if (story) {
@@ -1061,10 +1145,10 @@ function start(): void {
     if (stop) {
       const l = LANDMARKS.find((m) => m.key === stop.key)!;
       box.hidden = false;
-      box.innerHTML = `<span>${tr('🧩 빈 지도를 채워라')}</span><span class="p">${l.emoji} ${l.place} · ${stop.hint}</span><span class="t">${journey.step + 1}/${STOPS.length}</span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
+      box.innerHTML = `<span>${tale === 'outage' ? tr('🚨 불 꺼진 밤') : tr('🧩 빈 지도를 채워라')}</span><span class="p">${l.emoji} ${l.place} · ${stop.hint}</span><span class="t">${taleStep() + 1}/${taleStops().length}</span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
       $('run-stop').addEventListener('click', () => {
         toast(tr('이야기를 멈췄어요. 왼쪽 위 단추로 이어서 할 수 있어요.'), 2200);
-        pauseJourney();
+        pauseTale();
         canvas.focus();
       });
       return;
@@ -1278,7 +1362,7 @@ function start(): void {
   /** No map and no yellow line: the star is the only guide. */
   const byStar = () => story?.key === 'star' && !!currentStep(story).hidden;
   /** It does not dawn in the middle of the story, nor while its people are still there for a picture. */
-  const holdNight = () => (story ?? linger)?.key === 'star' && daylight(dayClock).night > 0.95;
+  const holdNight = () => ((story ?? linger)?.key === 'star' || tale === 'outage') && daylight(dayClock).night > 0.95;
   /** These three stay in the light they were set in, however long the visitor takes. */
   const holdDusk = () => !!story && ['elijah', 'nehemiah', 'david'].includes(story.key);
   function tickStar(dt: number): void {
@@ -2211,7 +2295,7 @@ function start(): void {
       if (target) return { pts: [target, ...route], label: destination.label };
       return { pts: waypointsTo(destination.x, destination.z), label: destination.label };
     }
-    const g = journeyTarget() ?? guideTarget();
+    const g = taleTarget() ?? guideTarget();
     return g && { pts: waypointsTo(g[0], g[1]), label: '' };
   }
 
@@ -2269,7 +2353,7 @@ function start(): void {
     mctx.scale(k / MAP_S, k / MAP_S);
     mctx.translate(-(player.x - MAP_X0) * MAP_S, -(player.z - MAP_Z0) * MAP_S);
     mctx.drawImage(mapImg, 0, 0);
-    if (journeyOn) drawGap(mctx, (PIECE.x - MAP_X0) * MAP_S, (PIECE.z - MAP_Z0) * MAP_S, PIECE.size * MAP_S);
+    if (tale === 'atlas') drawGap(mctx, (PIECE.x - MAP_X0) * MAP_S, (PIECE.z - MAP_Z0) * MAP_S, PIECE.size * MAP_S);
     mctx.restore();
     // Route line.
     const line = routeLine();
@@ -2377,7 +2461,7 @@ function start(): void {
   const toBig = (x: number, z: number): [number, number] => [(x - MAP_X0) * BIG_K, (z - MAP_Z0) * BIG_K];
   function drawBigMap(): void {
     bctx.drawImage(mapImg, 0, 0, big.width, big.height);
-    if (journeyOn) drawGap(bctx, ...toBig(PIECE.x, PIECE.z), PIECE.size * BIG_K);
+    if (tale === 'atlas') drawGap(bctx, ...toBig(PIECE.x, PIECE.z), PIECE.size * BIG_K);
     bctx.font = '700 16px Pretendard, sans-serif';
     bctx.textAlign = 'center';
     bctx.fillStyle = 'rgba(24, 24, 27, 0.75)';
@@ -2455,7 +2539,7 @@ function start(): void {
   const SEA_NIGHT = new THREE.Color('#1e3a5f');
   const STORM_SKY = new THREE.Color('#4b5563');
   let lastSky = '';
-  function applyDaylight(): number {
+  function applyDaylight(dt: number): number {
     const d = daylight(dayClock);
     sky.copy(DAY_SKY).lerp(DUSK_SKY, d.dusk * 0.85).lerp(NIGHT_SKY, d.night).lerp(STORM_SKY, gloom * 0.8 * (1 - d.night));
     (scene.background as THREE.Color).copy(sky);
@@ -2467,7 +2551,10 @@ function start(): void {
     hemi.groundColor.set('#a9c99a').lerp(new THREE.Color('#2b3350'), d.night);
     seaMat.color.copy(SEA_DAY).lerp(SEA_NIGHT, d.night);
     vview.setNight(d.night);
-    lamps.setNight(d.night);
+    // The star of Christmas is followed in the dark, so the city keeps its windows closed that night.
+    windows.update(byStar() ? 0 : d.night, powered, dt);
+    // The lamps south of the campus hang on the line of the tile factory.
+    lamps.setNight(d.night * windows.power('api'));
     for (const v of scooterViews) v.setHeadlight(d.night);
     const label = d.night > 0.5 ? tr('🌙 밤') : d.dusk > 0.4 ? (d.phase < 0.5 ? tr('🌅 새벽') : tr('🌇 노을')) : tr('☀️ 낮');
     if (label !== lastSky) {
@@ -2583,7 +2670,7 @@ function start(): void {
       if (dayClock >= clockTarget) clockTarget = null;
     } else if (!reduceMotion && !holdNight() && !holdDusk()) dayClock += dt;
     gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
-    nightNow = applyDaylight();
+    nightNow = applyDaylight(storyDt);
 
     if (keys.has('q')) yaw += dt * 1.8;
     if (keys.has('c')) yaw -= dt * 1.8;
@@ -2663,7 +2750,7 @@ function start(): void {
     // Villagers: idle, and turn to face whoever talks to them.
     NPCS.forEach((n, i) => {
       const c = npcViews[i];
-      if (journeyOn && i === ROBOT) {
+      if (tale && i === ROBOT) {
         // Keeps to the walker's side, so it never stands between them and the view.
         const [ox, oz] = [c.position.x, c.position.z];
         const [sx, sz] = [player.x + Math.cos(yaw) * 2.2, player.z - Math.sin(yaw) * 2.2];
@@ -2714,7 +2801,7 @@ function start(): void {
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
-    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? journeyTarget() ?? guideTarget());
+    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? taleTarget() ?? guideTarget());
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
 
     // Story scenes.
@@ -2821,7 +2908,7 @@ function start(): void {
       $('region').textContent = tr(reg);
       if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스' || reg === '바닷길')) {
         regionShownAt = playTime;
-        if (!mission && !story && !journeyOn) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
+        if (!mission && !story && !tale) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
         else if (reg === '바닷길') banner('region', 'AREA', tr('🌊 바닷길'), tr('양옆으로 바닷물이 벽처럼 섰어요'));
       }
     }
@@ -2849,7 +2936,7 @@ function start(): void {
       if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
     });
     NPCS.forEach((n, i) => {
-      const close = Math.hypot(player.x - n.x, player.z - n.z) < 16 && !(journeyOn && i === ROBOT);
+      const close = Math.hypot(player.x - n.x, player.z - n.z) < 16 && !(tale && i === ROBOT);
       const p = close ? project(n.x, heightAt(n.x, n.z) + 3, n.z, 60) : null;
       const el = npcLabels[i];
       el.style.display = p && talking?.npc !== n ? '' : 'none';
@@ -2911,7 +2998,9 @@ function start(): void {
     starlight: () => (search?.shown ?? 0) > 0,
     listening: () => listening && { phase: listening.phase, still: listening.still },
     harp: () => harp.next(),
-    journey: () => (journeyOn ? journey.step : null),
+    journey: () => (tale === 'atlas' ? journey.step : null),
+    outage: () => (tale === 'outage' ? outage.step : null),
+    power: () => Object.fromEntries(LANDMARKS.map((l) => [l.key, windows.power(l.key)])) as Record<LandmarkKey, number>,
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
   };

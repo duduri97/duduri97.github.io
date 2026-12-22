@@ -3,6 +3,12 @@
 // requests to hosts outside the portfolio (local server, font CDN, the site's own beacon).
 import { chromium } from 'playwright';
 
+// One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'pages', 'outage'];
+const only = process.argv[2];
+if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
+const part = (name) => !only || only === name;
+
 const BASE = process.env.E2E_BASE_URL || 'http://127.0.0.1:4173/';
 const ALLOWED = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|https:\/\/cdn\.jsdelivr\.net\/gh\/orioncactus\/pretendard|https:\/\/duduri97\.github\.io\/|https:\/\/[a-z0-9-]+\.duduri97-portfolio\.workers\.dev\/|data:|blob:)/;
 
@@ -33,165 +39,12 @@ function watch(page) {
   });
 }
 
-try {
-  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
-  watch(page);
-  await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
-  await page.waitForSelector('#enter:not([disabled])');
-  if (!(await page.isVisible('#intro'))) fail('intro screen is not shown');
-  // A phone held sideways: the first screen is taller than the display and must scroll to its button.
-  await page.setViewportSize({ width: 700, height: 340 });
-  await page.locator('#enter').scrollIntoViewIfNeeded();
-  const enterBox = await page.locator('#enter').boundingBox();
-  if (enterBox.y < 0 || enterBox.y + enterBox.height > 340) fail('the enter button cannot be reached on a short screen');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.click('.pick-item[data-char="cat"]');
-  await page.click('#enter');
-  if (await page.isVisible('#intro')) fail('intro did not close');
-  if ((await page.evaluate(() => window.__world.character())) !== 'cat') fail('character choice not applied');
-  console.log('PASS pick a character and enter');
-  const guide = () => page.evaluate(() => (document.getElementById('guide').hidden ? null : document.getElementById('guide-n').textContent));
-  await page.waitForFunction(() => document.getElementById('guide-n').textContent === '1/3', null, { timeout: 30000 });
-
-  const start = await page.evaluate(() => window.__world.player());
-  await page.keyboard.down('KeyW');
-  await page.waitForFunction((z0) => window.__world.player().z < z0 - 1.5, start.z, { timeout: 30000 });
-  await page.keyboard.up('KeyW');
-  await page.keyboard.down('KeyW');
-  await page.waitForFunction(() => document.getElementById('guide-n').textContent === '2/3', null, { timeout: 60000 });
-  await page.keyboard.up('KeyW');
-  console.log('PASS walk with W, and the first-minute guide moves on');
-
-  // Quest list → auto-walk toward the control centre along the footpath.
-  const before = await page.evaluate(() => window.__world.player());
-  await page.click('#quest-list button[data-go="twin"]');
-  await page.waitForFunction(
-    (p) => {
-      const q = window.__world.player();
-      return Math.hypot(q.x - p.x, q.z - p.z) > 4;
-    },
-    before,
-    { timeout: 30000 },
-  );
-  console.log('PASS auto-walk from the quest list');
-
-  await page.evaluate(() => window.__world.warp('twin'));
-  await page.waitForFunction(() => window.__world.nearby() === 'twin', null, { timeout: 20000 });
-  await page.waitForSelector('#card:not([hidden])');
-  const card = await page.evaluate(() => ({
-    title: document.querySelector('#card h2')?.textContent,
-    href: document.querySelector('#card [data-open]')?.getAttribute('href'),
-    target: document.querySelector('#card [data-open]')?.getAttribute('target'),
-    count: document.getElementById('quest-count')?.textContent,
-  }));
-  if (card.title !== '3D 디지털 트윈') fail(`card title ${card.title}`);
-  if (!card.href?.includes('/realtime-3d-twin/') || card.target !== '_blank') fail(`card link ${card.href} ${card.target}`);
-  if (card.count !== '1/5') fail(`quest count ${card.count}`);
-  console.log('PASS project card opens next to a landmark');
-
-  // A thirty-second try inside a building: the inspection hall, solved with a real drag.
-  await page.evaluate(() => window.__world.warp('qa'));
-  await page.waitForFunction(() => window.__world.nearby() === 'qa', null, { timeout: 20000 });
-  await page.click('#card [data-try]');
-  await page.waitForSelector('#room[open]');
-  const stamp = page.locator('#room .room-acts button');
-  if (await stamp.isEnabled()) fail('a twisted shape can be stamped');
-  const dragCorner = async (from, to) => {
-    const b = await page.locator('#room .floor').boundingBox();
-    const at = ([x, y]) => [b.x + (x / 640) * b.width, b.y + (y / 360) * b.height];
-    await page.mouse.move(...at(from));
-    await page.mouse.down();
-    await page.mouse.move(...at(to), { steps: 4 });
-    await page.mouse.up();
-  };
-  await dragCorner([470, 270], [470, 50]);
-  await stamp.click();
-  await dragCorner([230, 300], [560, 240]);
-  await stamp.click();
-  if (!(await page.getAttribute('#room .room-acts a', 'href'))?.includes('/spatial-data-qa/')) fail('no link to the real project after the try');
-  if ((await page.evaluate(() => window.__world.trialsDone().join())) !== 'qa') fail('solved try is not remembered');
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => window.__world.trial() === null);
-  console.log('PASS thirty-second try: untangle two shapes, stamp, link to the real project');
-
-  for (const key of ['qa', 'api', 'sql', 'map']) {
-    await page.evaluate((k) => window.__world.warp(k), key);
-    await page.waitForFunction((k) => window.__world.nearby() === k, key, { timeout: 20000 });
-  }
-  await page.waitForFunction(() => document.getElementById('toast')?.textContent?.includes('모두'), null, { timeout: 10000 });
-  console.log('PASS all five landmarks visited');
-
-  // Scooter: hop on with E, ride forward, hop off.
-  const wait = (ms) => rest(page, ms);
-  await page.evaluate(() => window.__world.warpTo(-5, 31));
-  await wait(300);
-  await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => window.__world.riding(), null, { timeout: 30000 });
-  const r0 = await page.evaluate(() => window.__world.player());
-  await page.keyboard.down('KeyW');
-  await page.waitForFunction((p) => Math.hypot(window.__world.player().x - p.x, window.__world.player().z - p.z) > 8, r0, { timeout: 30000 });
-  await page.keyboard.up('KeyW');
-  await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => !window.__world.riding(), null, { timeout: 30000 });
-  if ((await guide()) !== null) fail('the guide should be over after building and scooter');
-  if ((await page.evaluate(() => localStorage.getItem('duduri97-world-guide'))) !== '1') fail('the guide would come back');
-  console.log('PASS ride the scooter and step off, guide finished');
-
-  // Talk to a villager.
-  await page.evaluate(() => window.__world.warpTo(11, 22));
-  await wait(300);
-  await page.keyboard.press('KeyE');
-  await page.waitForSelector('#talk:not([hidden])', { timeout: 30000 });
-  if (!(await page.textContent('#talk-name'))?.includes('또롱')) fail('wrong villager');
-  await page.keyboard.press('Escape');
-  console.log('PASS talk to a villager');
-
-  // Pick up a coin.
-  const c0 = await page.evaluate(() => window.__world.coins());
-  await page.evaluate(() => window.__world.warpTo(...window.__world.nextCoin()));
-  await page.waitForFunction((n) => window.__world.coins() === n + 1, c0, { timeout: 30000 });
-  if (!(await page.textContent('#coin-count'))?.includes(`${c0 + 1}/30`)) fail('coin counter');
-  console.log('PASS pick up a coin');
-
-  // Delivery mission: start at the marker, arrive at the lookout.
-  await page.evaluate(() => window.__world.warpTo(-43, 36));
-  await wait(300);
-  await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => window.__world.mission() === 'delivery', null, { timeout: 30000 });
-  await page.waitForSelector('#run:not([hidden])', { timeout: 30000 });
-  await page.evaluate(() => window.__world.warp('map'));
-  await page.waitForFunction(() => window.__world.mission() === null, null, { timeout: 30000 });
-  if (!(await page.textContent('#side-list'))?.includes('★')) fail('mission stars not shown');
-  console.log('PASS delivery mission with stars');
-
-  // Big map opens with M and closes with Escape.
-  await page.keyboard.press('KeyM');
-  await page.waitForSelector('#bigmap:not([hidden])', { timeout: 30000 });
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#bigmap', { state: 'hidden', timeout: 30000 });
-  console.log('PASS big map');
-
-  // Over the bridge into the hanok village, then lanterns at dusk.
-  await page.evaluate(() => window.__world.warpTo(0, 470));
-  await page.waitForFunction(() => window.__world.region() === '돌다리', null, { timeout: 30000 });
-  await page.evaluate(() => window.__world.warpTo(6, 546));
-  await wait(300);
-  if ((await page.evaluate(() => window.__world.region())) !== '한옥 마을') fail('village region');
-  await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => window.__world.mission() === 'lanterns', null, { timeout: 30000 });
-  await page.waitForFunction(() => window.__world.night() > 0.5, null, { timeout: 90000 });
-  console.log('PASS hanok village and nightfall for the lantern mission');
-  if (process.env.E2E_SHOTS) {
-    await page.evaluate(() => window.__world.warpTo(3, 600));
-    await wait(2500);
-    await page.screenshot({ path: `${process.env.E2E_SHOTS}/village-night.png` });
-  }
-  await page.close();
-
-  // Story journey: choose it on the intro, then walk the eight chapters in order.
+/** The story journey, chosen on the intro, with everything its tests need. */
+async function storyPage(done) {
   const sp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
   watch(sp);
+  // Chapters played on an earlier visit.
+  if (done.length) await sp.addInitScript((d) => localStorage.getItem('duduri97-world-story') || localStorage.setItem('duduri97-world-story', JSON.stringify(d)), done);
   await sp.goto(BASE, { waitUntil: 'load' });
   await sp.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await sp.waitForSelector('#enter:not([disabled])');
@@ -199,7 +52,7 @@ try {
   await sp.click('#enter');
   if ((await sp.evaluate(() => window.__world.mode())) !== 'story') fail('story mode not chosen');
   if (!(await sp.textContent('#side-list'))?.includes('홍해를 건너다')) fail('chapter list not shown');
-  if (!(await sp.isDisabled('#side-list button[data-chapter="bread"]'))) fail('chapter 2 should be locked');
+  if (!done.length && !(await sp.isDisabled('#side-list button[data-chapter="bread"]'))) fail('chapter 2 should be locked');
   console.log('PASS choose the story journey');
   const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
@@ -238,229 +91,12 @@ try {
     }
     await finished(key);
   };
-
-  // 여는 장. 처음 이레: start by the fountain at night, seven E presses.
-  await startAt(0, -8, 'creation');
-  for (let d = 0; d < 7; d++) {
-    await sp.keyboard.press('KeyE');
-    await sw(250);
-  }
-  await finished('creation');
-  if (process.env.E2E_SHOTS) {
-    await at(0, -16);
-    await sw(2500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-creation.png` });
-  }
-  console.log('PASS opening chapter: seven days by the fountain');
-
-  // 1. 노아: seven pairs follow the walker to the ark, then the rainbow.
-  await startAt(18, 384, 'noah');
-  for (let i = 0; i < 25 && (await sp.evaluate(() => window.__world.story()?.step === 0)); i++) {
-    await toTarget();
-    await sw(300);
-  }
-  await step('noah', 1);
-  if (process.env.E2E_SHOTS) {
-    await at(-100, 430);
-    await sw(1500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rain.png` });
-  }
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await finished('noah');
-  if (process.env.E2E_SHOTS) {
-    await at(-60, 425);
-    await sw(3500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rainbow.png` });
-  }
-  console.log('PASS chapter 1: seven pairs board the ark, rainbow');
-
-  // 2. 홍해: start, raise the staff, the path appears, walk across.
-  await startAt(72, 394, 'sea');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('sea', 1);
-  await at(72, 490);
-  await sw(2600);
-  const mid = await sp.evaluate(() => ({ r: window.__world.region(), p: window.__world.player() }));
-  if (mid.r !== '바닷길' || mid.p.y < -0.3) fail(`sea path not walkable ${JSON.stringify(mid)}`);
-  if (process.env.E2E_SHOTS) await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sea.png` });
-  await toTarget();
-  await finished('sea');
-  console.log('PASS chapter 2: the sea parts and the walker crosses');
-
-  // 3. 가나: water from the pond into six jars, then the steward tastes it.
-  await startAt(-52, 645, 'cana');
-  await actThrough('cana');
-  if (process.env.E2E_SHOTS) {
-    await at(-66, 646);
-    await sw(1500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-cana.png` });
-  }
-  console.log('PASS chapter 3: six jars filled, the wedding feast');
-
-  // 2. 오병이어: share at five mats, then gather the baskets with the kid.
-  await startAt(-6, 584, 'bread');
-  for (let i = 0; i < 5; i++) {
-    await toTarget();
-    await sp.keyboard.press('KeyE');
-    await sw(150);
-  }
-  await step('bread', 1);
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await finished('bread');
-  if (process.env.E2E_SHOTS) {
-    await at(-4, 572);
-    await sw(1500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-bread.png` });
-  }
-  console.log('PASS chapter 4: five mats shared, twelve baskets');
-
-  // 5. 사마리아인: at dusk, bandage the traveller on the bridge, the donkey carries him to the inn.
-  await startAt(-8, 386, 'samaritan');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('samaritan', 1);
-  await sp.keyboard.press('KeyE');
-  await step('samaritan', 2);
-  if (process.env.E2E_SHOTS) {
-    await at(0, 470);
-    await sw(1800);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-samaritan.png` });
-  }
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await finished('samaritan');
-  console.log('PASS chapter 5: the traveller is taken to the inn');
-
-  // 3. 잃은 양: night falls, find the hidden sheep, carry it to the fold.
-  await startAt(-7, 744, 'sheep');
-  if (await sp.evaluate(() => window.__world.storyTarget()) === null) {
-    /* hidden on purpose: the walker follows the bleating */
-  }
-  await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
-  await at(62, 784);
-  await step('sheep', 1);
-  if (process.env.E2E_SHOTS) {
-    await sw(1500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sheep.png` });
-  }
-  await toTarget();
-  await finished('sheep');
-  console.log('PASS chapter 6: the lost sheep is found at night');
-
-  // 4. 돌아온 아들: the father runs out over the bridge, then the feast in the yard.
-  await startAt(-3, 300, 'home');
-  await toTarget();
-  await step('home', 1);
-  await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
-  await toTarget();
-  await finished('home');
-  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('journey count');
-  if (process.env.E2E_SHOTS) {
-    await at(0, 578);
-    await sw(2500);
-    await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-feast.png` });
-  }
-  console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
-
-  // The seven extra stories: open in any order, counted apart from the eight.
   const shot = async (name, ms = 1500) => {
     if (!process.env.E2E_SHOTS) return;
     await sw(ms);
     await sp.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
   };
   const here = () => sp.evaluate(() => ({ r: window.__world.region(), p: window.__world.player(), sunk: window.__world.sunk() }));
-
-  // 삭개오: blocked by the crowd, up the tree, down again, coins back to four neighbours.
-  await startAt(15, 578, 'zacchaeus');
-  await toTarget();
-  await step('zacchaeus', 1);
-  await shot('extra-crowd');
-  await toTarget();
-  const low = (await here()).p.y;
-  for (let i = 0; i < 6 && (await sp.evaluate(() => window.__world.story()?.step === 1)); i++) {
-    await sp.keyboard.press('KeyE');
-    await sw(500);
-  }
-  await step('zacchaeus', 2);
-  await sp.waitForFunction((y) => window.__world.player().y > y + 4, low, { timeout: 30000 });
-  await shot('extra-tree', 5000);
-  await sp.keyboard.press('KeyE');
-  await step('zacchaeus', 3);
-  if ((await here()).p.y > low + 1) fail('did not come down from the tree');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('zacchaeus', 4);
-  await shot('extra-gate');
-  await actThrough('zacchaeus');
-  await shot('extra-repaid', 800);
-  console.log('PASS extra story: up the zelkova tree and coins paid back fourfold');
-
-  // 물 위를 걷다: stopping midway brings the walker ashore; looking away sinks; the light calms the sea.
-  await startAt(-116, 668, 'water');
-  await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('water', 1);
-  if ((await here()).r !== '물 위') fail('not out on the water');
-  await sp.click('#run-stop');
-  await sp.waitForFunction(() => window.__world.region() === '한옥 마을', null, { timeout: 30000 });
-  await startAt(-116, 668, 'water');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('water', 1);
-  await shot('extra-water', 1200);
-  await at(-205, 668);
-  await sp.evaluate(() => window.__world.lookAt(-100, 668));
-  await sp.waitForFunction(() => window.__world.sunk() > 0.4, null, { timeout: 60000 });
-  await shot('extra-sinking', 0);
-  await sp.waitForFunction(() => window.__world.sunk() < 0.1 && window.__world.player().x > -175, null, { timeout: 60000 });
-  await sp.evaluate(() => window.__world.lookAt(-240, 668));
-  const wx = (await here()).p.x;
-  await sp.keyboard.down('KeyW');
-  await sp.waitForFunction((x) => window.__world.player().x < x - 6, wx, { timeout: 60000 });
-  await sp.keyboard.up('KeyW');
-  await toTarget();
-  await step('water', 2);
-  await shot('extra-calm', 2500);
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await finished('water');
-  if ((await here()).r !== '한옥 마을') fail('not back ashore');
-  console.log('PASS extra story: on the water toward the light, caught when sinking, back ashore');
-
-  // 요나: ship, storm, the belly with three lamps, ashore and into the city.
-  await startAt(150, 668, 'jonah');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('jonah', 1);
-  if ((await here()).r !== '배 위') fail('not on the ship');
-  await shot('extra-storm', 6000);
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('jonah', 2);
-  if ((await here()).r !== '물고기 뱃속') fail('not inside the fish');
-  await shot('extra-belly-dark');
-  for (let i = 0; i < 8 && (await sp.evaluate(() => window.__world.story()?.step === 2)); i++) {
-    await toTarget();
-    await sp.keyboard.press('KeyE');
-    await sw(250);
-  }
-  await step('jonah', 3);
-  await at(406, 668);
-  await sp.evaluate(() => window.__world.lookAt(440, 668));
-  await shot('extra-belly');
-  await toTarget();
-  await sp.keyboard.press('KeyE');
-  await step('jonah', 4);
-  if ((await here()).r !== '한옥 마을') fail('not back on land');
-  await toTarget();
-  await finished('jonah');
-  await shot('extra-city');
-  console.log('PASS extra story: the great fish, three lamps and the city');
-
   // E as soon as the button offers it: some steps wait until what just happened has been seen.
   // Three frames first, or a slow screen still shows the button of the place just left.
   const press = async () => {
@@ -469,366 +105,863 @@ try {
     await sp.keyboard.press('KeyE');
     await sw(250);
   };
-  // 씨 뿌리는 사람: four soils, a wrong pick that costs nothing, the good soil, three sheaves.
-  await startAt(-48, 718, 'sower');
-  for (const [x, z] of [[-60, 727], [-36, 727], [-60, 744], [-36, 744]]) {
-    await at(x, z);
-    await press();
-  }
-  await step('sower', 1);
-  await at(-36, 727);
-  await press();
-  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the rocky ground was taken for the good soil');
-  if (!(await sp.textContent('#toast'))?.includes('흙이 얕아요')) fail('nothing said about the rocky ground');
-  await at(-60, 744);
-  await press();
-  await step('sower', 2);
-  for (let i = 0; i < 3; i++) {
-    await toTarget();
-    await press();
-  }
-  await finished('sower');
-  await shot('extra-sower');
-  console.log('PASS extra story: only the good soil bears a harvest');
+  return { sp, sw, at, toTarget, step, finished, startAt, actThrough, shot, here, press };
+}
+const EIGHT = ['creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home'];
 
-  // 바벨탑: a brick let go too early falls off, six at the right moment, then find who understands.
-  await startAt(-128, 412, 'babel');
-  await toTarget();
-  const crane = (good) =>
-    sp.waitForFunction(
-      (g) => {
-        const w = window.__world;
-        if (document.getElementById('btn-act').hidden || (g ? !w.crane().good : Math.abs(w.crane().off) < 3)) return false;
-        w.act();
-        return true;
+try {
+  // The first minute, the cards, a try, the scooter, a mission, the maps.
+  if (part('tour')) {
+    const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    watch(page);
+    await page.goto(BASE, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
+    await page.waitForSelector('#enter:not([disabled])');
+    if (!(await page.isVisible('#intro'))) fail('intro screen is not shown');
+    // A phone held sideways: the first screen is taller than the display and must scroll to its button.
+    await page.setViewportSize({ width: 700, height: 340 });
+    await page.locator('#enter').scrollIntoViewIfNeeded();
+    const enterBox = await page.locator('#enter').boundingBox();
+    if (enterBox.y < 0 || enterBox.y + enterBox.height > 340) fail('the enter button cannot be reached on a short screen');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('.pick-item[data-char="cat"]');
+    await page.click('#enter');
+    if (await page.isVisible('#intro')) fail('intro did not close');
+    if ((await page.evaluate(() => window.__world.character())) !== 'cat') fail('character choice not applied');
+    console.log('PASS pick a character and enter');
+    const guide = () => page.evaluate(() => (document.getElementById('guide').hidden ? null : document.getElementById('guide-n').textContent));
+    await page.waitForFunction(() => document.getElementById('guide-n').textContent === '1/3', null, { timeout: 30000 });
+
+    const start = await page.evaluate(() => window.__world.player());
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction((z0) => window.__world.player().z < z0 - 1.5, start.z, { timeout: 30000 });
+    await page.keyboard.up('KeyW');
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => document.getElementById('guide-n').textContent === '2/3', null, { timeout: 60000 });
+    await page.keyboard.up('KeyW');
+    console.log('PASS walk with W, and the first-minute guide moves on');
+
+    // Quest list → auto-walk toward the control centre along the footpath.
+    const before = await page.evaluate(() => window.__world.player());
+    await page.click('#quest-list button[data-go="twin"]');
+    await page.waitForFunction(
+      (p) => {
+        const q = window.__world.player();
+        return Math.hypot(q.x - p.x, q.z - p.z) > 4;
       },
-      good,
-      { polling: 'raf', timeout: 60000 },
+      before,
+      { timeout: 30000 },
     );
-  const words = () => sp.evaluate(() => [...document.querySelectorAll('.lm-label.say')].map((e) => e.textContent));
-  await crane(false);
-  if ((await sp.textContent('#run-p')) !== '벽돌이 초록빛일 때 놓아요 (0/6층)') fail('a missed brick was counted');
-  const clear = await words();
-  for (let i = 0; i < 6; i++) {
-    await crane(true);
-    if (i === 3) {
-      await sw(1200);
-      const now = await words();
-      if (!clear[0] || now[0] === clear[0]) fail(`the words did not change: ${clear} / ${now}`);
-      await shot('extra-babel', 200);
+    console.log('PASS auto-walk from the quest list');
+
+    await page.evaluate(() => window.__world.warp('twin'));
+    await page.waitForFunction(() => window.__world.nearby() === 'twin', null, { timeout: 20000 });
+    await page.waitForSelector('#card:not([hidden])');
+    const card = await page.evaluate(() => ({
+      title: document.querySelector('#card h2')?.textContent,
+      href: document.querySelector('#card [data-open]')?.getAttribute('href'),
+      target: document.querySelector('#card [data-open]')?.getAttribute('target'),
+      count: document.getElementById('quest-count')?.textContent,
+    }));
+    if (card.title !== '3D 디지털 트윈') fail(`card title ${card.title}`);
+    if (!card.href?.includes('/realtime-3d-twin/') || card.target !== '_blank') fail(`card link ${card.href} ${card.target}`);
+    if (card.count !== '1/5') fail(`quest count ${card.count}`);
+    console.log('PASS project card opens next to a landmark');
+
+    // A thirty-second try inside a building: the inspection hall, solved with a real drag.
+    await page.evaluate(() => window.__world.warp('qa'));
+    await page.waitForFunction(() => window.__world.nearby() === 'qa', null, { timeout: 20000 });
+    await page.click('#card [data-try]');
+    await page.waitForSelector('#room[open]');
+    const stamp = page.locator('#room .room-acts button');
+    if (await stamp.isEnabled()) fail('a twisted shape can be stamped');
+    const dragCorner = async (from, to) => {
+      const b = await page.locator('#room .floor').boundingBox();
+      const at = ([x, y]) => [b.x + (x / 640) * b.width, b.y + (y / 360) * b.height];
+      await page.mouse.move(...at(from));
+      await page.mouse.down();
+      await page.mouse.move(...at(to), { steps: 4 });
+      await page.mouse.up();
+    };
+    await dragCorner([470, 270], [470, 50]);
+    await stamp.click();
+    await dragCorner([230, 300], [560, 240]);
+    await stamp.click();
+    if (!(await page.getAttribute('#room .room-acts a', 'href'))?.includes('/spatial-data-qa/')) fail('no link to the real project after the try');
+    if ((await page.evaluate(() => window.__world.trialsDone().join())) !== 'qa') fail('solved try is not remembered');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__world.trial() === null);
+    console.log('PASS thirty-second try: untangle two shapes, stamp, link to the real project');
+
+    for (const key of ['qa', 'api', 'sql', 'map']) {
+      await page.evaluate((k) => window.__world.warp(k), key);
+      await page.waitForFunction((k) => window.__world.nearby() === k, key, { timeout: 20000 });
     }
-  }
-  await step('babel', 1);
-  await at(-150, 422);
-  await press();
-  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the wrong group ended the story');
-  await at(-165, 411);
-  await press();
-  await finished('babel');
-  console.log('PASS extra story: the tower, words falling apart, one neighbour who understands');
+    await page.waitForFunction(() => document.getElementById('toast')?.textContent?.includes('모두'), null, { timeout: 10000 });
+    console.log('PASS all five landmarks visited');
 
-  // 요셉의 창고: too little is stored, then three sacks a year, then three handed out, then the brothers.
-  await startAt(120, 403, 'joseph');
-  const ring = async (n) => {
-    await at(115, 394);
-    while ((await sp.evaluate(() => window.__world.sacks())) !== n) await press();
-    await at(125, 394);
-    await press();
-  };
-  // The years pass in front of the storehouse; the hint asks again when they are over.
-  const asks = (text) => sp.waitForFunction((t) => document.getElementById('run-p')?.textContent.startsWith(t), text, { timeout: 60000 });
-  await ring(1);
-  await asks('🌾 풍년');
-  await asks('거둔 10자루');
-  if ((await sp.evaluate(() => window.__world.story()?.step)) !== 0) fail('one sack a year was enough');
-  await ring(3);
-  await step('joseph', 1);
-  await asks('거둔 3자루');
-  await ring(3);
-  await step('joseph', 2);
-  for (let i = 0; i < 3; i++) {
-    await toTarget();
-    await press();
-  }
-  await finished('joseph');
-  await shot('extra-joseph');
-  if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('6/10')) fail('extra story count');
-  console.log('PASS extra story: seven good years kept, seven lean ones shared');
+    // Scooter: hop on with E, ride forward, hop off.
+    const wait = (ms) => rest(page, ms);
+    await page.evaluate(() => window.__world.warpTo(-5, 31));
+    await wait(300);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.__world.riding(), null, { timeout: 30000 });
+    const r0 = await page.evaluate(() => window.__world.player());
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction((p) => Math.hypot(window.__world.player().x - p.x, window.__world.player().z - p.z) > 8, r0, { timeout: 30000 });
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => !window.__world.riding(), null, { timeout: 30000 });
+    if ((await guide()) !== null) fail('the guide should be over after building and scooter');
+    if ((await page.evaluate(() => localStorage.getItem('duduri97-world-guide'))) !== '1') fail('the guide would come back');
+    console.log('PASS ride the scooter and step off, guide finished');
 
-  // 별을 따라서: three shepherds, three gates, then no map at all: hold W toward the star.
-  await startAt(-32, 754, 'star');
-  for (let i = 0; i < 6; i++) {
-    await toTarget();
-    await press();
-  }
-  await step('star', 2);
-  await sp.waitForFunction(() => document.getElementById('map-n').hidden, null, { timeout: 30000 });
-  await sp.keyboard.press('KeyM');
-  if (await sp.isVisible('#bigmap')) fail('the big map opened while following the star');
-  // Standing still shows the light path, but only after 20 seconds.
-  if (await sp.evaluate(() => window.__world.starlight())) fail('the light path came at once');
-  await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 60000 });
-  await shot('extra-star-path');
-  // The last stretch on foot: a slow machine draws one or two frames a second and walks as slowly.
-  await at(109, 626);
-  await sp.evaluate(() => window.__world.lookAt(116, 612));
-  await sp.focus('#world');
-  await sp.keyboard.down('KeyW');
-  await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
-  await sp.keyboard.up('KeyW');
-  await toTarget();
-  await press();
-  await step('star', 4);
-  if (await sp.evaluate(() => document.getElementById('map-n').hidden)) fail('the map did not come back');
-  await toTarget();
-  await press();
-  await step('star', 5);
-  await shot('extra-caravan', 3000);
-  for (let i = 0; i < 3; i++) {
-    await toTarget();
-    await press();
-  }
-  await finished('star');
-  await shot('extra-star', 4000);
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('7/10')) fail('extra story count');
-  console.log('PASS extra story: following the star without a map, gifts at the stable');
+    // Talk to a villager.
+    await page.evaluate(() => window.__world.warpTo(11, 22));
+    await wait(300);
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('#talk:not([hidden])', { timeout: 30000 });
+    if (!(await page.textContent('#talk-name'))?.includes('또롱')) fail('wrong villager');
+    await page.keyboard.press('Escape');
+    console.log('PASS talk to a villager');
 
-  // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
-  await startAt(163, -104, 'elijah');
-  await toTarget();
-  await press();
-  await step('elijah', 1);
-  await toTarget();
-  await step('elijah', 2);
-  await toTarget();
-  await sp.waitForFunction(() => window.__world.listening()?.phase === 2, null, { timeout: 120000 });
-  await shot('extra-elijah-fire', 1500);
-  await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
-  await toTarget();
-  await press();
-  await finished('elijah');
-  await shot('extra-elijah');
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('8/10')) fail('extra story count');
-  console.log('PASS extra story: a small voice after wind, quake and fire');
+    // Pick up a coin.
+    const c0 = await page.evaluate(() => window.__world.coins());
+    await page.evaluate(() => window.__world.warpTo(...window.__world.nextCoin()));
+    await page.waitForFunction((n) => window.__world.coins() === n + 1, c0, { timeout: 30000 });
+    if (!(await page.textContent('#coin-count'))?.includes(`${c0 + 1}/30`)) fail('coin counter');
+    console.log('PASS pick up a coin');
 
-  // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
-  const fillGap = async () => {
+    // Delivery mission: start at the marker, arrive at the lookout.
+    await page.evaluate(() => window.__world.warpTo(-43, 36));
+    await wait(300);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.__world.mission() === 'delivery', null, { timeout: 30000 });
+    await page.waitForSelector('#run:not([hidden])', { timeout: 30000 });
+    await page.evaluate(() => window.__world.warp('map'));
+    await page.waitForFunction(() => window.__world.mission() === null, null, { timeout: 30000 });
+    if (!(await page.textContent('#side-list'))?.includes('★')) fail('mission stars not shown');
+    console.log('PASS delivery mission with stars');
+
+    // Big map opens with M and closes with Escape.
+    await page.keyboard.press('KeyM');
+    await page.waitForSelector('#bigmap:not([hidden])', { timeout: 30000 });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#bigmap', { state: 'hidden', timeout: 30000 });
+    console.log('PASS big map');
+
+    // Over the bridge into the hanok village, then lanterns at dusk.
+    await page.evaluate(() => window.__world.warpTo(0, 470));
+    await page.waitForFunction(() => window.__world.region() === '돌다리', null, { timeout: 30000 });
+    await page.evaluate(() => window.__world.warpTo(6, 546));
+    await wait(300);
+    if ((await page.evaluate(() => window.__world.region())) !== '한옥 마을') fail('village region');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.__world.mission() === 'lanterns', null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__world.night() > 0.5, null, { timeout: 90000 });
+    console.log('PASS hanok village and nightfall for the lantern mission');
+    if (process.env.E2E_SHOTS) {
+      await page.evaluate(() => window.__world.warpTo(3, 600));
+      await wait(2500);
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/village-night.png` });
+    }
+    await page.close();
+  }
+
+  // The eight chapters of the story journey, in order.
+  if (part('chapters')) {
+    const { sp, sw, at, toTarget, step, finished, startAt, actThrough } = await storyPage([]);
+    // 여는 장. 처음 이레: start by the fountain at night, seven E presses.
+    await startAt(0, -8, 'creation');
+    for (let d = 0; d < 7; d++) {
+      await sp.keyboard.press('KeyE');
+      await sw(250);
+    }
+    await finished('creation');
+    if (process.env.E2E_SHOTS) {
+      await at(0, -16);
+      await sw(2500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-creation.png` });
+    }
+    console.log('PASS opening chapter: seven days by the fountain');
+
+    // 1. 노아: seven pairs follow the walker to the ark, then the rainbow.
+    await startAt(18, 384, 'noah');
+    for (let i = 0; i < 25 && (await sp.evaluate(() => window.__world.story()?.step === 0)); i++) {
+      await toTarget();
+      await sw(300);
+    }
+    await step('noah', 1);
+    if (process.env.E2E_SHOTS) {
+      await at(-100, 430);
+      await sw(1500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rain.png` });
+    }
     await toTarget();
-    const state = () => sp.evaluate(() => JSON.stringify([window.__world.story(), window.__world.storyTarget()]));
-    const before = await state();
-    for (let i = 0; i < 6; i++) {
+    await sp.keyboard.press('KeyE');
+    await finished('noah');
+    if (process.env.E2E_SHOTS) {
+      await at(-60, 425);
+      await sw(3500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-noah-rainbow.png` });
+    }
+    console.log('PASS chapter 1: seven pairs board the ark, rainbow');
+
+    // 2. 홍해: start, raise the staff, the path appears, walk across.
+    await startAt(72, 394, 'sea');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('sea', 1);
+    await at(72, 490);
+    await sw(2600);
+    const mid = await sp.evaluate(() => ({ r: window.__world.region(), p: window.__world.player() }));
+    if (mid.r !== '바닷길' || mid.p.y < -0.3) fail(`sea path not walkable ${JSON.stringify(mid)}`);
+    if (process.env.E2E_SHOTS) await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sea.png` });
+    await toTarget();
+    await finished('sea');
+    console.log('PASS chapter 2: the sea parts and the walker crosses');
+
+    // 3. 가나: water from the pond into six jars, then the steward tastes it.
+    await startAt(-52, 645, 'cana');
+    await actThrough('cana');
+    if (process.env.E2E_SHOTS) {
+      await at(-66, 646);
+      await sw(1500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-cana.png` });
+    }
+    console.log('PASS chapter 3: six jars filled, the wedding feast');
+
+    // 2. 오병이어: share at five mats, then gather the baskets with the kid.
+    await startAt(-6, 584, 'bread');
+    for (let i = 0; i < 5; i++) {
+      await toTarget();
+      await sp.keyboard.press('KeyE');
+      await sw(150);
+    }
+    await step('bread', 1);
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await finished('bread');
+    if (process.env.E2E_SHOTS) {
+      await at(-4, 572);
+      await sw(1500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-bread.png` });
+    }
+    console.log('PASS chapter 4: five mats shared, twelve baskets');
+
+    // 5. 사마리아인: at dusk, bandage the traveller on the bridge, the donkey carries him to the inn.
+    await startAt(-8, 386, 'samaritan');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('samaritan', 1);
+    await sp.keyboard.press('KeyE');
+    await step('samaritan', 2);
+    if (process.env.E2E_SHOTS) {
+      await at(0, 470);
+      await sw(1800);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-samaritan.png` });
+    }
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await finished('samaritan');
+    console.log('PASS chapter 5: the traveller is taken to the inn');
+
+    // 3. 잃은 양: night falls, find the hidden sheep, carry it to the fold.
+    await startAt(-7, 744, 'sheep');
+    if (await sp.evaluate(() => window.__world.storyTarget()) === null) {
+      /* hidden on purpose: the walker follows the bleating */
+    }
+    await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
+    await at(62, 784);
+    await step('sheep', 1);
+    if (process.env.E2E_SHOTS) {
+      await sw(1500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sheep.png` });
+    }
+    await toTarget();
+    await finished('sheep');
+    console.log('PASS chapter 6: the lost sheep is found at night');
+
+    // 4. 돌아온 아들: the father runs out over the bridge, then the feast in the yard.
+    await startAt(-3, 300, 'home');
+    await toTarget();
+    await step('home', 1);
+    await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
+    await toTarget();
+    await finished('home');
+    if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('journey count');
+    if (process.env.E2E_SHOTS) {
+      await at(0, 578);
+      await sw(2500);
+      await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-feast.png` });
+    }
+    console.log('PASS chapter 7: the father runs to meet him, feast in the yard');
+    await sp.close();
+  }
+
+  // Extra stories: open in any order, counted apart from the eight.
+  if (part('extras-1')) {
+    const { sp, sw, at, toTarget, step, finished, startAt, actThrough, shot, here } = await storyPage(EIGHT);
+    // 삭개오: blocked by the crowd, up the tree, down again, coins back to four neighbours.
+    await startAt(15, 578, 'zacchaeus');
+    await toTarget();
+    await step('zacchaeus', 1);
+    await shot('extra-crowd');
+    await toTarget();
+    const low = (await here()).p.y;
+    for (let i = 0; i < 6 && (await sp.evaluate(() => window.__world.story()?.step === 1)); i++) {
+      await sp.keyboard.press('KeyE');
+      await sw(500);
+    }
+    await step('zacchaeus', 2);
+    await sp.waitForFunction((y) => window.__world.player().y > y + 4, low, { timeout: 30000 });
+    await shot('extra-tree', 5000);
+    await sp.keyboard.press('KeyE');
+    await step('zacchaeus', 3);
+    if ((await here()).p.y > low + 1) fail('did not come down from the tree');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('zacchaeus', 4);
+    await shot('extra-gate');
+    await actThrough('zacchaeus');
+    await shot('extra-repaid', 800);
+    console.log('PASS extra story: up the zelkova tree and coins paid back fourfold');
+
+    // 물 위를 걷다: stopping midway brings the walker ashore; looking away sinks; the light calms the sea.
+    await startAt(-116, 668, 'water');
+    await sp.waitForFunction(() => window.__world.night() > 0.8, null, { timeout: 90000 });
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('water', 1);
+    if ((await here()).r !== '물 위') fail('not out on the water');
+    await sp.click('#run-stop');
+    await sp.waitForFunction(() => window.__world.region() === '한옥 마을', null, { timeout: 30000 });
+    await startAt(-116, 668, 'water');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('water', 1);
+    await shot('extra-water', 1200);
+    await at(-205, 668);
+    await sp.evaluate(() => window.__world.lookAt(-100, 668));
+    await sp.waitForFunction(() => window.__world.sunk() > 0.4, null, { timeout: 60000 });
+    await shot('extra-sinking', 0);
+    await sp.waitForFunction(() => window.__world.sunk() < 0.1 && window.__world.player().x > -175, null, { timeout: 60000 });
+    await sp.evaluate(() => window.__world.lookAt(-240, 668));
+    const wx = (await here()).p.x;
+    await sp.keyboard.down('KeyW');
+    await sp.waitForFunction((x) => window.__world.player().x < x - 6, wx, { timeout: 60000 });
+    await sp.keyboard.up('KeyW');
+    await toTarget();
+    await step('water', 2);
+    await shot('extra-calm', 2500);
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await finished('water');
+    if ((await here()).r !== '한옥 마을') fail('not back ashore');
+    console.log('PASS extra story: on the water toward the light, caught when sinking, back ashore');
+
+    // 요나: ship, storm, the belly with three lamps, ashore and into the city.
+    await startAt(150, 668, 'jonah');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('jonah', 1);
+    if ((await here()).r !== '배 위') fail('not on the ship');
+    await shot('extra-storm', 6000);
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('jonah', 2);
+    if ((await here()).r !== '물고기 뱃속') fail('not inside the fish');
+    await shot('extra-belly-dark');
+    for (let i = 0; i < 8 && (await sp.evaluate(() => window.__world.story()?.step === 2)); i++) {
+      await toTarget();
+      await sp.keyboard.press('KeyE');
+      await sw(250);
+    }
+    await step('jonah', 3);
+    await at(406, 668);
+    await sp.evaluate(() => window.__world.lookAt(440, 668));
+    await shot('extra-belly');
+    await toTarget();
+    await sp.keyboard.press('KeyE');
+    await step('jonah', 4);
+    if ((await here()).r !== '한옥 마을') fail('not back on land');
+    await toTarget();
+    await finished('jonah');
+    await shot('extra-city');
+    console.log('PASS extra story: the great fish, three lamps and the city');
+    await sp.close();
+  }
+
+  // Three more, on top of the ones before.
+  if (part('extras-2')) {
+    const { sp, sw, at, toTarget, step, finished, startAt, shot, press } = await storyPage([...EIGHT, 'zacchaeus', 'water', 'jonah']);
+    // 씨 뿌리는 사람: four soils, a wrong pick that costs nothing, the good soil, three sheaves.
+    await startAt(-48, 718, 'sower');
+    for (const [x, z] of [[-60, 727], [-36, 727], [-60, 744], [-36, 744]]) {
+      await at(x, z);
       await press();
-      if ((await state()) !== before) return i + 1;
     }
-    return fail('the stone never fitted');
-  };
-  await startAt(-86, 605, 'nehemiah');
-  await toTarget();
-  await press();
-  await step('nehemiah', 1);
-  let stoneTurns = (await fillGap()) + (await fillGap());
-  await step('nehemiah', 2);
-  for (let i = 0; i < 2; i++) {
+    await step('sower', 1);
+    await at(-36, 727);
+    await press();
+    if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the rocky ground was taken for the good soil');
+    if (!(await sp.textContent('#toast'))?.includes('흙이 얕아요')) fail('nothing said about the rocky ground');
+    await at(-60, 744);
+    await press();
+    await step('sower', 2);
+    for (let i = 0; i < 3; i++) {
+      await toTarget();
+      await press();
+    }
+    await finished('sower');
+    await shot('extra-sower');
+    console.log('PASS extra story: only the good soil bears a harvest');
+
+    // 바벨탑: a brick let go too early falls off, six at the right moment, then find who understands.
+    await startAt(-128, 412, 'babel');
+    await toTarget();
+    const crane = (good) =>
+      sp.waitForFunction(
+        (g) => {
+          const w = window.__world;
+          if (document.getElementById('btn-act').hidden || (g ? !w.crane().good : Math.abs(w.crane().off) < 3)) return false;
+          w.act();
+          return true;
+        },
+        good,
+        { polling: 'raf', timeout: 60000 },
+      );
+    const words = () => sp.evaluate(() => [...document.querySelectorAll('.lm-label.say')].map((e) => e.textContent));
+    await crane(false);
+    if ((await sp.textContent('#run-p')) !== '벽돌이 초록빛일 때 놓아요 (0/6층)') fail('a missed brick was counted');
+    const clear = await words();
+    for (let i = 0; i < 6; i++) {
+      await crane(true);
+      if (i === 3) {
+        await sw(1200);
+        const now = await words();
+        if (!clear[0] || now[0] === clear[0]) fail(`the words did not change: ${clear} / ${now}`);
+        await shot('extra-babel', 200);
+      }
+    }
+    await step('babel', 1);
+    await at(-150, 422);
+    await press();
+    if ((await sp.evaluate(() => window.__world.story()?.step)) !== 1) fail('the wrong group ended the story');
+    await at(-165, 411);
+    await press();
+    await finished('babel');
+    console.log('PASS extra story: the tower, words falling apart, one neighbour who understands');
+
+    // 요셉의 창고: too little is stored, then three sacks a year, then three handed out, then the brothers.
+    await startAt(120, 403, 'joseph');
+    const ring = async (n) => {
+      await at(115, 394);
+      while ((await sp.evaluate(() => window.__world.sacks())) !== n) await press();
+      await at(125, 394);
+      await press();
+    };
+    // The years pass in front of the storehouse; the hint asks again when they are over.
+    const asks = (text) => sp.waitForFunction((t) => document.getElementById('run-p')?.textContent.startsWith(t), text, { timeout: 60000 });
+    await ring(1);
+    await asks('🌾 풍년');
+    await asks('거둔 10자루');
+    if ((await sp.evaluate(() => window.__world.story()?.step)) !== 0) fail('one sack a year was enough');
+    await ring(3);
+    await step('joseph', 1);
+    await asks('거둔 3자루');
+    await ring(3);
+    await step('joseph', 2);
+    for (let i = 0; i < 3; i++) {
+      await toTarget();
+      await press();
+    }
+    await finished('joseph');
+    await shot('extra-joseph');
+    if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('6/10')) fail('extra story count');
+    console.log('PASS extra story: seven good years kept, seven lean ones shared');
+    await sp.close();
+  }
+
+  // The rest of the extra stories.
+  if (part('extras-3')) {
+    const { sp, sw, at, toTarget, step, finished, startAt, shot, press } = await storyPage([...EIGHT, 'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph']);
+    // 별을 따라서: three shepherds, three gates, then no map at all: hold W toward the star.
+    await startAt(-32, 754, 'star');
+    for (let i = 0; i < 6; i++) {
+      await toTarget();
+      await press();
+    }
+    await step('star', 2);
+    await sp.waitForFunction(() => document.getElementById('map-n').hidden, null, { timeout: 30000 });
+    await sp.keyboard.press('KeyM');
+    if (await sp.isVisible('#bigmap')) fail('the big map opened while following the star');
+    // Standing still shows the light path, but only after 20 seconds.
+    if (await sp.evaluate(() => window.__world.starlight())) fail('the light path came at once');
+    await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 60000 });
+    await shot('extra-star-path');
+    // The last stretch on foot: a slow machine draws one or two frames a second and walks as slowly.
+    await at(109, 626);
+    await sp.evaluate(() => window.__world.lookAt(116, 612));
+    await sp.focus('#world');
+    await sp.keyboard.down('KeyW');
+    await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
+    await sp.keyboard.up('KeyW');
     await toTarget();
     await press();
-  }
-  await step('nehemiah', 3);
-  await shot('extra-nehemiah-watch');
-  stoneTurns += (await fillGap()) + (await fillGap());
-  if (stoneTurns < 6) fail(`stones fitted without turning: ${stoneTurns}`);
-  await step('nehemiah', 4);
-  for (let i = 0; i < 2; i++) {
+    await step('star', 4);
+    if (await sp.evaluate(() => document.getElementById('map-n').hidden)) fail('the map did not come back');
     await toTarget();
     await press();
-  }
-  await finished('nehemiah');
-  await shot('extra-nehemiah', 4000);
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('9/10')) fail('extra story count');
-  console.log('PASS extra story: a wall rebuilt one gap at a time');
+    await step('star', 5);
+    await shot('extra-caravan', 3000);
+    for (let i = 0; i < 3; i++) {
+      await toTarget();
+      await press();
+    }
+    await finished('star');
+    await shot('extra-star', 4000);
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('7/10')) fail('extra story count');
+    console.log('PASS extra story: following the star without a map, gifts at the stable');
 
-  // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
-  await startAt(-14, 652, 'david');
-  await toTarget();
-  await press();
-  await step('david', 1);
-  await toTarget();
-  await press();
-  await sp.waitForSelector('#harp:not([hidden])', { timeout: 30000 });
-  const nextString = async () => {
-    await sp.waitForFunction(() => window.__world.harp() !== null, null, { timeout: 60000 });
-    return sp.evaluate(() => window.__world.harp());
-  };
-  for (let i = 0; i < 2; i++) {
-    await sp.keyboard.press(`Digit${(((await nextString()) + 1) % 4) + 1}`);
-    await sw(300);
-  }
-  await nextString();
-  await sp.waitForSelector('.harp-strings .help', { timeout: 30000 });
-  for (let i = 0; i < 12; i++) {
-    await sp.click(`#harp [data-string="${await nextString()}"]`);
-    await sw(120);
-  }
-  await step('david', 2);
-  if (await sp.isVisible('#harp')) fail('the harp panel stayed open after the last song');
-  await shot('extra-david-bright');
-  await press();
-  await finished('david');
-  await shot('extra-david', 3000);
-  if (!(await sp.textContent('#side-list .story-more'))?.includes('10/10')) fail('extra story count');
-  console.log('PASS extra story: three songs for the king');
-  await sp.close();
+    // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
+    await startAt(163, -104, 'elijah');
+    await toTarget();
+    await press();
+    await step('elijah', 1);
+    await toTarget();
+    await step('elijah', 2);
+    await toTarget();
+    await sp.waitForFunction(() => window.__world.listening()?.phase === 2, null, { timeout: 120000 });
+    await shot('extra-elijah-fire', 1500);
+    await sp.waitForFunction(() => window.__world.story()?.step === 3, null, { timeout: 120000 });
+    await toTarget();
+    await press();
+    await finished('elijah');
+    await shot('extra-elijah');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('8/10')) fail('extra story count');
+    console.log('PASS extra story: a small voice after wind, quake and fire');
 
-  const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  watch(phone);
-  await phone.goto(BASE, { waitUntil: 'load' });
-  await phone.waitForFunction(() => window.__world, null, { timeout: 60000 });
-  await phone.click('#enter');
-  if (!(await phone.isVisible('#joy'))) fail('touch joystick is not shown on a phone');
-  await phone.evaluate(() => window.__world.warpTo(-5, 31));
-  await rest(phone, 0);
-  await phone.waitForSelector('#btn-act:not([hidden])', { timeout: 30000 });
-  await phone.tap('#btn-act');
-  await phone.waitForFunction(() => window.__world.riding(), null, { timeout: 30000 });
-  if (process.env.E2E_SHOTS) {
-    await phone.waitForTimeout(1500);
-    await phone.screenshot({ path: `${process.env.E2E_SHOTS}/phone-ride.png` });
-  }
-  const width = await phone.evaluate(() => document.documentElement.scrollWidth);
-  if (width > 390) fail(`horizontal overflow ${width}`);
-  console.log('PASS mobile joystick, ride button and no overflow');
-  await phone.close();
+    // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
+    const fillGap = async () => {
+      await toTarget();
+      const state = () => sp.evaluate(() => JSON.stringify([window.__world.story(), window.__world.storyTarget()]));
+      const before = await state();
+      for (let i = 0; i < 6; i++) {
+        await press();
+        if ((await state()) !== before) return i + 1;
+      }
+      return fail('the stone never fitted');
+    };
+    await startAt(-86, 605, 'nehemiah');
+    await toTarget();
+    await press();
+    await step('nehemiah', 1);
+    let stoneTurns = (await fillGap()) + (await fillGap());
+    await step('nehemiah', 2);
+    for (let i = 0; i < 2; i++) {
+      await toTarget();
+      await press();
+    }
+    await step('nehemiah', 3);
+    await shot('extra-nehemiah-watch');
+    stoneTurns += (await fillGap()) + (await fillGap());
+    if (stoneTurns < 6) fail(`stones fitted without turning: ${stoneTurns}`);
+    await step('nehemiah', 4);
+    for (let i = 0; i < 2; i++) {
+      await toTarget();
+      await press();
+    }
+    await finished('nehemiah');
+    await shot('extra-nehemiah', 4000);
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('9/10')) fail('extra story count');
+    console.log('PASS extra story: a wall rebuilt one gap at a time');
 
-  // English: a browser without Korean gets an English world, down to the last label. The photo is
-  // made and saved here, and the button goes back to Korean.
-  const en = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 }, acceptDownloads: true });
-  watch(en);
-  await en.goto(BASE);
-  await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
-  const hangul = () =>
-    en.evaluate(() => {
-      const found = [];
-      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, #btn-lang')) found.push(walk.currentNode.nodeValue);
-      for (const el of document.querySelectorAll('[aria-label]:not(#btn-lang), [title], [alt]')) found.push(el.getAttribute('aria-label') ?? '', el.getAttribute('title') ?? '', el.getAttribute('alt') ?? '');
-      return found.filter((t) => /[가-힣]/.test(t));
+    // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
+    await startAt(-14, 652, 'david');
+    await toTarget();
+    await press();
+    await step('david', 1);
+    await toTarget();
+    await press();
+    await sp.waitForSelector('#harp:not([hidden])', { timeout: 30000 });
+    const nextString = async () => {
+      await sp.waitForFunction(() => window.__world.harp() !== null, null, { timeout: 60000 });
+      return sp.evaluate(() => window.__world.harp());
+    };
+    for (let i = 0; i < 2; i++) {
+      await sp.keyboard.press(`Digit${(((await nextString()) + 1) % 4) + 1}`);
+      await sw(300);
+    }
+    await nextString();
+    await sp.waitForSelector('.harp-strings .help', { timeout: 30000 });
+    for (let i = 0; i < 12; i++) {
+      await sp.click(`#harp [data-string="${await nextString()}"]`);
+      await sw(120);
+    }
+    await step('david', 2);
+    if (await sp.isVisible('#harp')) fail('the harp panel stayed open after the last song');
+    await shot('extra-david-bright');
+    await press();
+    await finished('david');
+    await shot('extra-david', 3000);
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('10/10')) fail('extra story count');
+    console.log('PASS extra story: three songs for the king');
+    await sp.close();
+  }
+
+  // Phone, English and the story of the blank map.
+  if (part('pages')) {
+    const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    watch(phone);
+    await phone.goto(BASE, { waitUntil: 'load' });
+    await phone.waitForFunction(() => window.__world, null, { timeout: 60000 });
+    await phone.click('#enter');
+    if (!(await phone.isVisible('#joy'))) fail('touch joystick is not shown on a phone');
+    await phone.evaluate(() => window.__world.warpTo(-5, 31));
+    await rest(phone, 0);
+    await phone.waitForSelector('#btn-act:not([hidden])', { timeout: 30000 });
+    await phone.tap('#btn-act');
+    await phone.waitForFunction(() => window.__world.riding(), null, { timeout: 30000 });
+    if (process.env.E2E_SHOTS) {
+      await phone.waitForTimeout(1500);
+      await phone.screenshot({ path: `${process.env.E2E_SHOTS}/phone-ride.png` });
+    }
+    const width = await phone.evaluate(() => document.documentElement.scrollWidth);
+    if (width > 390) fail(`horizontal overflow ${width}`);
+    console.log('PASS mobile joystick, ride button and no overflow');
+    await phone.close();
+
+    // English: a browser without Korean gets an English world, down to the last label. The photo is
+    // made and saved here, and the button goes back to Korean.
+    const en = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+    watch(en);
+    await en.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+    const hangul = () =>
+      en.evaluate(() => {
+        const found = [];
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, #btn-lang')) found.push(walk.currentNode.nodeValue);
+        for (const el of document.querySelectorAll('[aria-label]:not(#btn-lang), [title], [alt]')) found.push(el.getAttribute('aria-label') ?? '', el.getAttribute('title') ?? '', el.getAttribute('alt') ?? '');
+        return found.filter((t) => /[가-힣]/.test(t));
+      });
+    const english = async (where) => {
+      const left = await hangul();
+      if (left.length) fail(`Korean left ${where}: ${left.join(' | ')}`);
+    };
+    if ((await en.getAttribute('html', 'lang')) !== 'en' || (await en.textContent('#intro h1')) !== 'Portfolio World') fail('no English first screen');
+    await english('on the first screen');
+    await en.click('[data-mode="story"]');
+    await en.click('#enter');
+    await rest(en, 800);
+    await english('in the story list');
+    await en.evaluate(() => window.__world.warp('qa'));
+    await en.waitForSelector('#card [data-try]');
+    await english('on a card');
+    await en.click('#card [data-try]');
+    await en.waitForSelector('#room[open]');
+    await english('in a try');
+    await en.keyboard.press('Escape');
+    await en.waitForFunction(() => window.__world.trial() === null && document.activeElement.id === 'world', null, { timeout: 30_000 });
+    await en.keyboard.press('KeyP');
+    await en.waitForSelector('#photo-room[open]', { timeout: 30_000 });
+    await english('on the postcard');
+    const [file] = await Promise.all([en.waitForEvent('download'), en.click('#photo-room [download]')]);
+    if (!/^portfolio-world-\d{8}-\d{4}\.png$/.test(file.suggestedFilename())) fail(`photo name ${file.suggestedFilename()}`);
+    const size = await en.evaluate(() => [document.querySelector('.photo').naturalWidth, document.querySelector('.photo').naturalHeight].join('x'));
+    if (size !== '1688x1194') fail(`photo size ${size}`);
+    if (process.env.E2E_SHOTS) await en.screenshot({ path: `${process.env.E2E_SHOTS}/photo.png` });
+    await en.keyboard.press('Escape');
+    await en.waitForFunction(() => !document.getElementById('photo-room').open && document.activeElement.id === 'world');
+    await en.click('#btn-lang');
+    await en.waitForFunction(() => document.documentElement.lang === 'ko');
+    await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+    if ((await en.textContent('#intro h1')) !== '포트폴리오 월드') fail('the button did not bring Korean back');
+    await en.close();
+    console.log('OK: English world, postcard saved, back to Korean');
+
+    // 빈 지도를 채워라: the story through the five buildings. Two of them were solved on an earlier
+    // visit (their layer is there for the taking); the tile factory and the lookout are played here.
+    const jp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    watch(jp);
+    await jp.addInitScript(() => {
+      if (!localStorage.getItem('duduri97-world-trials')) localStorage.setItem('duduri97-world-trials', '["qa","sql","twin"]');
     });
-  const english = async (where) => {
-    const left = await hangul();
-    if (left.length) fail(`Korean left ${where}: ${left.join(' | ')}`);
-  };
-  if ((await en.getAttribute('html', 'lang')) !== 'en' || (await en.textContent('#intro h1')) !== 'Portfolio World') fail('no English first screen');
-  await english('on the first screen');
-  await en.click('[data-mode="story"]');
-  await en.click('#enter');
-  await rest(en, 800);
-  await english('in the story list');
-  await en.evaluate(() => window.__world.warp('qa'));
-  await en.waitForSelector('#card [data-try]');
-  await english('on a card');
-  await en.click('#card [data-try]');
-  await en.waitForSelector('#room[open]');
-  await english('in a try');
-  await en.keyboard.press('Escape');
-  await en.waitForFunction(() => window.__world.trial() === null && document.activeElement.id === 'world', null, { timeout: 30_000 });
-  await en.keyboard.press('KeyP');
-  await en.waitForSelector('#photo-room[open]', { timeout: 30_000 });
-  await english('on the postcard');
-  const [file] = await Promise.all([en.waitForEvent('download'), en.click('#photo-room [download]')]);
-  if (!/^portfolio-world-\d{8}-\d{4}\.png$/.test(file.suggestedFilename())) fail(`photo name ${file.suggestedFilename()}`);
-  const size = await en.evaluate(() => [document.querySelector('.photo').naturalWidth, document.querySelector('.photo').naturalHeight].join('x'));
-  if (size !== '1688x1194') fail(`photo size ${size}`);
-  if (process.env.E2E_SHOTS) await en.screenshot({ path: `${process.env.E2E_SHOTS}/photo.png` });
-  await en.keyboard.press('Escape');
-  await en.waitForFunction(() => !document.getElementById('photo-room').open && document.activeElement.id === 'world');
-  await en.click('#btn-lang');
-  await en.waitForFunction(() => document.documentElement.lang === 'ko');
-  await en.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
-  if ((await en.textContent('#intro h1')) !== '포트폴리오 월드') fail('the button did not bring Korean back');
-  await en.close();
-  console.log('OK: English world, postcard saved, back to Korean');
-
-  // 빈 지도를 채워라: the story through the five buildings. Two of them were solved on an earlier
-  // visit (their layer is there for the taking); the tile factory and the lookout are played here.
-  const jp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
-  watch(jp);
-  await jp.addInitScript(() => {
-    if (!localStorage.getItem('duduri97-world-trials')) localStorage.setItem('duduri97-world-trials', '["qa","sql","twin"]');
-  });
-  const jEnter = async () => {
-    await jp.goto(BASE);
-    await jp.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
-    await jp.click('#enter');
-  };
-  const jStep = (n) => jp.waitForFunction((k) => window.__world.journey() === k, n, { timeout: 60_000 });
-  const jNear = (key) => jp.waitForFunction((k) => window.__world.nearby() === k && !!document.querySelector('#card [data-try]'), key, { timeout: 60_000 });
-  const jAct = (i = 0) => jp.locator('#room .room-acts > *').nth(i).click();
-  await jEnter();
-  await jp.click('#journey-btn');
-  await jStep(0);
-  await jNear('map');
-  await jp.click('#card [data-try]');
-  await jStep(1);
-  for (const [i, key] of [[1, 'qa'], [2, 'sql']]) {
-    await jAct(); // straight to the next building
-    await jNear(key);
+    const jEnter = async () => {
+      await jp.goto(BASE, { waitUntil: 'domcontentloaded' });
+      await jp.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+      await jp.click('#enter');
+    };
+    const jStep = (n) => jp.waitForFunction((k) => window.__world.journey() === k, n, { timeout: 60_000 });
+    const jNear = (key) => jp.waitForFunction((k) => window.__world.nearby() === k && !!document.querySelector('#card [data-try]'), key, { timeout: 60_000 });
+    const jAct = (i = 0) => jp.locator('#room .room-acts > *').nth(i).click();
+    await jEnter();
+    await jp.click('#journey-btn');
+    await jStep(0);
+    await jNear('map');
     await jp.click('#card [data-try]');
-    await jAct(); // solved before: take the layer
-    await jStep(i + 1);
-  }
-  // Closed and opened again, it goes on from the same building.
-  await jEnter();
-  if ((await jp.textContent('#journey-go')) !== '이어서 4/6') fail('the story of the map lost its place');
-  await jp.click('#journey-btn');
-  await jStep(3);
-  await jNear('api');
-  await jp.click('#card [data-try]');
-  const order = jp.locator('#room .order');
-  await order.nth(0).click();
-  await order.nth(1).click();
-  await jAct();
-  if ((await order.nth(0).isDisabled()) || !(await jp.textContent('#room .oven-count')).includes('구운 횟수 0번')) fail('different tiles were baked together');
-  await order.nth(1).click();
-  for (const same of [[2, 4], [1, 5], [3]]) {
-    for (const i of same) await order.nth(i).click();
+    await jStep(1);
+    for (const [i, key] of [[1, 'qa'], [2, 'sql']]) {
+      await jAct(); // straight to the next building
+      await jNear(key);
+      await jp.click('#card [data-try]');
+      await jAct(); // solved before: take the layer
+      await jStep(i + 1);
+    }
+    // Closed and opened again, it goes on from the same building.
+    await jEnter();
+    if ((await jp.textContent('#journey-go')) !== '이어서 4/6') fail('the story of the map lost its place');
+    await jp.click('#journey-btn');
+    await jStep(3);
+    await jNear('api');
+    await jp.click('#card [data-try]');
+    const order = jp.locator('#room .order');
+    await order.nth(0).click();
+    await order.nth(1).click();
     await jAct();
+    if ((await order.nth(0).isDisabled()) || !(await jp.textContent('#room .oven-count')).includes('구운 횟수 0번')) fail('different tiles were baked together');
+    await order.nth(1).click();
+    for (const same of [[2, 4], [1, 5], [3]]) {
+      for (const i of same) await order.nth(i).click();
+      await jAct();
+    }
+    await jAct(); // 32 at once, one bake
+    await jAct();
+    await jp.locator('#room .index-card').nth(1).click();
+    await jAct();
+    await jStep(4);
+    await jAct();
+    await jNear('twin');
+    await jp.click('#card [data-try]');
+    await jAct();
+    await jStep(5);
+    await jAct();
+    await jNear('map');
+    await jp.click('#card [data-try]');
+    const own = jp.locator('#room .piece .b.own');
+    await own.first().focus();
+    await jp.keyboard.press('Enter');
+    if (!(await jp.textContent('#room .room-say')).includes('납작')) fail('a height was given away in 2D');
+    await jAct();
+    const floors = await own.evaluateAll((l) => l.map((g) => Number(g.getAttribute('aria-label').match(/(\d+)층/)[1])));
+    await own.nth(floors.indexOf(Math.max(...floors))).focus();
+    await jp.keyboard.press('Enter');
+    await jAct(); // back to 2D
+    await jAct(); // result
+    if ((await jp.evaluate(() => window.__world.trialsDone().length)) !== 5) fail('the two new tries are not remembered');
+    await jAct(); // the finished map
+    if ((await jp.locator('#room .deeds a').count()) !== 5) fail('the last page does not link all five projects');
+    await jAct();
+    await jp.waitForFunction(() => window.__world.journey() === null && window.__world.trial() === null);
+    if ((await jp.textContent('#journey-go')) !== '✓ 다시 하기') fail('the finished map is not remembered');
+    await jp.close();
+    console.log('PASS the blank map: resume, take a solved layer, bake tiles once, 2D to 3D, five links');
   }
-  await jAct(); // 32 at once, one bake
-  await jAct();
-  await jp.locator('#room .index-card').nth(1).click();
-  await jAct();
-  await jStep(4);
-  await jAct();
-  await jNear('twin');
-  await jp.click('#card [data-try]');
-  await jAct();
-  await jStep(5);
-  await jAct();
-  await jNear('map');
-  await jp.click('#card [data-try]');
-  const own = jp.locator('#room .piece .b.own');
-  await own.first().focus();
-  await jp.keyboard.press('Enter');
-  if (!(await jp.textContent('#room .room-say')).includes('납작')) fail('a height was given away in 2D');
-  await jAct();
-  const floors = await own.evaluateAll((l) => l.map((g) => Number(g.getAttribute('aria-label').match(/(\d+)층/)[1])));
-  await own.nth(floors.indexOf(Math.max(...floors))).focus();
-  await jp.keyboard.press('Enter');
-  await jAct(); // back to 2D
-  await jAct(); // result
-  if ((await jp.evaluate(() => window.__world.trialsDone().length)) !== 5) fail('the two new tries are not remembered');
-  await jAct(); // the finished map
-  if ((await jp.locator('#room .deeds a').count()) !== 5) fail('the last page does not link all five projects');
-  await jAct();
-  await jp.waitForFunction(() => window.__world.journey() === null && window.__world.trial() === null);
-  if ((await jp.textContent('#journey-go')) !== '✓ 다시 하기') fail('the finished map is not remembered');
-  await jp.close();
-  console.log('PASS the blank map: resume, take a solved layer, bake tiles once, 2D to 3D, five links');
+
+  // The night without lights.
+  if (part('outage')) {
+    // 불 꺼진 밤: five things to put right in the dark, each with a wrong answer first where there is one.
+    const op = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    watch(op);
+    const oEnter = async () => {
+      await op.goto(BASE, { waitUntil: 'domcontentloaded' });
+      await op.waitForSelector('#enter:not([disabled])', { timeout: 60_000 });
+      await op.click('#enter');
+    };
+    const oOpen = async (n, key) => {
+      await op.waitForFunction((k) => window.__world.outage() === k, n, { timeout: 60_000 });
+      await op.waitForFunction((k) => window.__world.nearby() === k && !!document.querySelector('#card [data-try]')?.textContent.includes('🚨'), key, { timeout: 60_000 });
+      await op.click('#card [data-try]');
+      await op.waitForSelector('#room[open]');
+    };
+    const oAct = (i = 0) => op.locator('#room .room-acts > button').nth(i).click();
+    const says = async (word) => {
+      if (!(await op.textContent('#room .room-say'))?.includes(word)) fail(`the room should say ${word}: ${await op.textContent('#room .room-say')}`);
+    };
+    const power = () => op.evaluate(() => window.__world.power());
+    await oEnter();
+    await op.click('#outage-btn');
+    await op.waitForFunction(() => window.__world.night() > 0.95 && Object.values(window.__world.power()).every((p) => p < 0.1), null, { timeout: 90_000 });
+    if (await op.isVisible('#outage-btn')) fail('a story can be started twice');
+    await oOpen(0, 'twin');
+    const machine = op.locator('#room .machine');
+    await machine.nth(8).click();
+    await says('되감아'); // the right one, but nobody can know yet
+    await op.fill('#room .minute input', '16');
+    await machine.nth(0).click();
+    await says('멀쩡');
+    await machine.nth(8).focus();
+    await op.keyboard.press('Enter');
+    await says('찾았어요');
+    await oAct();
+    if ((await op.locator('#room .town .on').count()) !== 1) fail('one neighbourhood should be lit');
+    await oAct();
+    // The lights come back before the story moves on.
+    await op.waitForFunction(() => window.__world.power().twin > 0.6, null, { timeout: 60_000 });
+    if ((await power()).sql > 0.1) fail('the library should still be dark');
+    await oOpen(1, 'api');
+    const answer = op.locator('#room .index-card');
+    await answer.nth(1).click();
+    await says('구멍');
+    await answer.nth(0).click();
+    await oAct();
+    await answer.nth(0).click();
+    await says('조금 전');
+    await oAct();
+    await answer.nth(0).click();
+    await says('25분');
+    await answer.nth(2).click();
+    await oAct();
+    // Closed and opened again: the same place, the same night.
+    await oEnter();
+    if ((await op.textContent('#outage-go')) !== '이어서 3/6') fail('the night lost its place');
+    await op.click('#outage-btn');
+    await oOpen(2, 'map');
+    await oAct();
+    const number = op.locator('#room .numbers button');
+    await number.nth(0).click();
+    await says('또');
+    await number.nth(1).click();
+    if ((await op.locator('#room .news .back').count()) !== 4) fail('four missed news should come');
+    await oAct();
+    await oAct();
+    await oOpen(3, 'qa');
+    await oAct(1); // two closed places: run
+    await oAct();
+    await oAct(1); // twelve of forty: no
+    await says('12곳');
+    await oAct(0);
+    await oAct();
+    await oAct(0); // an empty book: stop
+    await oAct();
+    await oAct();
+    await oOpen(4, 'sql');
+    await oAct(); // too much at once
+    await says('막혔어요');
+    for (let i = 0; i < 12 && (await op.locator('#room .bundle.big').count()); i++) await op.locator('#room .bundle.big').first().click();
+    if ((await op.locator('#room .bundle').count()) !== 7) fail('six cuts should make seven bundles');
+    await oAct();
+    await oAct();
+    await oAct();
+    await oOpen(5, 'twin');
+    if (Object.values(await power()).some((p) => p < 0.3)) fail('every light should be coming back');
+    await answer.nth(1).click();
+    const report = await op.textContent('#room .report');
+    if (!report.includes('46초 전') || !report.includes('한 달에 한 번')) fail(`the report misses what happened: ${report}`);
+    if ((await op.locator('#room .report a').count()) !== 5 || !report.includes('번 만에')) fail('the report should link five features and count the goes');
+    await oAct();
+    await op.waitForFunction(() => window.__world.outage() === null && window.__world.night() < 0.2, null, { timeout: 90_000 });
+    if ((await op.textContent('#outage-go')) !== '✓ 다시 하기') fail('the finished night is not remembered');
+    await op.close();
+    console.log('PASS the night without lights: wind back, hold on, resume, halt, split, report, morning');
+  }
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);
   if (strangers.size) fail(`requests outside the portfolio: ${[...strangers].slice(0, 3).join(' | ')}`);
   console.log('PASS no page errors, no outside requests');
-  console.log('ALL PASS');
+  console.log(only ? `ALL PASS (${only})` : 'ALL PASS');
 } finally {
   await browser.close();
 }
