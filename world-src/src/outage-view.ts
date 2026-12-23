@@ -6,7 +6,7 @@ import {
   WINDOW, countRows, fits, goDark, judgeSync, judgeTile, judgeTrace, litAt, machineSpots, replaySince, resumeFrom, shelfState, splitPiece, temperature, tooBig, type Fix,
   type FixKey, type OutageState, type Piece, type TileAnswer,
 } from './outage';
-import { el, type RoomAct, type RoomKit, type TrialRoom } from './trial-view';
+import { el, node, type RoomAct, type RoomKit, type TrialRoom } from './trial-view';
 
 export interface OutageHooks {
   started(fix: FixKey): void;
@@ -16,13 +16,6 @@ export interface OutageHooks {
 }
 const placeOf = (key: LandmarkKey) => LANDMARKS.find((l) => l.key === key)!;
 const percent = (x: number) => Math.round(x * 100);
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '', parent?: HTMLElement): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  e.textContent = text;
-  parent?.append(e);
-  return e;
-}
 /** The five neighbourhoods, dark or lit. */
 function lights(step: number): HTMLElement {
   const lit = litAt(step);

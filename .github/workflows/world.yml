@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tour, chapters, extras-1, extras-2, extras-3, spring, pages, outage]
+        part: [tour, chapters, extras-1, extras-2, extras-3, spring, pages, outage, depot]
     runs-on: ubuntu-latest
     defaults:
       run:

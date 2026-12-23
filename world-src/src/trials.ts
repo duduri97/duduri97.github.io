@@ -32,8 +32,8 @@ export const TRIALS: Trial[] = [
     real: tr('실제 데모에서는 관을 고르면 잠글 밸브와 단수되는 건물을 바로 계산해 보여줘요. 상수·가스·전력 세 가지 망이 있어요.'),
   },
   {
-    key: 'api', emoji: '🔥', place: tr('타일 공장'), title: tr('타일 굽기'), brief: tr('주문이 밀렸어요. 같은 타일은 묶어서 한 번만 구워 보세요.'), stamp: '32\n→ 1',
-    real: tr('실제 저장소의 부하 시험 값이에요. 같은 그림 타일 요청 32건이 동시에 와도 한 번만 그렸고, 벡터 타일은 512×512 PNG보다 응답 크기가 96.5% 작았어요(로컬 서버에서 측정).'),
+    key: 'api', emoji: '🔥', place: tr('타일 공장'), title: tr('타일 굽기'), brief: tr('주문이 밀렸어요. 같은 타일은 묶어서 한 번만 구워 보세요.'), stamp: '24\n→ 1',
+    real: tr('실제 저장소에서 확인한 값이에요. 같은 그림 타일 요청 24건이 동시에 와도 한 번만 그렸고(테스트로 횟수 확인), 벡터 타일은 512×512 PNG보다 응답 크기가 96.5% 작았어요(로컬 서버에서 측정).'),
   },
   {
     key: 'map', emoji: '🏗️', place: tr('언덕 위 전망대'), title: tr('가장 높은 건물 찾기'), brief: tr('지도를 2D와 3D로 바꿔 가며 가장 높은 건물을 찾아 보세요.'), stamp: '2D\n↔ 3D',
@@ -222,9 +222,9 @@ export const TILES: TileKind[] = [
 ];
 /** Orders on the rail (indices into TILES): six people, three different tiles. */
 export const ORDERS = [0, 1, 0, 2, 0, 1];
-/** From the load test (docs/LOAD_TEST_REPORT.md): 32 requests at once for one tile not in the cache. */
-export const RUSH = 32;
-/** Average answer sizes there, in bytes: a 512×512 PNG and the vector tile (MVT). */
+/** As in the repository's test (WmsCacheAndStreamingIntegrationTest): 24 requests at once for one tile not in the cache. */
+export const RUSH = 24;
+/** Average answer sizes in the load test (docs/LOAD_TEST_REPORT.md), in bytes: a 512×512 PNG and the vector tile (MVT). */
 export const PNG_BYTES = 26776;
 export const MVT_BYTES = 935;
 export const TIMES_LIGHTER = Math.round(PNG_BYTES / MVT_BYTES);

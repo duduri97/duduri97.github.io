@@ -6,7 +6,7 @@ import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { coastRadius } from './sampleData';
-import { BRIDGE, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, mainHeightAt, type Island, type Landmark } from './island';
+import { BRIDGE, DEPOT, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, mainHeightAt, type Island, type Landmark } from './island';
 
 export const GROUND_HALF = 540;
 const ACCENT = '#4f46e5';
@@ -107,14 +107,14 @@ function paintGround(island: Island, size: number, cx = 0, cz = 0, half = GROUND
   for (const [w, col] of [[5.2, '#ddd7cc'], [4, PAVE]] as const) {
     g.strokeStyle = col;
     g.lineWidth = px * w;
-    for (const end of [...LANDMARKS.map((l) => l.door), [BRIDGE.x, BRIDGE.z0 + 2] as const]) {
+    for (const end of [...LANDMARKS.map((l) => l.door), DEPOT.door, [BRIDGE.x, BRIDGE.z0 + 2] as const]) {
       g.beginPath();
       g.moveTo(tx(0), tz(0));
       g.lineTo(tx(end[0]), tz(end[1]));
       g.stroke();
     }
   }
-  for (const l of LANDMARKS) {
+  for (const l of [...LANDMARKS, DEPOT]) {
     g.fillStyle = '#ddd7cc';
     g.fillRect(tx(l.x - l.hx - 3.6), tz(l.z - l.hz - 3.6), (l.hx + 3.6) * 2 * px, (l.hz + 3.6) * 2 * px);
     g.fillStyle = PAVE;

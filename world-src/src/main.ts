@@ -2,7 +2,7 @@ import { LANG, T, saveLang, tr, translatePage } from './lang';
 import * as THREE from 'three';
 import './styles.css';
 import {
-  BRIDGE, HANOK, LANDMARKS, PLAZA_RADIUS, POND, SCALE, SPAWN, buildIsland, hanokCoast, heightAt, insideHanok, nearbyLandmark,
+  BRIDGE, DEPOT, HANOK, LANDMARKS, PLAZA_RADIUS, POND, SCALE, SPAWN, buildIsland, hanokCoast, heightAt, insideHanok, nearbyLandmark,
   regionAt, routeTo, type Landmark, type LandmarkKey, type Region,
 } from './island';
 import { coastRadius } from './sampleData';
@@ -47,6 +47,9 @@ import { againScreen, endScreen, layerPart, noticeScreen, type JourneyTravel } f
 import { OUTAGE_STOPS, litAt, newOutage, outageDone, readOutage } from './outage';
 import { planScreen, playFix, reportScreen, type OutageHooks } from './outage-view';
 import { cityLights } from './outage-lights';
+import { DELIVERIES, bikesHome, readDelivery } from './delivery';
+import { playDelivery, type DeliveryHooks } from './delivery-view';
+import { depot } from './depot';
 import { createPhotoRoom, photoSize } from './photo';
 
 type Mode = 'tour' | 'story';
@@ -102,6 +105,8 @@ declare global {
       journey(): number | null;
       /** The night without lights: the stop to do next, and the neighbourhoods that have power (0..1). */
       outage(): number | null;
+      /** The delivery depot: how many of its troubles are solved. */
+      delivered(): number;
       power(): Record<LandmarkKey, number>;
       /** Thirty-second tries: the one open now, and the ones solved. */
       trial(): TrialKey | null;
@@ -174,6 +179,8 @@ function start(): void {
   scene.add(lamps);
   const windows = cityLights(island.buildings, lowPower ? 0.3 : 0.5);
   scene.add(windows);
+  const depotV = depot();
+  scene.add(depotV);
   const walkable = [ground, vview.ground, vview.group.getObjectByName('bridge-deck')!];
   const tourColliders = new BoxIndex(worldColliders(island, village));
   const storyColliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
@@ -223,6 +230,9 @@ function start(): void {
   let journey = readJourney(load<unknown>(JOURNEY_KEY, null));
   const OUTAGE_KEY = 'duduri97-world-outage';
   let outage = readOutage(load<unknown>(OUTAGE_KEY, null));
+  /** The delivery depot: how many of its two troubles are solved. */
+  const DELIVERY_KEY = 'duduri97-world-delivery';
+  let delivered = readDelivery(load<unknown>(DELIVERY_KEY, 0));
   let tale: TaleKey | null = null;
   let celebrated = visited.size >= LANDMARKS.length;
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
@@ -530,6 +540,11 @@ function start(): void {
     return el;
   });
 
+  const depotLabel = document.createElement('div');
+  depotLabel.className = 'lm-label';
+  depotLabel.textContent = tr('🛵 배달 본부');
+  $('labels').appendChild(depotLabel);
+
   function renderQuest(): void {
     $('quest-count').textContent = `${visited.size}/${LANDMARKS.length}`;
     $('quest-list').innerHTML = LANDMARKS.map(
@@ -541,6 +556,8 @@ function start(): void {
       $(`${id}-btn`).hidden = mode === 'story' || !!tale || !!mission;
       $(`${id}-go`).textContent = s.step > 0 ? T`이어서 ${s.step + 1}/${stops.length}` : s.finished ? tr('✓ 다시 하기') : tr('시작 →');
     }
+    $('depot-btn').hidden = mode === 'story' || !!tale || !!mission;
+    $('depot-go').textContent = delivered >= DELIVERIES.length ? tr('✓ 다시 하기') : delivered ? T`이어서 ${delivered + 1}/${DELIVERIES.length}` : tr('시작 →');
     $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
     if (mode === 'story') {
       $('side-title').textContent = tr('📖 이야기 여정');
@@ -732,6 +749,14 @@ function start(): void {
     closed: () => {
       if (tale === 'atlas' && journey.step >= STOPS.length) closeJourney();
       if (tale === 'outage' && outage.step >= OUTAGE_STOPS.length) closeOutage();
+      if (justDelivered && delivered >= DELIVERIES.length) {
+        // A few steps back, where the garage and the scooters on the road are both in view.
+        player = createPlayer(...DEPOT_VIEW);
+        yaw = yawToward(DEPOT_VIEW, [DEPOT.x, DEPOT.z]);
+        first = true;
+        toast(tr('🛵 배달이 다시 시작됐어요! 길에서 스쿠터를 찾아보세요.'), 4000);
+      }
+      justDelivered = false;
       if (current) showCard(current);
       canvas.focus();
       // The number of tries is kept, so people who had solved the first three hear it again at five.
@@ -741,13 +766,16 @@ function start(): void {
       }
     },
   });
-  /** The world stands still while a try is open: no walking, no clock, no drawing. */
-  function openTrial(key: string): void {
-    if (!isTrial(key) || room.busy) return;
+  function standStill(): void {
     keys.clear();
     joy.x = joy.y = 0;
     target = null;
     route = [];
+  }
+  /** The world stands still while a try is open: no walking, no clock, no drawing. */
+  function openTrial(key: string): void {
+    if (!isTrial(key) || room.busy) return;
+    standStill();
     if (taleStop()?.key !== key) return room.open(key);
     if (tale === 'outage') return openOutage();
     if (journey.step === 0) {
@@ -771,6 +799,44 @@ function start(): void {
       ]),
     );
   }
+
+  /* ------------------------------------------ the delivery depot */
+  const DEPOT_VIEW: [number, number] = [7, -14];
+  const atDepot = () => Math.hypot(player.x - DEPOT.door[0], player.z - DEPOT.door[1]) < 5;
+  /** Solved now, so the way out of the room looks at the scooters on the road. */
+  let justDelivered = false;
+  const deliveryHooks: DeliveryHooks = {
+    solved: (i) => {
+      delivered = Math.max(delivered, i + 1);
+      justDelivered = true;
+      save(DELIVERY_KEY, delivered);
+      renderQuest();
+      return i + 1 < DELIVERIES.length ? [{ label: tr('다음 배달 →'), run: () => playDelivery(room, i + 1, reduceMotion, deliveryHooks) }] : [{ label: tr('🛵 섬에서 배달 보기'), run: () => room.close() }];
+    },
+    project: () => track('world_project_opened', 'api'),
+  };
+  function openDepot(): void {
+    if (room.busy) return;
+    standStill();
+    playDelivery(room, delivered % DELIVERIES.length, reduceMotion, deliveryHooks);
+  }
+  /** From the panel or a link: to the garage first, so its empty bays are seen, then the room. */
+  function visitDepot(): void {
+    if (tale || mission || story || mode !== 'tour' || room.busy) return;
+    endGuide(false);
+    if (talking) closeTalk();
+    if (riding !== null) dismount();
+    $('quest').classList.remove('open');
+    player = createPlayer(...DEPOT.door);
+    player.heading = Math.PI;
+    yaw = 0;
+    standStill();
+    canvas.focus();
+    window.setTimeout(() => {
+      if (atDepot()) openDepot();
+    }, 1100);
+  }
+  $('depot-btn').addEventListener('click', visitDepot);
 
   /* ------------------------------------------ the blank map, five buildings */
   let afterSolved = false;
@@ -1075,6 +1141,7 @@ function start(): void {
         if (taleStop()?.key === key) return { label: taleLabel(), run: () => openTrial(key) };
         return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
+      if (!mission && !story && !tale && mode === 'tour' && atDepot()) return { label: tr('🛵 배달 본부'), run: openDepot };
       const s = nearestScooter(scooters, player.x, player.z);
       if (s) return { label: tr('🛴 타기'), run: () => mount(s) };
       return null;
@@ -2475,6 +2542,7 @@ function start(): void {
     }
     if (story?.key === 'home' && fatherMode !== 'wait') badge(clampRim(toMini(...father), 14), '#78716c', '🏠', 10);
     for (const l of LANDMARKS) badge(clampRim(toMini(l.x, l.z), 20), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no));
+    if (mode === 'tour' && Math.hypot(DEPOT.x - player.x, DEPOT.z - player.z) < MINI_R) badge(clampRim(toMini(DEPOT.x, DEPOT.z), 18), '#0d9488', '🛵', 13);
     // North marker on the rim.
     const nPos = clampRim(toMini(player.x, player.z - MINI_R * 3), 13);
     const nEl = $('map-n');
@@ -2534,6 +2602,7 @@ function start(): void {
     if (mode === 'tour') for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
     else for (const k of openChapters(storyDone)) dot(toBig(...chapterDef(k).start), '#7c3aed', chapterDef(k).emoji, 15);
     for (const l of LANDMARKS) dot(toBig(l.x, l.z), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no), 15);
+    if (mode === 'tour') dot(toBig(DEPOT.x, DEPOT.z), '#0d9488', '🛵', 13);
     const [px, pz] = toBig(player.x, player.z);
     bctx.beginPath();
     bctx.arc(px, pz, 8, 0, Math.PI * 2);
@@ -2562,6 +2631,8 @@ function start(): void {
       const [x, z] = toBig(l.x, l.z);
       if (Math.hypot(cx - x, cz - z) < 22) return goTo(l.key);
     }
+    const [dx, dz] = toBig(DEPOT.x, DEPOT.z);
+    if (mode === 'tour' && Math.hypot(cx - dx, cz - dz) < 16) return walkToPoint(DEPOT.door[0], DEPOT.door[1], tr('🛵 배달 본부'));
     if (mode === 'story') {
       for (const k of openChapters(storyDone)) {
         const c = chapterDef(k);
@@ -2944,6 +3015,8 @@ function start(): void {
 
     sun.position.set(player.x + 60, player.y + 110, player.z + 40);
     sun.target.position.set(player.x, player.y, player.z);
+    const out = delivered >= DELIVERIES.length && !reduceMotion;
+    depotV.update(t, bikesHome(delivered, out), out);
     if (!reduceMotion) {
       for (const a of world.animated) a.update(t, dt);
       for (const a of vview.animated) a.update(t, dt);
@@ -2993,6 +3066,9 @@ function start(): void {
       el.style.display = p ? '' : 'none';
       if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
     });
+    const dp = atCrane() ? null : project(DEPOT.x, heightAt(DEPOT.x, DEPOT.z) + 8, DEPOT.z, 200);
+    depotLabel.style.display = dp ? '' : 'none';
+    if (dp) depotLabel.style.transform = `translate(${dp[0]}px, ${dp[1]}px) translate(-50%, -100%)`;
     NPCS.forEach((n, i) => {
       const close = Math.hypot(player.x - n.x, player.z - n.z) < 16 && !(tale && i === ROBOT);
       const p = close ? project(n.x, heightAt(n.x, n.z) + 3, n.z, 60) : null;
@@ -3061,6 +3137,7 @@ function start(): void {
     harp: () => harp.next(),
     journey: () => (tale === 'atlas' ? journey.step : null),
     outage: () => (tale === 'outage' ? outage.step : null),
+    delivered: () => delivered,
     power: () => Object.fromEntries(LANDMARKS.map((l) => [l.key, windows.power(l.key)])) as Record<LandmarkKey, number>,
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
@@ -3095,4 +3172,10 @@ function start(): void {
     } else if (!startLm) banner('region', 'WELCOME', tr('프로젝트 캠퍼스'), tr('스쿠터를 타고 섬을 둘러보세요 🛴'));
   });
   if (startLm) enter.click();
+  // A link from the portfolio's front page straight to the depot.
+  if (new URLSearchParams(location.search).get('play') === 'delivery') {
+    setMode('tour');
+    enter.click();
+    visitDepot();
+  }
 }

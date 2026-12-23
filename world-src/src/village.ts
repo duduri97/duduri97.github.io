@@ -5,7 +5,7 @@
  */
 import { tr } from './lang';
 import { mulberry32 } from './sampleData';
-import { BACK_HILL, BRIDGE, HANOK, LANDMARKS, hanokHeightAt, insideHanok, pondInside, type Box, type Island, type Tree } from './island';
+import { BACK_HILL, BRIDGE, DEPOT, HANOK, LANDMARKS, hanokHeightAt, insideHanok, pondInside, type Box, type Island, type Tree } from './island';
 
 export interface House extends Box {
   /** +1: the door (and the yard wall's gap) faces south (+z); -1: north. */
@@ -200,7 +200,7 @@ export function npcInReach(x: number, z: number): Npc | null {
 export function worldColliders(island: Island, village: Village, withNpcs = true): Box[] {
   const trunks = island.trees.map((t) => ({ x: t.x, z: t.z, hx: 0.3 * t.scale, hz: 0.3 * t.scale }));
   const people = withNpcs ? NPCS.map((n) => ({ x: n.x, z: n.z, hx: 0.55, hz: 0.55 })) : [];
-  return [...island.buildings, ...LANDMARKS, ...trunks, ...village.colliders, ...people];
+  return [...island.buildings, ...LANDMARKS, DEPOT, ...trunks, ...village.colliders, ...people];
 }
 
 /**

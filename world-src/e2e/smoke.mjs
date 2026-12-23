@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 // One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
-const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage'];
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage', 'depot'];
 const only = process.argv[2];
 if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
 const part = (name) => !only || only === name;
@@ -1063,6 +1063,47 @@ try {
     if ((await op.textContent('#outage-go')) !== '✓ 다시 하기') fail('the finished night is not remembered');
     await op.close();
     console.log('PASS the night without lights: wind back, hold on, resume, halt, split, report, morning');
+  }
+
+  // The delivery depot, opened by the link on the portfolio's front page.
+  if (part('depot')) {
+    const dp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    watch(dp);
+    await dp.goto(`${BASE}?play=delivery`, { waitUntil: 'domcontentloaded' });
+    await dp.waitForSelector('#room[open]', { timeout: 60_000 });
+    const act = () => dp.locator('#room .room-acts > button').first().click();
+    const card = (i) => dp.locator('#room .index-card').nth(i).click();
+    const says = (word) => dp.waitForFunction((w) => document.querySelector('#room .room-say')?.textContent.includes(w), word, { timeout: 30_000 });
+    for (let i = 0; i < 5; i++) await act();
+    await says('33번째');
+    if (!(await dp.textContent('#room .fleet-count')).includes('배달 32건 · 실패 8건')) fail('32 orders should be delivered and 8 fail');
+    await card(0);
+    await says('65번째');
+    await card(1);
+    await says('똑같이');
+    await card(2);
+    await says('32대가 그대로');
+    await act();
+    if ((await dp.locator('#room .room-acts a').count()) !== 2) fail('the first trouble should link the post and the code');
+    await act(); // the next delivery
+    await act(); // opens the depot
+    await says('29명');
+    await card(0);
+    await says('여전히 느려요');
+    await card(2);
+    await says('아무도 안 기다려요');
+    await act();
+    if ((await dp.locator('#room .facts dd').allTextContents()).join() !== '0.9초,0.18초,0.005초') fail('the measured numbers are not shown');
+    await act();
+    await dp.waitForFunction(() => window.__world.delivered() === 2 && !document.querySelector('#room[open]'));
+    if ((await dp.textContent('#depot-go')) !== '✓ 다시 하기') fail('the solved depot is not remembered');
+    // Again on foot: E at the garage.
+    await dp.evaluate(() => window.__world.warpTo(0, -25));
+    await rest(dp, 300);
+    await dp.keyboard.press('KeyE');
+    await dp.waitForSelector('#room[open]');
+    await dp.close();
+    console.log('PASS the delivery depot: from the link, both troubles, the measured numbers, again with E');
   }
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);

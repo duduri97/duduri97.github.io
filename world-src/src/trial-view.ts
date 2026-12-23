@@ -65,6 +65,15 @@ export function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs, p
   return e;
 }
 
+/** An HTML element with a class and plain text. */
+export function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '', parent?: HTMLElement): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.textContent = text;
+  parent?.append(e);
+  return e;
+}
+
 export function createTrialRoom(dialog: HTMLDialogElement, piece: Piece, calm: boolean, hooks: TrialHooks): TrialRoom {
   let current: Trial | null = null;
   dialog.innerHTML = `

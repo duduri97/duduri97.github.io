@@ -75,6 +75,9 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .journey-btn.night:hover, .journey-btn.night:focus-visible { border-color: #4f46e5; }
 .journey-btn.night small { color: #4338ca; }
 .journey-btn.night em { color: #4338ca; }
+.journey-btn.depot { border-color: #5eead4; background: #f0fdfa; color: #134e4a; }
+.journey-btn.depot:hover, .journey-btn.depot:focus-visible { border-color: #0d9488; }
+.journey-btn.depot small, .journey-btn.depot em { color: #0f766e; }
 .quest-list button:hover, .quest-list button:focus-visible { background: var(--d-surface-2); outline: none; }
 .quest-list .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--d-line); font-size: 11px; font-weight: 700; color: var(--d-muted); flex: none; }
 .quest-list .done .n { background: var(--d-ok); border-color: var(--d-ok); color: #fff; }
@@ -252,7 +255,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .prompt { bottom: 176px; }
   .talk { bottom: 158px; }
   .hud-run { top: 108px; font-size: 13px; white-space: nowrap; }
-  .hud-quest:has(.journey-btn:not([hidden])) ~ .hud-run.guide { top: 158px; }
+  .hud-quest:has(.journey-btn:not([hidden])) ~ .hud-run.guide { top: 190px; }
   /* Story: the title, time and stop button on one line, the hint below, so nothing runs off the screen. */
   .hud-run.story { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; width: calc(100% - 20px); border-radius: 16px; }
   .hud-run.story[hidden] { display: none; }
@@ -527,6 +530,14 @@ html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animati
 .facts div { padding: 8px 10px; border-radius: 12px; background: var(--d-surface-2); }
 .facts dt { font-size: 12px; color: var(--d-muted); }
 .facts dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fleet-count { margin: 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fleet { display: grid; grid-template-columns: repeat(16, 1fr); gap: 5px; padding: 12px; border-radius: 14px; background: #f0fdfa; }
+.fleet span { display: grid; place-items: center; height: 38px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px #99f6e4; font-size: 20px; }
+.fleet.day { grid-template-columns: repeat(10, 1fr); }
+.fleet .gone { background: none; box-shadow: inset 0 0 0 1.5px #cbd5e1; opacity: 0.6; }
+.fleet .big { background: #ffe4e6; box-shadow: inset 0 0 0 1.5px #fb7185; }
+.fleet .small { background: #dcfce7; box-shadow: inset 0 0 0 1.5px #4ade80; }
+.waiting { min-height: 56px; padding: 6px 10px; border-radius: 12px; background: var(--d-surface-2); font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
 .rule { margin: 0; font-size: 13px; line-height: 1.55; color: var(--d-ink-2); word-break: keep-all; }
 .strip { display: flex; gap: 2px; height: 22px; }
 .strip span { flex-basis: 0; min-width: 5px; border-radius: 4px; background: #6ee7b7; }
@@ -557,6 +568,8 @@ html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animati
   .floor .dot circle { r: 24px; }
   .floor .dot text { font-size: 24px; translate: 0 2px; }
   .floor .mark { stroke-width: 6; }
+  .fleet { grid-template-columns: repeat(8, 1fr); padding: 8px; }
+  .fleet span { height: 32px; font-size: 17px; }
   .cards { grid-template-columns: 1fr; }
   .orders { grid-template-columns: repeat(3, 1fr); }
   .crowd { grid-template-columns: repeat(8, 1fr); }

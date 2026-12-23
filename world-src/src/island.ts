@@ -271,6 +271,9 @@ export const LANDMARKS: Landmark[] = [
   },
 ];
 
+/** The delivery depot: a garage north of the plaza, its open front to the south. */
+export const DEPOT = { x: 0, z: -34, hx: 8, hz: 4.5, door: [0, -25] as [number, number] };
+
 export const SPAWN: [number, number] = [0, 26];
 export const PLAZA_RADIUS = 16;
 const PATH_CLEAR = 4.5;
@@ -424,8 +427,8 @@ export function buildIsland(seed = 20261218): Island {
   }
   // Keep the promenade to the bridge clear (filtered afterwards so the seeded layout is unchanged).
   const promenade = (x: number, z: number, pad: number) => Math.abs(x - BRIDGE.x) < 7 + pad && z > 40 && z < BRIDGE.z0 + 6;
-  // One tree would stand right in front of the small house of the Emmaus story.
-  const yard = (x: number, z: number) => Math.hypot(x + 32, z - 387) < 6;
+  // One tree would stand right in front of the small house of the Emmaus story, a few around the depot.
+  const yard = (x: number, z: number) => Math.hypot(x + 32, z - 387) < 6 || (Math.abs(x - DEPOT.x) < DEPOT.hx + 4 && z > DEPOT.z - DEPOT.hz - 3 && z < DEPOT.door[1] + 4);
   return {
     buildings: buildings.filter((b) => !promenade(b.x, b.z, b.hx + 1)),
     trees: trees.filter((t) => !promenade(t.x, t.z, 1) && !yard(t.x, t.z)),
