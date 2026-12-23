@@ -266,15 +266,15 @@
           <article class="card wide">
             <a class="thumb flow" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer" aria-label="공간 OpenAPI 저장소 열기">
               <span class="flow-lane"><i>API 요청</i><b>키 확인</b><b>호출량 제한</b><b>주변 검색<br />좌표 변환</b></span>
-              <span class="flow-lane"><i>지도 이미지 요청</i><b>저장된 타일 확인</b><b class="hot">같은 요청 합치기<br /><em>24 → 1</em></b><b>타일 그리기</b></span>
+              <span class="flow-lane"><i>지도 타일 요청</i><b>축척 확인</b><b class="hot">넓은 화면은 요약 표<br /><em>515 → 2.7ms</em></b><b>PostGIS가<br />타일 만들기</b></span>
             </a>
             <div class="body">
               <h3>공간 OpenAPI</h3>
-              <p>공간분석과 지도 타일을 내주는 API예요. 같은 지도 이미지를 동시에 24번 불러도 한 번만 그립니다.</p>
-              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>WMS·MVT</li><li>AES-256-GCM</li></ul>
+              <p>공간분석과 지도 타일을 내주는 API예요. 점 100만 건을 담은 넓은 화면 타일을 515ms에서 2.7ms로 줄였어요.</p>
+              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>PostGIS</li><li>벡터 타일</li></ul>
               <div class="card-links">
                 <a href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">코드 보기 →</a>
-                <a class="sub" href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/LOAD_TEST_REPORT.md" target="_blank" rel="noreferrer">부하 시험 보고서</a>
+                <a class="sub" href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/POSTGIS_TILE_BENCHMARK.md" target="_blank" rel="noreferrer">측정 결과</a>
               </div>
             </div>
           </article>
