@@ -1,6 +1,7 @@
-/** The dialogs of the delivery depot: two short troubles, each ending with a number that was measured. */
+/** The dialogs of the delivery depot: four short troubles, each ending with what was measured or tested. */
 import {
-  BIG_LIGHT, BIG_SLOW, CALLS, DELIVERIES, EXAMPLE, FLEET, MORE_SCOOTERS, POOL_REPORT, POST, ROUND, SCOOTERS, morning, sendOrders, type DeliveryKey, type Garage,
+  BIG_LIGHT, BIG_SLOW, CALLS, DAY_LIMIT, DAY_ORDERS, DELIVERIES, DEPOTS, EXAMPLE, FLEET, LIMIT_REPORT, MORE_SCOOTERS, ORDER_STEP, OUTBOX_CODE, POOL_REPORT, POST, ROUND,
+  SCOOTERS, carryNewest, morning, newDay, retryWait, sendOrders, takeOrders, type Day, type DeliveryKey, type Garage, type Note,
 } from './delivery';
 import { T, tr } from './lang';
 import { node, type RoomAct, type RoomKit, type TrialRoom } from './trial-view';
@@ -18,6 +19,8 @@ interface Ending {
   facts?: [string, string][];
 }
 const TICK_MS = 90;
+/** One way to the library. */
+const TRIP_MS = 650;
 
 const ENDINGS: Record<DeliveryKey, () => Ending> = {
   leak: () => ({
@@ -33,12 +36,25 @@ const ENDINGS: Record<DeliveryKey, () => Ending> = {
     facts: [[tr('연결 10개'), tr('0.9초')], [tr('연결 30개로 늘림'), tr('0.18초')], [tr('10개, 조회를 고침'), tr('0.005초')]],
     links: [[tr('측정 기록 ↗'), POOL_REPORT]],
   }),
+  two: () => ({
+    title: tr('장부가 하나니 약속도 하나!'),
+    stamp: tr('400건\n→ 200'),
+    real: tr('📏 서버 두 대를 켜고 하루 200건까지인 키로 600건을 보내 쟀어요. 서버마다 따로 세면 400건이 통과했고, PostgreSQL 한 줄에 함께 세니 정확히 200건이었어요.'),
+    facts: [[tr('약속한 한도'), tr('200건')], [tr('따로 셀 때'), tr('400건')], [tr('함께 셀 때'), tr('200건')]],
+    links: [[tr('측정 기록 ↗'), LIMIT_REPORT]],
+  }),
+  away: () => ({
+    title: tr('적어 두니 소식이 사라지지 않아요!'),
+    stamp: tr('붙잡힌\n연결 0'),
+    real: tr('🧪 테스트로 확인한 일이에요. 받는 서버가 꺼진 채 지도를 두 번 내보내도 배포는 끝나고, 서버가 살아나면 저절로 최신 소식만 다시 보내요. 기다리는 동안 붙잡힌 DB 연결은 0개예요.'),
+    links: [[tr('코드 보기 ↗'), OUTBOX_CODE]],
+  }),
 };
 
 /** Opens trouble `i` in the room. */
 export function playDelivery(room: TrialRoom, i: number, calm: boolean, hooks: DeliveryHooks): void {
   const key = DELIVERIES[i];
-  const title = { leak: tr('스쿠터가 안 돌아와요'), block: tr('큰 짐이 모두를 막아요') }[key];
+  const title = { leak: tr('스쿠터가 안 돌아와요'), block: tr('큰 짐이 모두를 막아요'), two: tr('본부가 두 곳이에요'), away: tr('받는 집이 비었어요') }[key];
   room.play({ emoji: '🛵', label: T`배달 본부 ${i + 1}/${DELIVERIES.length}`, title }, (kit) => {
     const finish = () => {
       const e = ENDINGS[key]();
@@ -65,7 +81,7 @@ export function playDelivery(room: TrialRoom, i: number, calm: boolean, hooks: D
       }
       next[0]?.focus();
     };
-    ({ leak, block })[key](kit, calm, finish);
+    ({ leak, block, two, away })[key](kit, calm, finish);
   });
 }
 
@@ -201,4 +217,146 @@ function block(kit: RoomKit, calm: boolean, finish: () => void): void {
       ]);
     });
   });
+}
+
+/* ------------------------------------------------ 3. two depots, one promise */
+function two(kit: RoomKit, _calm: boolean, finish: () => void): void {
+  kit.clear(T`손님 한 명은 하루 ${DAY_LIMIT}건까지예요. 그런데 본부가 두 곳이 됐어요. 손님이 두 곳을 번갈아 가면 어떻게 될까요?`);
+  const count = node('p', 'fleet-count', '', kit.stage);
+  const desk = node('div', 'ledgers', '', kit.stage);
+  desk.setAttribute('aria-hidden', 'true');
+  let day: Day = newDay(DEPOTS);
+  const draw = () => {
+    desk.replaceChildren();
+    day.ledgers.forEach((n, i) => {
+      const book = node('div', 'ledger', '', desk);
+      node('b', '', day.ledgers.length > 1 ? T`🏠 ${i + 1}호점 장부` : tr('📒 함께 쓰는 장부'), book);
+      const page = node('div', 'marks', '', book);
+      for (let k = 0; k < DAY_LIMIT; k++) node('span', k < n ? 'on' : '', k < n ? '🗺️' : '', page);
+    });
+    const sent = day.ledgers.reduce((a, b) => a + b, 0);
+    count.textContent = T`하루 약속 ${DAY_LIMIT}건 · 배달 ${sent}건 · 거절 ${day.refused}건`;
+    count.classList.toggle('over', sent > DAY_LIMIT);
+  };
+  draw();
+  kit.say('');
+  const send = kit.button(T`📦 주문 ${ORDER_STEP}건 보내기`, () => {
+    day = takeOrders(day, ORDER_STEP);
+    draw();
+    if (day.asked < DAY_LIMIT) return kit.say(tr('두 곳이 나눠서 배달했어요. 아직은 괜찮아요.'));
+    if (day.asked === DAY_LIMIT) return kit.say(T`벌써 ${DAY_LIMIT}건을 다 채웠어요. 그런데 장부는 둘 다 반만 찼네요?`);
+    if (day.asked < DAY_ORDERS) return kit.say(tr('두 본부 모두 “우리 장부엔 자리가 남았는데요?” 하고 계속 보내요!'), 'bad');
+    send.remove();
+    kit.say(T`약속은 ${DAY_LIMIT}건인데 ${DAY_ORDERS}건이 나갔어요! 어떻게 고칠까요?`, 'bad');
+    cards(kit, tr('고치는 방법 고르기'), [
+      { title: tr('✂️ 한도를 반씩 나누기'), note: T`한 곳에 ${DAY_LIMIT / DEPOTS}건씩`, run: (wrong) => wrong(T`한 곳만 다니는 손님은 ${DAY_LIMIT / DEPOTS}건에서 막혀요. 본부가 늘 때마다 다시 나눠야 하고요.`) },
+      { title: tr('🌙 저녁에 장부 맞추기'), note: tr('하루 끝에 더해 봐요'), run: (wrong) => wrong(tr('저녁에 알아도 늦었어요. 이미 나간 배달은 되돌릴 수 없어요.')) },
+      {
+        title: tr('📒 장부 하나를 같이 쓰기'),
+        note: tr('적고 나서 보내요'),
+        run: (_, right) => {
+          right();
+          day = takeOrders(newDay(1), DAY_ORDERS);
+          draw();
+          kit.say(T`${DAY_ORDERS}건을 주문해도 ${DAY_LIMIT}건만 나가요. 어느 본부로 가도 같은 장부를 봐요!`, 'ok');
+          kit.button(tr('결과 보기'), finish).focus();
+        },
+      },
+    ]);
+  });
+}
+
+/* ------------------------------------------------ 4. nobody opens the door */
+function away(kit: RoomKit, calm: boolean, finish: () => void): void {
+  kit.clear(tr('새 지도가 나오면 도서관에 알려야 해요. 소식을 받아야 도서관이 옛 지도를 치워요. 소식을 보내 보세요.'));
+  const count = node('p', 'fleet-count', '', kit.stage);
+  const road = node('div', 'trip', '', kit.stage);
+  road.setAttribute('aria-hidden', 'true');
+  node('span', 'end', '🏠', road);
+  const bike = node('span', 'bike', '🛵', node('div', 'way', '', road));
+  const door = node('span', 'end', '', road);
+  const list = node('div', 'notes', '', kit.stage);
+  let edition = 1;
+  let shown = 1;
+  let notes: Note[] = [];
+  let open = false;
+  const draw = () => {
+    door.textContent = open ? '📚' : '🔒';
+    count.textContent = T`본부 지도 ${edition}판 · 도서관 지도 ${shown}판`;
+    list.replaceChildren();
+    for (const n of notes) {
+      const text = { waiting: T`⏳ ${n.edition}판 소식`, sent: T`✅ ${n.edition}판 전함`, skipped: T`⏭️ ${n.edition}판 건너뜀` }[n.state];
+      node('span', n.state, text, list);
+    }
+  };
+  /** There, a look at the door, and back. */
+  const ride = (atDoor: () => void, home: () => void) => {
+    const at = (x: string) => (bike.style.left = x);
+    if (calm) {
+      atDoor();
+      return home();
+    }
+    at('100%');
+    setTimeout(() => {
+      if (!road.isConnected) return;
+      atDoor();
+      at('0%');
+      setTimeout(() => road.isConnected && home(), TRIP_MS);
+    }, TRIP_MS);
+  };
+  draw();
+  kit.say('');
+  const choose = () => {
+    kit.say(T`도서관은 아직도 ${shown}판을 보여 줘요. 소식을 어떻게 할까요?`, 'bad');
+    cards(kit, tr('고치는 방법 고르기'), [
+      { title: tr('🚪 문 앞에서 기다리기'), note: tr('열릴 때까지 서 있어요'), run: (wrong) => wrong(tr('그동안 스쿠터 한 대가 묶여요. 첫 판에서 본 그 일이 또 생겨요!')) },
+      { title: tr('🤷 그냥 돌아오기'), note: tr('할 만큼 했어요'), run: (wrong) => wrong(T`문이 열려도 아무도 안 와요. 도서관은 계속 ${shown}판을 보여 줘요.`) },
+      {
+        title: tr('📮 보낼 목록에 적기'),
+        note: tr('적어 두고 나중에 다시 가요'),
+        run: (_, right) => {
+          right();
+          notes = [2, 3].map((e) => ({ edition: e, state: 'waiting' as const, tries: 1 }));
+          draw();
+          retry();
+        },
+      },
+    ]);
+  };
+  /** Goes again by itself: shut, shut, open. */
+  const retry = () => {
+    const tries = notes.at(-1)!.tries;
+    kit.say(T`목록에 적어 뒀으니 잊지 않아요. ${retryWait(tries)}초 뒤에 다시 가 봐요.`);
+    ride(
+      () => {
+        open = tries === 3;
+        notes = carryNewest(notes, open);
+        if (open) shown = edition;
+        draw();
+      },
+      () => {
+        if (!open) return retry();
+        kit.say(tr('문이 열렸어요! 최신 3판 소식만 전하고, 쓸모없어진 2판은 건너뛰었어요.'), 'ok');
+        kit.button(tr('결과 보기'), finish).focus();
+      },
+    );
+  };
+  const news = () => {
+    const b = kit.button(T`📢 ${edition + 1}판 소식 보내기`, () => {
+      edition++;
+      b.remove();
+      kit.say('');
+      draw();
+      ride(
+        () => kit.say(tr('똑똑… 문이 잠겨 있어요.')),
+        () => {
+          if (edition === 3) return choose();
+          kit.say(tr('아무도 없어서 그냥 돌아왔어요. 그 사이 새 지도가 또 나왔어요!'));
+          news().focus();
+        },
+      );
+    });
+    return b;
+  };
+  news();
 }

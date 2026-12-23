@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BIG_LIGHT, BIG_PEOPLE, BIG_SLOW, CALLS, DEPOT_BAYS, FLEET, MORE_SCOOTERS, RIDERS, ROUND, SCOOTERS, bikesHome, morning, readDelivery, riderAt, sendOrders,
+  BIG_LIGHT, BIG_PEOPLE, BIG_SLOW, CALLS, DAY_LIMIT, DAY_ORDERS, DEPOTS, DEPOT_BAYS, FLEET, MORE_SCOOTERS, ORDER_STEP, RIDERS, ROUND, SCOOTERS, bikesHome, carryNewest,
+  morning, newDay, readDelivery, retryWait, riderAt, sendOrders, takeOrders, type Note,
 } from './delivery';
 import { DEPOT, LANDMARKS, buildIsland, pathDistance } from './island';
 import { BoxIndex, blocked } from './player';
@@ -40,6 +41,33 @@ describe('big loads in front of everybody', () => {
   });
 });
 
+describe('two depots, one promise', () => {
+  it('lets through twice the limit when each depot has its own ledger', () => {
+    let day = newDay(DEPOTS);
+    for (let i = 0; i < DAY_ORDERS / ORDER_STEP; i++) day = takeOrders(day, ORDER_STEP);
+    expect(day).toEqual({ ledgers: [DAY_LIMIT, DAY_LIMIT], asked: DAY_ORDERS, refused: 0 });
+    expect(takeOrders(day, 2).refused).toBe(2);
+  });
+  it('keeps the promise with one ledger for both', () => {
+    expect(takeOrders(newDay(1), DAY_ORDERS)).toEqual({ ledgers: [DAY_LIMIT], asked: DAY_ORDERS, refused: DAY_ORDERS - DAY_LIMIT });
+  });
+});
+
+describe('nobody opens the door', () => {
+  const notes: Note[] = [{ edition: 2, state: 'waiting', tries: 1 }, { edition: 3, state: 'waiting', tries: 1 }];
+  it('keeps both notes and tries only the newest while the door is shut', () => {
+    expect(carryNewest(notes, false)).toEqual([notes[0], { edition: 3, state: 'waiting', tries: 2 }]);
+  });
+  it('hands over the newest and skips the older, once', () => {
+    const done = carryNewest(notes, true);
+    expect(done.map((n) => n.state)).toEqual(['skipped', 'sent']);
+    expect(carryNewest(done, true)).toEqual(done);
+  });
+  it('waits 5 seconds longer after each failure, at most 5 minutes', () => {
+    expect([1, 2, 3, 60, 500].map(retryWait)).toEqual([5, 10, 15, 300, 300]);
+  });
+});
+
 describe('the garage on the island', () => {
   it('can be walked to, and nothing stands in front of it', () => {
     expect(blocked(...DEPOT.door, solid)).toBe(false);
@@ -70,7 +98,7 @@ describe('the garage on the island', () => {
     expect([bikesHome(0, false), bikesHome(1, false), bikesHome(2, true), bikesHome(2, false)]).toEqual([1, 10, 6, 10]);
   });
   it('reads back what the browser kept, and starts over from anything odd', () => {
-    expect([0, 1, 2].map(readDelivery)).toEqual([0, 1, 2]);
-    for (const v of [null, 3, -1, 1.5, '2', {}]) expect(readDelivery(v)).toBe(0);
+    expect([0, 1, 2, 4].map(readDelivery)).toEqual([0, 1, 2, 4]);
+    for (const v of [null, 5, -1, 1.5, '2', {}]) expect(readDelivery(v)).toBe(0);
   });
 });

@@ -47,7 +47,7 @@ import { againScreen, endScreen, layerPart, noticeScreen, type JourneyTravel } f
 import { OUTAGE_STOPS, litAt, newOutage, outageDone, readOutage } from './outage';
 import { planScreen, playFix, reportScreen, type OutageHooks } from './outage-view';
 import { cityLights } from './outage-lights';
-import { DELIVERIES, bikesHome, readDelivery } from './delivery';
+import { DELIVERIES, ROAD_OPEN, bikesHome, readDelivery } from './delivery';
 import { playDelivery, type DeliveryHooks } from './delivery-view';
 import { depot } from './depot';
 import { createPhotoRoom, photoSize } from './photo';
@@ -230,7 +230,7 @@ function start(): void {
   let journey = readJourney(load<unknown>(JOURNEY_KEY, null));
   const OUTAGE_KEY = 'duduri97-world-outage';
   let outage = readOutage(load<unknown>(OUTAGE_KEY, null));
-  /** The delivery depot: how many of its two troubles are solved. */
+  /** The delivery depot: how many of its troubles are solved. */
   const DELIVERY_KEY = 'duduri97-world-delivery';
   let delivered = readDelivery(load<unknown>(DELIVERY_KEY, 0));
   let tale: TaleKey | null = null;
@@ -749,7 +749,7 @@ function start(): void {
     closed: () => {
       if (tale === 'atlas' && journey.step >= STOPS.length) closeJourney();
       if (tale === 'outage' && outage.step >= OUTAGE_STOPS.length) closeOutage();
-      if (justDelivered && delivered >= DELIVERIES.length) {
+      if (justDelivered && delivered >= ROAD_OPEN) {
         // A few steps back, where the garage and the scooters on the road are both in view.
         player = createPlayer(...DEPOT_VIEW);
         yaw = yawToward(DEPOT_VIEW, [DEPOT.x, DEPOT.z]);
@@ -3015,7 +3015,7 @@ function start(): void {
 
     sun.position.set(player.x + 60, player.y + 110, player.z + 40);
     sun.target.position.set(player.x, player.y, player.z);
-    const out = delivered >= DELIVERIES.length && !reduceMotion;
+    const out = delivered >= ROAD_OPEN && !reduceMotion;
     depotV.update(t, bikesHome(delivered, out), out);
     if (!reduceMotion) {
       for (const a of world.animated) a.update(t, dt);

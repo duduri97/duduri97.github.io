@@ -1096,7 +1096,32 @@ try {
     await act();
     if ((await dp.locator('#room .facts dd').allTextContents()).join() !== '0.9초,0.18초,0.005초') fail('the measured numbers are not shown');
     await act();
-    await dp.waitForFunction(() => window.__world.delivered() === 2 && !document.querySelector('#room[open]'));
+    for (let i = 0; i < 4; i++) await act();
+    await says('20건이 나갔어요');
+    if (!(await dp.textContent('#room .fleet-count')).includes('배달 20건 · 거절 0건')) fail('two ledgers should let 20 through');
+    await card(0);
+    await says('5건에서 막혀요');
+    await card(1);
+    await says('늦었어요');
+    await card(2);
+    await says('10건만 나가요');
+    await act();
+    if ((await dp.locator('#room .facts dd').allTextContents()).join() !== '200건,400건,200건') fail('the measured limits are not shown');
+    await act(); // the last delivery
+    await act();
+    await dp.waitForSelector('#room .room-acts button:has-text("3판")');
+    await act();
+    await says('아직도 1판');
+    await card(0);
+    await says('첫 판에서 본');
+    await card(1);
+    await says('아무도 안 와요');
+    await card(2);
+    await says('건너뛰었어요');
+    if ((await dp.locator('#room .notes span').allTextContents()).join() !== '⏭️ 2판 건너뜀,✅ 3판 전함') fail('only the newest news should be told');
+    await act();
+    await act();
+    await dp.waitForFunction(() => window.__world.delivered() === 4 && !document.querySelector('#room[open]'));
     if ((await dp.textContent('#depot-go')) !== '✓ 다시 하기') fail('the solved depot is not remembered');
     // Again on foot: E at the garage.
     await dp.evaluate(() => window.__world.warpTo(0, -25));
@@ -1104,7 +1129,7 @@ try {
     await dp.keyboard.press('KeyE');
     await dp.waitForSelector('#room[open]');
     await dp.close();
-    console.log('PASS the delivery depot: from the link, both troubles, the measured numbers, again with E');
+    console.log('PASS the delivery depot: from the link, all four troubles, the measured numbers, again with E');
   }
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);

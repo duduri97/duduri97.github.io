@@ -1,18 +1,23 @@
 /**
- * "지도 배달 본부": a DB connection is a delivery scooter, the pool is the garage. Two troubles a
- * back end really gets, as rules without any drawing: scooters that never come back, and a few big
- * loads that keep every scooter busy. The numbers at the end of each were measured, see `real`.
+ * "지도 배달 본부": a DB connection is a delivery scooter, the pool is the garage. Four troubles a
+ * back end really gets, as rules without any drawing: scooters that never come back, a few big loads
+ * that keep every scooter busy, two depots that count apart, and a house where nobody opens.
+ * The numbers at the end of each were measured or tested, see `real`.
  */
 import { DEPOT, LANDMARKS } from './island';
 
-export type DeliveryKey = 'leak' | 'block';
-export const DELIVERIES: DeliveryKey[] = ['leak', 'block'];
+export type DeliveryKey = 'leak' | 'block' | 'two' | 'away';
+export const DELIVERIES: DeliveryKey[] = ['leak', 'block', 'two', 'away'];
+/** The scooters are on the road again once the first two are put right. */
+export const ROAD_OPEN = 2;
 
 export const POST = 'https://dudurian.tistory.com/205';
 export const EXAMPLE = 'https://github.com/duduri97/blog-examples/tree/main/205-gateway-304-leak';
 export const POOL_REPORT = 'https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/CONNECTION_POOL_BENCHMARK.md';
+export const LIMIT_REPORT = 'https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/TWO_SERVER_LIMITS.md';
+export const OUTBOX_CODE = 'https://github.com/duduri97/spatial-data-qa/blob/main/backend/src/main/java/io/github/duduri97/qa/GatewaySyncService.java';
 
-/** What the browser kept: how many of the two are solved. */
+/** What the browser kept: how many of the troubles are solved. */
 export function readDelivery(v: unknown): number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= DELIVERIES.length ? v : 0;
 }
@@ -65,6 +70,50 @@ export function morning(scooters: number, bigTicks: number): Frame[] {
     }
     const big = riding.filter((r) => r.big).length;
     return { big, small: riding.length - big, waiting: line.length, bigDone };
+  });
+}
+
+/* ------------------------------------------------ 3. two depots, one promise */
+/** One customer may order this many maps a day. */
+export const DAY_LIMIT = 10;
+export const DEPOTS = 2;
+export const DAY_ORDERS = 20;
+export const ORDER_STEP = 5;
+
+export interface Day {
+  /** Orders written in each ledger: one per depot, or one for all. */
+  ledgers: number[];
+  asked: number;
+  refused: number;
+}
+export const newDay = (ledgers: number): Day => ({ ledgers: Array<number>(ledgers).fill(0), asked: 0, refused: 0 });
+/** The customer goes to the depots in turn; each looks only into its own ledger. */
+export function takeOrders(day: Day, n: number): Day {
+  const ledgers = [...day.ledgers];
+  let { asked, refused } = day;
+  for (let i = 0; i < n; i++, asked++) {
+    const mine = (asked % DEPOTS) % ledgers.length;
+    if (ledgers[mine] < DAY_LIMIT) ledgers[mine]++;
+    else refused++;
+  }
+  return { ledgers, asked, refused };
+}
+
+/* ------------------------------------------------ 4. nobody opens the door */
+export interface Note {
+  edition: number;
+  state: 'waiting' | 'sent' | 'skipped';
+  tries: number;
+}
+/** Seconds to wait after so many failures: 5 more each time, at most 5 minutes. As in the real sender. */
+export const retryWait = (tries: number): number => Math.min(tries * 5, 300);
+/** Only the newest note is carried. Once it is handed over, the older ones are of no use. */
+export function carryNewest(notes: Note[], open: boolean): Note[] {
+  const newest = Math.max(...notes.map((n) => n.edition));
+  return notes.map((n) => {
+    if (n.state !== 'waiting') return n;
+    if (n.edition === newest) return { ...n, tries: n.tries + 1, state: open ? 'sent' : 'waiting' };
+    return open ? { ...n, state: 'skipped' } : n;
   });
 }
 

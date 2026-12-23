@@ -538,6 +538,24 @@ html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animati
 .fleet .big { background: #ffe4e6; box-shadow: inset 0 0 0 1.5px #fb7185; }
 .fleet .small { background: #dcfce7; box-shadow: inset 0 0 0 1.5px #4ade80; }
 .waiting { min-height: 56px; padding: 6px 10px; border-radius: 12px; background: var(--d-surface-2); font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.fleet-count.over { color: var(--d-bad); }
+/* Two depots: a ledger each, or one for both. */
+.ledgers { display: flex; gap: 10px; }
+.ledger { flex: 1; display: grid; gap: 8px; padding: 12px; border: 1px solid #e2d5b8; border-radius: 14px; background: #fffbeb; }
+.ledger b { font-size: 13px; }
+.marks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.marks span { display: grid; place-items: center; height: 38px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px #e2d5b8; font-size: 20px; }
+.marks .on { background: #fef3c7; box-shadow: inset 0 0 0 1.5px #f59e0b; }
+/* Nobody opens the door: the way to the library, and the notes to carry. */
+.trip { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 14px; background: #f0fdfa; }
+.trip .end { font-size: 40px; line-height: 1; }
+.trip .way { position: relative; flex: 1; height: 44px; margin: 0 22px; border-bottom: 3px dashed #94a3b8; }
+.trip .bike { position: absolute; bottom: 0; left: 0; font-size: 30px; line-height: 1.1; transform: translateX(-50%); transition: left 0.6s ease-in-out; }
+.notes { display: flex; flex-wrap: wrap; gap: 8px; min-height: 36px; }
+.notes:empty { display: none; }
+.notes span { padding: 6px 12px; border-radius: 10px; background: #fef9c3; font-size: 14px; font-weight: 700; }
+.notes .sent { background: #dcfce7; }
+.notes .skipped { background: var(--d-surface-2); color: var(--d-muted); font-weight: 400; }
 .rule { margin: 0; font-size: 13px; line-height: 1.55; color: var(--d-ink-2); word-break: keep-all; }
 .strip { display: flex; gap: 2px; height: 22px; }
 .strip span { flex-basis: 0; min-width: 5px; border-radius: 4px; background: #6ee7b7; }
@@ -570,6 +588,10 @@ html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animati
   .floor .mark { stroke-width: 6; }
   .fleet { grid-template-columns: repeat(8, 1fr); padding: 8px; }
   .fleet span { height: 32px; font-size: 17px; }
+  .ledgers { gap: 6px; }
+  .ledger { padding: 8px; }
+  .marks { gap: 3px; }
+  .marks span { height: 28px; font-size: 14px; }
   .cards { grid-template-columns: 1fr; }
   .orders { grid-template-columns: repeat(3, 1fr); }
   .crowd { grid-template-columns: repeat(8, 1fr); }
@@ -590,11 +612,14 @@ html[lang='en']:not([data-ready]) :is(.d-bar, .intro-card) { opacity: 0; animati
 }
 /* A phone held sideways: what came of a choice is told above the picture, not below the edge. */
 @media (max-height: 480px) {
-  .room:has(.machines, .places, .bundles) .room-stage { order: 1; }
-  .room:has(.machines, .places, .bundles) .room-acts { order: 2; }
-  .room:has(.machines, .places, .bundles) .room-say { min-height: 0; padding: 6px 12px; }
-  .room:has(.machines, .places, .bundles) { gap: 8px; }
+  .room:has(.machines, .places, .bundles, .ledgers, .trip) .room-stage { order: 1; }
+  .room:has(.machines, .places, .bundles, .ledgers, .trip) .room-acts { order: 2; }
+  .room:has(.machines, .places, .bundles, .ledgers, .trip) .room-say { min-height: 0; padding: 6px 12px; }
+  .room:has(.machines, .places, .bundles, .ledgers, .trip) { gap: 8px; }
   .machines { max-height: 38dvh; }
+  .ledger { padding: 6px 10px; gap: 4px; }
+  .marks span { height: 24px; font-size: 14px; }
+  .trip { padding: 6px 14px; }
   .places { padding: 8px; gap: 4px; }
   .places span { height: 16px; font-size: 11px; }
   .facts div { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 10px; }
