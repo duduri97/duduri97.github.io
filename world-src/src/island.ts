@@ -128,13 +128,13 @@ export const SEA_FLOOR = SEA_LEVEL + 0.3;
 
 /**
  * Places out at sea that exist only while a story is played there: the water the walker crosses
- * toward the light, the deck of the ship, and the inside of the great fish. At most one is open,
+ * toward the light, the deck of the ship, the inside of the great fish and the fishing boat. At most one is open,
  * and none touches the land, so nobody can stroll out to sea or drift ashore. The outer 2.5 units
  * of each rectangle are out of reach (the same shore margin as on land).
  */
-export type ZoneKey = 'water' | 'ship' | 'belly';
+export type ZoneKey = 'water' | 'ship' | 'belly' | 'lake';
 export interface StoryZone {
-  name: '물 위' | '배 위' | '물고기 뱃속';
+  name: '물 위' | '배 위' | '물고기 뱃속' | '고기잡이배';
   x: number;
   z: number;
   hx: number;
@@ -148,6 +148,7 @@ export const ZONES: Record<ZoneKey, StoryZone> = {
   water: { name: '물 위', x: -206, z: 668, hx: 42, hz: 26, y: SEA_LEVEL + 0.05, spawn: [-171, 668] },
   ship: { name: '배 위', x: 230, z: 668, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [226, 668] },
   belly: { name: '물고기 뱃속', x: 420, z: 668, hx: 21, hz: 7.5, y: SEA_LEVEL + 0.6, spawn: [404, 668] },
+  lake: { name: '고기잡이배', x: 152, z: 742, hx: 8.5, hz: 5, y: SEA_LEVEL + 1.2, spawn: [154.5, 742] },
 };
 let openZone: ZoneKey | null = null;
 export function setStoryZone(key: ZoneKey | null): void {
@@ -423,9 +424,11 @@ export function buildIsland(seed = 20261218): Island {
   }
   // Keep the promenade to the bridge clear (filtered afterwards so the seeded layout is unchanged).
   const promenade = (x: number, z: number, pad: number) => Math.abs(x - BRIDGE.x) < 7 + pad && z > 40 && z < BRIDGE.z0 + 6;
+  // One tree would stand right in front of the small house of the Emmaus story.
+  const yard = (x: number, z: number) => Math.hypot(x + 32, z - 387) < 6;
   return {
     buildings: buildings.filter((b) => !promenade(b.x, b.z, b.hx + 1)),
-    trees: trees.filter((t) => !promenade(t.x, t.z, 1)),
+    trees: trees.filter((t) => !promenade(t.x, t.z, 1) && !yard(t.x, t.z)),
     roads,
     parks,
   };

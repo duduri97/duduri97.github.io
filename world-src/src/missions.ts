@@ -100,7 +100,7 @@ export const DELIVERY_DROP: [number, number] = lookout.door;
 export const ERROR_SPOTS: [number, number][] = [
   [-120, 20],
   [140, 110],
-  [-40, 390],
+  [-56, 384],
   [88, 640],
   [-70, 718],
 ];

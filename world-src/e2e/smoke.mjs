@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 // One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
-const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'pages', 'outage'];
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage'];
 const only = process.argv[2];
 if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
 const part = (name) => !only || only === name;
@@ -45,7 +45,7 @@ async function storyPage(done) {
   watch(sp);
   // Chapters played on an earlier visit.
   if (done.length) await sp.addInitScript((d) => localStorage.getItem('duduri97-world-story') || localStorage.setItem('duduri97-world-story', JSON.stringify(d)), done);
-  await sp.goto(BASE, { waitUntil: 'load' });
+  await sp.goto(BASE, { waitUntil: 'domcontentloaded' });
   await sp.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await sp.waitForSelector('#enter:not([disabled])');
   await sp.click('.mode-item[data-mode="story"]');
@@ -114,7 +114,7 @@ try {
   if (part('tour')) {
     const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
     watch(page);
-    await page.goto(BASE, { waitUntil: 'load' });
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__world, null, { timeout: 60000 });
     await page.waitForSelector('#enter:not([disabled])');
     if (!(await page.isVisible('#intro'))) fail('intro screen is not shown');
@@ -579,7 +579,7 @@ try {
     await finished('joseph');
     await shot('extra-joseph');
     if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('6/10')) fail('extra story count');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('6/13')) fail('extra story count');
     console.log('PASS extra story: seven good years kept, seven lean ones shared');
     await sp.close();
   }
@@ -622,7 +622,7 @@ try {
     }
     await finished('star');
     await shot('extra-star', 4000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('7/10')) fail('extra story count');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('7/13')) fail('extra story count');
     console.log('PASS extra story: following the star without a map, gifts at the stable');
 
     // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
@@ -640,7 +640,7 @@ try {
     await press();
     await finished('elijah');
     await shot('extra-elijah');
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('8/10')) fail('extra story count');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('8/13')) fail('extra story count');
     console.log('PASS extra story: a small voice after wind, quake and fire');
 
     // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
@@ -675,7 +675,7 @@ try {
     }
     await finished('nehemiah');
     await shot('extra-nehemiah', 4000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('9/10')) fail('extra story count');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('9/13')) fail('extra story count');
     console.log('PASS extra story: a wall rebuilt one gap at a time');
 
     // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
@@ -706,8 +706,115 @@ try {
     await press();
     await finished('david');
     await shot('extra-david', 3000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('10/10')) fail('extra story count');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('10/13')) fail('extra story count');
     console.log('PASS extra story: three songs for the king');
+    await sp.close();
+  }
+
+  // The three spring stories, on top of all the others.
+  if (part('spring')) {
+    const { sp, at, toTarget, step, finished, startAt, shot, press } = await storyPage([
+      ...EIGHT, 'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david',
+    ]);
+    const meterOk = (want) => sp.waitForFunction((w) => window.__world.meter()?.ok === w, want, { timeout: 60000 });
+    /** Puts the walker at a place worked out anew in every frame, until the step is over. */
+    const stay = (n, side) =>
+      sp.evaluate(
+        ([wanted, dx]) =>
+          new Promise((done) => {
+            const go = () => {
+              const w = window.__world;
+              if (w.story()?.step !== wanted) return done();
+              const t = w.storyTarget();
+              if (t) w.warpTo(t[0] + dx, t[1]);
+              requestAnimationFrame(go);
+            };
+            go();
+          }),
+        [n, side],
+      );
+
+    // 엠마오 가는 길: beside the light, with everything told; it waits for whoever falls behind.
+    await startAt(0, 571, 'emmaus');
+    await toTarget();
+    await press();
+    await step('emmaus', 1);
+    await at(0, 580);
+    await meterOk(false);
+    if (!/뒤처졌어요/.test(await sp.textContent('#run-p'))) fail('nobody said the walker fell behind');
+    await stay(1, 1.5);
+    await step('emmaus', 2);
+    await shot('extra-emmaus-door');
+    await toTarget();
+    await press();
+    await step('emmaus', 3);
+    await toTarget();
+    await press();
+    await step('emmaus', 4);
+    await shot('extra-emmaus-known', 900);
+    await toTarget();
+    await finished('emmaus');
+    await shot('extra-emmaus');
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('11/13')) fail('extra story count');
+    console.log('PASS extra story: side by side with the light');
+
+    // 물가의 아침: twice nothing on the left, nothing there a third time, then the full net.
+    await startAt(94, 742, 'shore');
+    await toTarget();
+    await press();
+    await step('shore', 1);
+    await toTarget();
+    await press();
+    await press();
+    await step('shore', 2);
+    await press();
+    if ((await sp.evaluate(() => window.__world.story().step)) !== 2) fail('the left side was not empty');
+    await sp.waitForFunction(() => /오른쪽에 던져 보라고/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
+    await at(151, 739.8);
+    await press();
+    await step('shore', 3);
+    await shot('extra-shore-full', 2500);
+    // Pulling without a rest strains the net and brings nothing in.
+    await sp.waitForSelector('#btn-act:not([hidden])', { state: 'attached', timeout: 60000 });
+    await sp.evaluate(() => {
+      for (let i = 0; i < 4; i++) window.__world.act();
+    });
+    await meterOk(false);
+    const told = await sp.textContent('#toast');
+    if (!/팽팽/.test(told)) fail(`no word about the tight net: ${told}`);
+    for (let i = 0; i < 20 && (await sp.evaluate(() => window.__world.story().step)) === 3; i++) {
+      await meterOk(true);
+      await press();
+    }
+    await step('shore', 4);
+    await toTarget();
+    await press();
+    await step('shore', 5);
+    await toTarget();
+    await press();
+    await finished('shore');
+    await shot('extra-shore', 3000);
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('12/13')) fail('extra story count');
+    console.log('PASS extra story: a net that must not tear, and breakfast on the shore');
+
+    // 룻의 이삭: at the heels of the reapers nothing goes on; behind them the basket fills.
+    await startAt(63, 707.5, 'ruth');
+    await toTarget();
+    await press();
+    await step('ruth', 1);
+    await sp.waitForFunction(() => window.__world.storyTarget() !== null, null, { timeout: 60000 });
+    await stay(1, 0);
+    await step('ruth', 2);
+    await toTarget();
+    for (let i = 0; i < 3; i++) await press();
+    await step('ruth', 3);
+    await shot('extra-ruth-heap');
+    await toTarget();
+    await press();
+    await finished('ruth');
+    await shot('extra-ruth', 3000);
+    if (!(await sp.textContent('#side-list .story-more'))?.includes('13/13')) fail('extra story count');
+    console.log('PASS extra story: gleaning behind the reapers');
     await sp.close();
   }
 
@@ -715,7 +822,7 @@ try {
   if (part('pages')) {
     const phone = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     watch(phone);
-    await phone.goto(BASE, { waitUntil: 'load' });
+    await phone.goto(BASE, { waitUntil: 'domcontentloaded' });
     await phone.waitForFunction(() => window.__world, null, { timeout: 60000 });
     await phone.click('#enter');
     if (!(await phone.isVisible('#joy'))) fail('touch joystick is not shown on a phone');

@@ -19,7 +19,7 @@ import {
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
   ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NET_SPOT, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
   isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
   storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
@@ -31,6 +31,7 @@ import { starView, type StarStage } from './story-star';
 import { cloak, voiceView } from './story-voice';
 import { wallView } from './story-wall';
 import { harpMesh, harpView } from './story-harp';
+import { springStories } from './spring';
 import { storySound } from './story-sound';
 import { createHarp } from './harp';
 import {
@@ -95,6 +96,8 @@ declare global {
       /** What passes the cave (3 = quiet) and the seconds stood still; the harp string to pluck next. */
       listening(): { phase: number; still: number } | null;
       harp(): number | null;
+      /** Spring stories: the bar in the story line (beside the light, the net, behind the reapers). */
+      meter(): { at: number; ok: boolean } | null;
       /** The story of the blank map: the stop to do next, or null when it is not being played. */
       journey(): number | null;
       /** The night without lights: the stop to do next, and the neighbourhoods that have power (0..1). */
@@ -355,9 +358,22 @@ function start(): void {
       canvas.focus();
     },
   });
+  /** The three spring stories keep what happens in them to themselves. */
+  const spring = springStories({
+    carry,
+    sound,
+    calm: reduceMotion,
+    banner: (kicker, title, sub, ms) => banner('story', kicker, title, sub, ms),
+    toast,
+    hideToast: () => hideToast(),
+    sky: (phase) => (clockTarget = nextPhase(dayClock, phase, DAY_LENGTH)),
+    busy: (seconds) => (craneReady = playTime + seconds),
+    wave: () => setEmote(1),
+    look: (at) => (yaw = yawToward([player.x, player.z], at)),
+  });
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV);
+  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV, spring.group);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -441,6 +457,7 @@ function start(): void {
       harpV.reset(done);
       harp.close();
     }
+    if (spring.owns(key)) spring.settle(key, done);
   }
   for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
   // Scenes of chapters already finished stay as they ended.
@@ -1133,7 +1150,7 @@ function start(): void {
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
-      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
+      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="m" id="run-m" aria-hidden="true" hidden><small></small><i><b></b><em></em></i><small></small></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
       $('run-p').textContent = storyHint();
       $('run-stop').addEventListener('click', () => {
         toast(tr('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.'), 2200);
@@ -1201,6 +1218,7 @@ function start(): void {
   /* -------------------------------------------------------------- story */
   function dropCarry(): void {
     carry.remove(basketHeld, lanternHeld, bucketHeld, cupHeld, cloakHeld, harpHeld);
+    spring.drop();
     if (sheepV.lost.parent === carry) sheepV.setLostAt(storyDone.includes('sheep') ? 'fold' : 'hill');
   }
   /** Moves the walker to another place, with the camera already behind him. */
@@ -1220,8 +1238,8 @@ function start(): void {
     if (storyZone() === zone) return;
     setStoryZone(zone);
     sunk = 0;
-    if (zone) placeAt(...ZONES[zone].spawn, zone === 'water' ? SEA_LIGHT : [ZONES[zone].x + 200, ZONES[zone].z]);
-    else placeAt(...c.start, [0, c.start[1]]);
+    if (zone) placeAt(...ZONES[zone].spawn, zone === 'water' ? SEA_LIGHT : [ZONES[zone].x + (zone === 'lake' ? -200 : 200), ZONES[zone].z]);
+    else placeAt(...c.start, c.key === 'shore' ? NET_SPOT : [0, c.start[1]]);
   }
   /** Puts a chapter's scene back the way it was before it started (or as it ended, if done before). */
   function resetScene(key: ChapterKey): void {
@@ -1275,8 +1293,9 @@ function start(): void {
     }
     if (key === 'nehemiah') wallV.setActive(true);
     if (key === 'david') harpV.setActive(true);
+    if (spring.owns(key)) spring.begin(key);
     // Their first place may lie behind the visitor.
-    if (key === 'elijah' || key === 'nehemiah' || key === 'david') yaw = yawToward([player.x, player.z], c.steps[0].targets[0] as [number, number]);
+    if (key === 'elijah' || key === 'nehemiah' || key === 'david' || spring.owns(key)) yaw = yawToward([player.x, player.z], c.steps[0].targets[0] as [number, number]);
     if (key === 'noah') {
       settleScene('noah', false);
       noahV.setRain(true);
@@ -1302,6 +1321,9 @@ function start(): void {
     } else if (c.time === 'before-dawn' && !(d.phase > 0.05 && d.phase < 0.18)) {
       clockTarget = nextPhase(dayClock, 0.1, DAY_LENGTH);
       toast(tr('🌌 새벽이 오기 전, 어두운 밤이에요…'), 2200);
+    } else if (c.time === 'day' && (d.night > 0 || d.dusk > 0.2)) {
+      clockTarget = nextPhase(dayClock, 0.42, DAY_LENGTH);
+      toast(tr('☀️ 날이 밝는 중이에요…'), 2200);
     }
     bleatAt = playTime + 1.5;
     banner('story', T`${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
@@ -1356,6 +1378,8 @@ function start(): void {
     if (s.hidden || atCrane()) return null;
     // At the cave, at a gap or at the harp the pin would only stand in the way.
     if ((s.held && atCave()) || gapInReach() !== null || (story.key === 'david' && story.step > 0 && nearTo(HARP_SPOT, 4))) return null;
+    const at = spring.pin(story, [player.x, player.z]);
+    if (at !== undefined) return at;
     if (s.targets.includes('father')) return father;
     return storyTarget(story, player.x, player.z);
   }
@@ -1363,8 +1387,8 @@ function start(): void {
   const byStar = () => story?.key === 'star' && !!currentStep(story).hidden;
   /** It does not dawn in the middle of the story, nor while its people are still there for a picture. */
   const holdNight = () => ((story ?? linger)?.key === 'star' || tale === 'outage') && daylight(dayClock).night > 0.95;
-  /** These three stay in the light they were set in, however long the visitor takes. */
-  const holdDusk = () => !!story && ['elijah', 'nehemiah', 'david'].includes(story.key);
+  /** These stay in the light they were set in, however long the visitor takes. */
+  const holdDusk = () => !!story && (['elijah', 'nehemiah', 'david'].includes(story.key) || spring.owns(story.key));
   function tickStar(dt: number): void {
     if (!byStar()) {
       if (search) starV.setPath([]);
@@ -1434,7 +1458,7 @@ function start(): void {
       const low = harp.shown && canvas.clientHeight < 440 ? 2.6 : 0;
       return { eye: [HARP_SPOT[0] + 6.5 * back, y + 3 * back, HARP_SPOT[1] + 6 * back], at: [HARP_SPOT[0] - 4, y + 1.5 - low, HARP_SPOT[1] - 0.4] };
     }
-    return null;
+    return spring.view(story, [player.x, player.z], back);
   }
   let fixed: FixedView | null = null;
   let fixedFor = 0;
@@ -1471,6 +1495,8 @@ function start(): void {
   function storyHint(): string {
     if (!story) return '';
     const s = currentStep(story);
+    const said = spring.hint(story);
+    if (said) return said;
     if (story.key === 'sheep' && story.step === 0) {
       const w = warmth(Math.hypot(LOST_SHEEP[0] - player.x, LOST_SHEEP[1] - player.z));
       return w > 0.88 ? tr('바로 옆이에요!') : w > 0.7 ? tr('메에— 아주 가까워요') : w > 0.45 ? tr('메에— 소리가 커져요') : w > 0.2 ? tr('메에… 멀리서 들려요') : tr('소리가 안 들려요');
@@ -1512,6 +1538,7 @@ function start(): void {
   }
   /** E at another place of the step, or at the right one with the wrong timing or amount. */
   function applyTry(ev: Extract<StoryEvent, { kind: 'other' | 'miss' }>): void {
+    if (spring.owns(ev.key)) return spring.apply(ev);
     if (ev.kind === 'other') {
       if (ev.key === 'sower') toast(SOILS.find((s) => s.at === ev.at)!.fate, 3400);
       if (ev.key === 'babel') {
@@ -1938,6 +1965,8 @@ function start(): void {
         harpV.bow();
         setEmote(1);
         break;
+      default:
+        if (spring.owns(ev.key)) spring.apply(ev);
     }
     if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
     if (ev.kind === 'done') {
@@ -1948,7 +1977,7 @@ function start(): void {
       banner('ok', T`${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
       if (all) window.setTimeout(() => toast(tr('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!'), 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 열 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
+      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 열세 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
       else pointToNextChapter();
     }
   }
@@ -1960,16 +1989,36 @@ function start(): void {
     if (key === 'joseph' && step < 2) return plan(step === 1).end === 'ok';
     if (key === 'elijah' && step === 2) return !!listening && heard(listening);
     if (key === 'david' && step === 1) return sung;
+    if (spring.owns(key)) return spring.ok(story);
     const gap = gapInReach();
     return gap === null ? undefined : stoneFits(GAP_STONES[gap], turns[gap] + 1);
   }
+  /** The bar in the story line: a dot between too little and too much, with the good part in green. */
+  function drawMeter(): void {
+    const el = $('run-m');
+    if (!el) return;
+    const m = story && spring.meter(story);
+    el.hidden = !m;
+    if (!m) return;
+    const [bar, dot] = [el.children[1] as HTMLElement, el.children[1].children[1] as HTMLElement];
+    const good = bar.children[0] as HTMLElement;
+    good.style.left = `${m.from * 100}%`;
+    good.style.width = `${(m.to - m.from) * 100}%`;
+    dot.style.left = `${m.at * 100}%`;
+    el.classList.toggle('off', !m.ok);
+    if (el.children[0].textContent !== m.ends[0]) {
+      el.children[0].textContent = m.ends[0];
+      el.children[2].textContent = m.ends[1];
+    }
+  }
   function tickStory(act = false): void {
     if (!story) return;
-    const ev = updateStory(story, player.x, player.z, storyTime, { act, father, ok: storyOk() });
+    const ev = updateStory(story, player.x, player.z, storyTime, { act, father: spring.moving(story) ?? father, ok: storyOk() });
     if (ev) applyStory(ev);
     if (!story) return;
     const p = $('run-p');
     if (p) p.textContent = storyHint();
+    drawMeter();
     const t = $('run-t');
     if (t) {
       const s = storyTime - story.startedAt;
@@ -2709,6 +2758,12 @@ function start(): void {
         if (v) [vx, vz] = v;
         else target = route.shift() ?? null;
       }
+      const stride = story && !run ? spring.stride(story) : null;
+      if (stride !== null && Math.hypot(vx, vz) > stride) {
+        const k = stride / Math.hypot(vx, vz);
+        vx *= k;
+        vz *= k;
+      }
       if (sunk > 0) {
         vx *= 1 - 0.7 * sunk;
         vz *= 1 - 0.7 * sunk;
@@ -2797,6 +2852,7 @@ function start(): void {
     tickVoice(storyDt);
     tickWall();
     tickHarp();
+    spring.tick(story, [player.x, player.z], storyDt);
     coinView.update(t, coinsTaken);
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
@@ -2837,7 +2893,7 @@ function start(): void {
         samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
       } else samV.update(t, null, 0, 0);
     }
-    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = voiceV.visible = wallV.visible = harpV.visible = storyOn;
+    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = voiceV.visible = wallV.visible = harpV.visible = spring.group.visible = storyOn;
     if (linger && playTime > linger.until) {
       settleScene(linger.key, true);
       linger = null;
@@ -2864,6 +2920,7 @@ function start(): void {
       voiceV.update(t, storyDt, { me: [player.x, player.z], listening });
       wallV.update(t, storyDt, [player.x, player.z]);
       harpV.update(t, storyDt);
+      spring.update(t, storyDt, [player.x, player.z]);
       breadV.update(t);
       sheepV.update(t);
     }
@@ -2922,7 +2979,8 @@ function start(): void {
       $('prompt').innerHTML = a ? `<kbd>E</kbd>${a.label}` : '';
       const btn = $('btn-act');
       btn.hidden = !a;
-      btn.textContent = a?.start ? tr('시작') : a ? a.label.replace(/^\S+\s/, '').slice(0, LANG === 'ko' ? 6 : 16) || a.label : '';
+      btn.textContent = a?.start ? tr('시작') : a ? a.label.replace(/^\S+\s/, '').slice(0, 16) || a.label : '';
+      btn.classList.toggle('long', LANG === 'ko' && btn.textContent!.length > 6);
     }
 
     if (posing !== null && storyTime > posing) takePhoto();
@@ -2985,10 +3043,13 @@ function start(): void {
     storyTarget: () => {
       if (!story) return null;
       const s = currentStep(story);
-      if (s.targets.includes('father')) return father;
+      const at = spring.pin(story, [player.x, player.z]);
+      if (at) return at;
+      if (s.targets.includes('father')) return spring.moving(story) ?? father;
       return storyTarget(story, player.x, player.z);
     },
     father: () => father,
+    meter: () => story && spring.meter(story),
     lookAt: (x, z) => {
       yaw = yawToward([player.x, player.z], [x, z]);
     },

@@ -149,6 +149,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .side-list .story-more { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; padding: 6px 6px 2px; border-top: 1px dashed var(--d-line); font-size: 12px; font-weight: 700; color: #6d28d9; }
 .side-list .story-more small { font-size: 11px; font-weight: 500; color: var(--d-muted); }
 .hud-run.story { border: 1.5px solid #c4b5fd; }
+.hud-run.story { width: max-content; max-width: min(700px, calc(100% - 40px)); }
+.hud-run.story > span:first-child, .hud-run button { white-space: nowrap; }
 .hud-run.journey { border-color: #fdba74; }
 .hud-run.guide { border: 1.5px solid #fde047; }
 .hud-run.guide[hidden] { display: none; }
@@ -223,6 +225,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .touch-btns button { width: 72px; height: 72px; border-radius: 50%; border: 1px solid var(--d-line); background: var(--d-glass); box-shadow: var(--d-shadow); font-weight: 700; font-size: 13px; color: var(--d-ink); touch-action: manipulation; }
 .touch-btns button[aria-pressed='true'] { background: var(--d-accent); color: #fff; border-color: var(--d-accent); }
 .touch-btns button.act { background: #facc15; border-color: #eab308; color: #422006; font-size: 15px; padding: 0 4px; word-break: keep-all; }
+.touch-btns button.act.long { font-size: 13px; line-height: 1.2; }
 
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 /* Below the running mission or story, not on top of it. */
@@ -255,7 +258,9 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .hud-run.story[hidden] { display: none; }
   .hud-run.story > span:first-child { overflow: hidden; text-overflow: ellipsis; }
   .hud-run.story .p { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
+  .hud-run.story .m { grid-row: 3; grid-column: 1 / -1; }
   .hud-run.story:not([hidden]) ~ .toast { top: 176px; }
+  .hud-run.story:has(.m:not([hidden])) ~ .toast { top: 206px; }
   .banner { top: 26%; width: calc(100% - 32px); }
   .pick-face { font-size: 28px; }
   .intro-card { padding: 20px 18px 16px; }
@@ -285,12 +290,21 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .hud-run.story { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; top: 10px; left: 10px; transform: none; width: min(38vw, 320px); border-radius: 16px; white-space: nowrap; font-size: 13px; }
   .hud-run.story[hidden] { display: none; }
   .hud-run.story .p { grid-row: 2; grid-column: 1 / -1; white-space: normal; }
+  .hud-run.story .m { grid-row: 3; grid-column: 1 / -1; }
   .hud-run.story:not([hidden]) ~ .toast { top: auto; bottom: 12px; max-width: 46vw; font-size: 13px; text-align: center; }
   .hud-run.story:not([hidden]) ~ .hud-card:not([hidden]) ~ .toast { top: 10px; bottom: auto; left: 58%; max-width: 30vw; }
 }
 
 html[lang='en'] .touch-btns button { font-size: 12px; line-height: 1.15; }
 html[lang='en'] .touch-btns button.act { font-size: 13px; }
+/* The bar of the spring stories: a dot between too little and too much. */
+.hud-run .m { display: flex; align-items: center; gap: 6px; }
+.hud-run .m[hidden] { display: none; }
+.hud-run .m small { font-size: 11px; font-weight: 600; color: var(--d-ink-2); white-space: nowrap; }
+.hud-run .m i { position: relative; flex: 1; width: 110px; height: 10px; border-radius: 5px; background: #fecaca; }
+.hud-run .m b { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: #4ade80; }
+.hud-run .m em { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #15803d; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.hud-run .m.off em { background: #dc2626; }
 /* The four strings of the harp (다윗의 수금); the same colours as on the harp itself. */
 .harp { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding: 12px 16px 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 10px 30px rgba(24, 24, 27, 0.22); text-align: center; z-index: 5; }
 .harp[hidden] { display: none; }

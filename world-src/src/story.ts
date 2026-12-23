@@ -1,6 +1,6 @@
 /**
  * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village), plus ten
+ * islands (from the creation at the campus plaza to the feast in the hanok village), plus thirteen
  * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
@@ -9,11 +9,12 @@
  */
 import { LANG, T, tr } from './lang';
 import { BRIDGE, SEA_PATH, type ZoneKey } from './island';
+import { HEAVES } from './spring-play';
 import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david' | 'emmaus' | 'shore' | 'ruth';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -32,11 +33,14 @@ export type StoryEffect =
   | 'wake' | 'news' | 'knock' | 'no-room' | 'star' | 'days-later' | 'follow-star' | 'gift' | 'starry'
   | 'bread-rest' | 'cave' | 'whisper' | 'mantle'
   | 'together' | 'stone' | 'mock' | 'watch' | 'watched' | 'rampart' | 'door' | 'fifty-two'
-  | 'harp' | 'song' | 'peace' | 'bow';
+  | 'harp' | 'song' | 'peace' | 'bow'
+  | 'set-out' | 'evening' | 'come-in' | 'known' | 'told'
+  | 'cast-off' | 'empty' | 'stranger' | 'catch' | 'heave' | 'landed' | 'fish' | 'breakfast'
+  | 'ask' | 'gleaned' | 'beat' | 'measure' | 'home';
 type Point = [number, number];
 
 export interface StoryStep {
-  /** Spots to reach (any order); 'father' follows the father's position. */
+  /** Spots to reach (any order); 'father' follows whoever is on the move: the father, the light, the reapers. */
   targets: (Point | 'father')[];
   reach: number;
   /** When set, the walker presses E at the spot; the label shows on the prompt. */
@@ -68,7 +72,7 @@ export interface ChapterDef {
   /** The Bible chapter it is based on, shown at the end. */
   motif: string;
   /** Time of day the chapter wants; the clock fast-forwards there when it starts. */
-  time: 'any' | 'night' | 'dusk' | 'before-dawn';
+  time: 'any' | 'night' | 'dusk' | 'before-dawn' | 'day';
   start: Point;
   intro: string;
   outro: string;
@@ -320,7 +324,42 @@ export const GATE_POSTS: Point[] = [
 export const HARP_TREE: Point = [-27.6, 650];
 export const HARP_SPOT: Point = [-27.6, 664];
 export const KING: Point = [-34.6, 664];
-/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the wall. */
+/** 엠마오: from the village gate over the stone bridge to a small house on the city's south shore. */
+export const EMMAUS_FRIEND: Point = [0, 560];
+export const EMMAUS_ROAD: Point[] = [
+  [0, 556],
+  [0, 400],
+  [-10, 393.5],
+  [-27, 391],
+];
+export const EMMAUS_HOUSE: Point = [-34, 382];
+export const EMMAUS_DOOR: Point = [-29.5, 389.6];
+export const EMMAUS_BOARD: Point = [-34, 391];
+export const EMMAUS_TABLE: Point = [-34, 393.4];
+/** The friends they run back to. */
+export const GATHERED: Point = [0, 564];
+/** 물가의 아침: the east shore; the two sides of the boat, bow toward the land (left is south). */
+export const SHORE_DOCK: Point = [109, 742];
+export const SIDES: [Point, Point] = [
+  [151, 744.2],
+  [151, 739.8],
+];
+export const NET_SPOT: Point = [107.5, 745];
+export const SHORE_FIRE: Point = [100, 750];
+export const SHORE_SEAT: Point = [98, 748.2];
+/** 룻: a barley field in rows behind the village, reaped from the north; a mat, a house by the lane. */
+export const FIELD_ROWS = { x0: 76, x1: 106, z: [709, 714, 719, 724, 729] } as const;
+export const FIELD: Point[] = [
+  ...FIELD_ROWS.z.flatMap((z, i): Point[] => (i % 2 ? [[FIELD_ROWS.x1, z], [FIELD_ROWS.x0, z]] : [[FIELD_ROWS.x0, z], [FIELD_ROWS.x1, z]])),
+  // Back along the edge to where they began.
+  [110, 729],
+  [110, 706.5],
+  [FIELD_ROWS.x0, FIELD_ROWS.z[0]],
+];
+export const FOREMAN: Point = [70, 707];
+export const THRESH: Point = [103, 704];
+export const NAOMI: Point = [104.5, 685];
+/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the wall, a house and its table. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
@@ -328,6 +367,8 @@ export const STORY_BOXES = [
   { x: 120.4, z: 612, hx: 0.8, hz: 1.3 },
   { x: BROOM_TREE[0], z: BROOM_TREE[1], hx: 0.5, hz: 0.5 },
   { x: CAVE[0], z: CAVE[1], hx: 5.4, hz: 4 },
+  { x: EMMAUS_HOUSE[0], z: EMMAUS_HOUSE[1], hx: 4.6, hz: 3.2 },
+  { x: EMMAUS_BOARD[0], z: EMMAUS_BOARD[1], hx: 1.3, hz: 0.7 },
   { x: RAMPART.x, z: (RAMPART.z0 + RAMPART.gate - RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.gate - RAMPART.open - RAMPART.z0) / 2 },
   { x: RAMPART.x, z: (RAMPART.z1 + RAMPART.gate + RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.z1 - RAMPART.gate - RAMPART.open) / 2 },
 ];
@@ -465,6 +506,48 @@ export const EXTRAS: ChapterDef[] = [
       { targets: [HARP_TREE], reach: 2.6, act: tr('🎵 수금 챙기기'), hint: tr('벚나무 아래에 둔 수금을 챙겨요'), effect: 'harp' },
       { targets: [HARP_SPOT, HARP_SPOT, HARP_SPOT], reach: 2.8, act: tr('🎶 연주하기'), hint: tr('정자 앞에서 왕에게 들려줘요'), each: 'song', effect: 'peace' },
       { targets: [HARP_SPOT], reach: 4, act: tr('🙇 인사하기'), wait: 3, hint: tr('왕이 고개를 들었어요. 인사해요'), effect: 'bow' },
+    ],
+  },
+  {
+    key: 'emmaus', no: 19, emoji: '🚶', title: tr('엠마오 가는 길'), motif: tr('누가복음 24장'), time: 'dusk', extra: true,
+    start: [0, 571],
+    intro: tr('모든 것이 끝난 줄 알고 풀이 죽어 집으로 돌아가는 길이에요. 길동무 곁으로 가 보세요.'),
+    outro: tr('함께 걷는 동안 마음이 따뜻했던 까닭을 이제 알았어요. 깜깜한 길도 하나도 멀지 않았어요.'),
+    steps: [
+      { targets: [EMMAUS_FRIEND], reach: 2.8, act: tr('🚶 함께 걷기'), hint: tr('길동무와 함께 집으로 떠나요'), effect: 'set-out' },
+      { targets: ['father'], reach: 7, held: true, hint: tr('등불과 나란히 걸어요'), effect: 'evening' },
+      { targets: [EMMAUS_DOOR], reach: 2.8, act: tr('🏠 모셔 들이기'), wait: 1.5, hint: tr('날이 저물었어요. 등불을 집으로 모셔요'), effect: 'come-in' },
+      { targets: [EMMAUS_TABLE], reach: 2.6, act: tr('🍞 빵 나누기'), wait: 2, hint: tr('밥상에 둘러앉아 빵을 나눠요'), effect: 'known' },
+      { targets: [GATHERED], reach: 6, hint: tr('밤길을 되돌아 뛰어가 친구들에게 알려요'), effect: 'told' },
+    ],
+  },
+  {
+    key: 'shore', no: 20, emoji: '🐟', title: tr('물가의 아침'), motif: tr('요한복음 21장'), time: 'before-dawn', extra: true,
+    start: [94, 742],
+    intro: tr('아직 깜깜한 새벽, 친구들이 고기를 잡으러 나가요. 바닷가 배에 함께 타 보세요.'),
+    outro: tr('빈 그물로 지친 새벽에, 물가에는 벌써 따뜻한 아침이 차려져 있었어요.'),
+    steps: [
+      { targets: [SHORE_DOCK], reach: 3, act: tr('⛵ 배에 타기'), hint: tr('동쪽 바닷가의 배로 가요'), effect: 'cast-off' },
+      { targets: [SIDES[0], SIDES[0]], reach: 2.6, act: tr('🕸️ 그물 던지기'), wait: 1, hint: tr('배 왼쪽에서 그물을 던져요'), each: 'empty', effect: 'stranger', zone: 'lake' },
+      {
+        targets: [SIDES[1]], reach: 2.6, act: tr('🕸️ 오른쪽에 던지기'), hidden: true, wait: 2.6, effect: 'catch', zone: 'lake',
+        others: [{ at: SIDES[0], act: tr('🕸️ 왼쪽에 던지기') }], hint: tr('물가의 빛이 다른 쪽에 던져 보래요'),
+      },
+      { targets: Array.from({ length: HEAVES }, () => SIDES[1]), reach: 3.4, act: tr('💪 당기기'), wait: 1.6, hint: tr('그물이 찢어지지 않게 쉬어 가며 당겨요'), each: 'heave', effect: 'landed', zone: 'lake' },
+      { targets: [NET_SPOT], reach: 2.8, act: tr('🐟 물고기 담기'), wait: 1.5, hint: tr('끌어 올린 그물에서 물고기를 담아요'), effect: 'fish' },
+      { targets: [SHORE_SEAT], reach: 2.8, act: tr('🔥 둘러앉기'), hint: tr('숯불 곁에 둘러앉아요'), effect: 'breakfast' },
+    ],
+  },
+  {
+    key: 'ruth', no: 21, emoji: '🌾', title: tr('룻의 이삭'), motif: tr('룻기 2장'), time: 'day', extra: true,
+    start: [63, 707.5],
+    intro: tr('낯선 땅에 온 룻이 시어머니와 먹을 것을 구하러 보리밭에 왔어요. 먼저 밭 주인에게 물어봐요.'),
+    outro: tr('밭 주인 보아스가 일꾼들에게 일부러 흘려 두라고 했대요. 룻이 부끄럽지 않게, 아무 말 없이요.'),
+    steps: [
+      { targets: [FOREMAN], reach: 2.8, act: tr('🙋 여쭤보기'), hint: tr('이삭을 주워도 되는지 물어봐요'), effect: 'ask' },
+      { targets: ['father'], reach: 999, held: true, hint: tr('일꾼들 뒤를 따라가며 이삭을 주워요'), effect: 'gleaned' },
+      { targets: [THRESH, THRESH, THRESH], reach: 2.6, act: tr('🌾 이삭 떨기'), hint: tr('멍석에서 이삭을 떨어 알곡을 모아요'), each: 'beat', effect: 'measure' },
+      { targets: [NAOMI], reach: 2.8, act: tr('🧺 보여 드리기'), hint: tr('기다리는 나오미에게 가져가요'), effect: 'home' },
     ],
   },
 ];
