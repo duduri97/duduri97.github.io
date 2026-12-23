@@ -597,9 +597,10 @@ try {
     await sp.waitForFunction(() => document.getElementById('map-n').hidden, null, { timeout: 30000 });
     await sp.keyboard.press('KeyM');
     if (await sp.isVisible('#bigmap')) fail('the big map opened while following the star');
-    // Standing still shows the light path, but only after 20 seconds.
+    // Standing still shows the light path, but only after 20 seconds. One frame counts for half a second at most, so that
+    // is 40 frames, over a minute on a slow machine.
     if (await sp.evaluate(() => window.__world.starlight())) fail('the light path came at once');
-    await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 60000 });
+    await sp.waitForFunction(() => window.__world.starlight(), null, { timeout: 120000 });
     await shot('extra-star-path');
     // The last stretch on foot: a slow machine draws one or two frames a second and walks as slowly.
     await at(109, 626);
