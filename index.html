@@ -62,7 +62,7 @@
       .top nav a:hover, .top nav a:focus-visible { color: var(--ink); background: #f0efed; }
 
       /* hero */
-      .hero.wrap { padding: 88px 24px 72px; }
+      .hero.wrap { padding: 72px 24px 40px; }
       .hello { display: inline-block; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 6px 12px; border-radius: 999px; }
       .hero h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.22; letter-spacing: -0.03em; margin: 20px 0 18px; font-weight: 800; }
       .hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, #c7d2fe 62%); }
@@ -77,7 +77,7 @@
       .world-band.wrap { padding: 0 24px 16px; }
       .world { display: flex; align-items: stretch; border-radius: var(--radius); overflow: hidden; text-decoration: none; background: linear-gradient(135deg, #eef2ff, #f0fdf4); border: 1px solid var(--line); transition: transform 0.2s, box-shadow 0.2s; }
       .world:hover, .world:focus-visible { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(24, 24, 27, 0.08); }
-      .world-img { flex: 1.25; min-height: 240px; background: #dbeafe center / cover no-repeat; }
+      .world-img { flex: 0.8; min-height: 170px; background: #dbeafe center / cover no-repeat; }
       .world-text { flex: 1; padding: 30px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; }
       .world-text strong { font-size: 24px; letter-spacing: -0.02em; line-height: 1.3; }
       .world-text span { color: var(--muted); font-size: 15px; }
@@ -86,6 +86,7 @@
       .world .badge-new, .world-text .badge-new { position: static; color: #fff; font-size: 12px; }
       /* sections */
       section.wrap { padding: 40px 24px 56px; }
+      section[id] { scroll-margin-top: 48px; }
       .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 22px; }
       h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0; white-space: nowrap; }
       .sec-head span, .sec-head a { color: var(--muted); font-size: 14px; }
@@ -120,6 +121,10 @@
       .stat b { display: block; font-size: 30px; letter-spacing: -0.03em; line-height: 1.2; }
       .stat b span { color: var(--accent); }
       .stat p { margin: 8px 0 0; color: var(--muted); font-size: 14.5px; }
+
+      .stat { display: flex; flex-direction: column; }
+      .stat a { margin-top: auto; padding-top: 12px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--accent); }
+      .stat a:hover, .stat a:focus-visible { text-decoration: underline; }
 
       /* tools */
       .chips { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -163,8 +168,9 @@
       <div class="wrap">
         <a class="logo" href="./"><i aria-hidden="true">d</i>duduri97</a>
         <nav aria-label="바로가기">
+          <a href="#work">실무</a>
           <a href="#projects">프로젝트</a>
-          <a href="./world/?from=portfolio">월드</a>
+          <a href="./world/?from=portfolio" class="hide-sm">월드</a>
           <a href="#tools" class="hide-sm">도구</a>
           <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer" class="hide-sm">블로그</a>
           <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub</a>
@@ -183,31 +189,73 @@
             GitHub
           </a>
           <a class="btn" href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">✍️ 기술 블로그</a>
-          <a class="btn" href="https://www.linkedin.com/in/%EA%B8%B0%EB%82%A8-%EA%B9%80-382b7236b/" target="_blank" rel="noreferrer">💼 LinkedIn</a>
+          <a class="btn" href="https://www.linkedin.com/in/%EA%B8%B0%EB%82%A8-%EA%B9%80-382b7236b/" target="_blank" rel="noreferrer">💼 경력 (LinkedIn)</a>
         </div>
       </div>
 
-      <section class="wrap world-band" aria-label="포트폴리오 월드">
-        <a class="world" href="./world/?from=portfolio">
-          <span class="world-img" style="background-image: url('./assets/cards/world.webp')" aria-hidden="true"></span>
-          <span class="world-text">
-            <span class="badge-new">NEW</span>
-            <strong>🌏 걸어서 둘러보는 포트폴리오</strong>
-            <span>캐릭터를 골라 섬과 한옥 마을을 누벼요. 스쿠터·엽전·미니 미션, 건물 5곳 앞에 서면 프로젝트 카드가 열립니다.</span>
-            <em>월드 들어가기 →</em>
-          </span>
-        </a>
+
+      <section id="work" class="wrap" aria-labelledby="workTitle">
+        <div class="sec-head">
+          <h2 id="workTitle">일하면서 푼 문제</h2>
+          <span>공공 시스템 백엔드 · 5년차</span>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <b>18.6초 <span>→</span> 0.02초</b>
+            <p>333만 건 이력을 넓게 읽던 조회였어요. 실행계획을 보고 조건이 먼저 걸리게 쿼리와 인덱스를 바꿨어요.</p>
+            <a href="https://dudurian.tistory.com/183" target="_blank" rel="noreferrer">과정 읽기 →</a>
+          </div>
+          <div class="stat">
+            <b>502 <span>→</span> 0</b>
+            <p>3D 지도가 까맣게 됐어요. 게이트웨이가 연결을 돌려주지 않던 것을 찾아 캐시 헤더를 정리했어요.</p>
+          </div>
+          <div class="stat">
+            <b>363<span>건</span></b>
+            <p>보안 점검 지적이에요. 350건은 고치고, 13건은 문제가 아닌 근거를 남겼어요.</p>
+          </div>
+        </div>
       </section>
 
       <section id="projects" class="wrap" aria-labelledby="projectsTitle">
         <div class="sec-head">
           <h2 id="projectsTitle">프로젝트</h2>
-          <span>모두 설치 없이 브라우저에서 열려요</span>
+          <span>데모는 설치 없이 브라우저에서 열려요</span>
         </div>
         <div class="grid">
+          <article class="card">
+            <a class="thumb art art-api" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer" aria-label="공간 OpenAPI 저장소 열기">
+              <strong>11,182 TPS</strong>
+              <small>지도 타일 API 부하 시험</small>
+            </a>
+            <div class="body">
+              <h3>공간 OpenAPI</h3>
+              <p>지도 타일과 공간분석을 API로 내주고, 키 암호화와 권한까지 다뤘어요.</p>
+              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>MVT</li></ul>
+              <div class="card-links">
+                <a href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/LOAD_TEST_REPORT.md" target="_blank" rel="noreferrer">부하 시험 보고서 →</a>
+                <a class="sub" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">코드</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <a class="thumb art art-sql" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer" aria-label="SQL 튜닝 실험실 저장소 열기">
+              <strong>281 → 23</strong>
+              <small>읽은 버퍼 수 (Seq Scan → Index Scan)</small>
+            </a>
+            <div class="body">
+              <h3>SQL 튜닝 실험실</h3>
+              <p>느린 조회를 실행계획으로 찾아 인덱스와 쿼리로 줄여 본 실험 모음이에요.</p>
+              <ul class="tags"><li>PostgreSQL 16</li><li>JUnit</li><li>HikariCP</li></ul>
+              <div class="card-links">
+                <a href="./tools/explain-analyzer/?from=portfolio">실행계획 진단해 보기 →</a>
+                <a class="sub" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">코드</a>
+              </div>
+            </div>
+          </article>
+
           <article class="card wide">
             <a class="thumb" href="./spatial-map-viewer/?from=portfolio" style="background-image: url('./assets/cards/map-viewer.webp')" aria-label="2D·3D 지도 뷰어 데모 열기">
-              <span class="badge-new">NEW</span>
             </a>
             <div class="body">
               <h3>2D·3D 지도 뷰어</h3>
@@ -216,19 +264,6 @@
               <div class="card-links">
                 <a href="./spatial-map-viewer/?from=portfolio">데모 보기 →</a>
                 <a class="sub" href="https://github.com/duduri97/spatial-map-viewer" target="_blank" rel="noreferrer">코드</a>
-              </div>
-            </div>
-          </article>
-
-          <article class="card">
-            <a class="thumb" href="./realtime-3d-twin/?from=portfolio#preset=subsurface" style="background-image: url('./assets/cards/twin.webp')" aria-label="3D 디지털 트윈 데모 열기"></a>
-            <div class="body">
-              <h3>3D 디지털 트윈</h3>
-              <p>설비 1만 대를 한 번에 그리고, 땅속 관로를 잘라 단면으로 봅니다.</p>
-              <ul class="tags"><li>Three.js</li><li>OpenLayers</li><li>React</li></ul>
-              <div class="card-links">
-                <a href="./realtime-3d-twin/?from=portfolio#preset=subsurface">데모 보기 →</a>
-                <a class="sub" href="https://github.com/duduri97/realtime-3d-twin" target="_blank" rel="noreferrer">코드</a>
               </div>
             </div>
           </article>
@@ -247,55 +282,30 @@
           </article>
 
           <article class="card">
-            <a class="thumb art art-api" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer" aria-label="공간 OpenAPI 저장소 열기">
-              <strong>11,182 TPS</strong>
-              <small>지도 타일 API 부하 시험</small>
-            </a>
+            <a class="thumb" href="./realtime-3d-twin/?from=portfolio#preset=subsurface" style="background-image: url('./assets/cards/twin.webp')" aria-label="3D 디지털 트윈 데모 열기"></a>
             <div class="body">
-              <h3>공간 OpenAPI</h3>
-              <p>지도 타일과 공간분석을 API로 내주고, 키 암호화와 권한까지 다뤘어요.</p>
-              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>MVT</li></ul>
+              <h3>3D 디지털 트윈</h3>
+              <p>설비 1만 대를 한 번에 그리고, 땅속 관로를 잘라 단면으로 봅니다.</p>
+              <ul class="tags"><li>Three.js</li><li>OpenLayers</li><li>React</li></ul>
               <div class="card-links">
-                <a href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">코드 보기 →</a>
-              </div>
-            </div>
-          </article>
-
-          <article class="card">
-            <a class="thumb art art-sql" href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer" aria-label="SQL 튜닝 실험실 저장소 열기">
-              <strong>281 → 23</strong>
-              <small>읽은 버퍼 수 (Seq Scan → Index Scan)</small>
-            </a>
-            <div class="body">
-              <h3>SQL 튜닝 실험실</h3>
-              <p>느린 조회를 실행계획으로 찾아 인덱스와 쿼리로 줄여 본 실험 모음이에요.</p>
-              <ul class="tags"><li>PostgreSQL 16</li><li>JUnit</li><li>HikariCP</li></ul>
-              <div class="card-links">
-                <a href="https://github.com/duduri97/sql-tuning-lab" target="_blank" rel="noreferrer">코드 보기 →</a>
+                <a href="./realtime-3d-twin/?from=portfolio#preset=subsurface">데모 보기 →</a>
+                <a class="sub" href="https://github.com/duduri97/realtime-3d-twin" target="_blank" rel="noreferrer">코드</a>
               </div>
             </div>
           </article>
         </div>
       </section>
 
-      <section class="wrap" aria-labelledby="workTitle">
-        <div class="sec-head">
-          <h2 id="workTitle">일하면서 풀어 본 것</h2>
-        </div>
-        <div class="stats">
-          <div class="stat">
-            <b>18.6초 <span>→</span> 0.02초</b>
-            <p>실행계획을 보고 인덱스를 바꿔 느린 이력 조회를 줄였어요.</p>
-          </div>
-          <div class="stat">
-            <b>363<span>건</span></b>
-            <p>보안 점검 지적을 350건 고치고 13건은 근거를 남겼어요.</p>
-          </div>
-          <div class="stat">
-            <b>502 <span>→</span> 0</b>
-            <p>3D 지도가 까맣게 되던 원인을 연결 고갈에서 찾았어요.</p>
-          </div>
-        </div>
+
+      <section class="wrap world-band" aria-label="포트폴리오 월드">
+        <a class="world" href="./world/?from=portfolio">
+          <span class="world-img" style="background-image: url('./assets/cards/world.webp')" aria-hidden="true"></span>
+          <span class="world-text">
+            <strong>🌏 걸어서 둘러보는 포트폴리오</strong>
+            <span>섬을 걸으며 위 프로젝트를 만나는 3D 페이지예요.</span>
+            <em>월드 들어가기 →</em>
+          </span>
+        </a>
       </section>
 
       <section id="tools" class="wrap" aria-labelledby="toolsTitle">
@@ -315,15 +325,15 @@
 
       <section class="wrap" aria-labelledby="postsTitle">
         <div class="sec-head">
-          <h2 id="postsTitle">최근 글</h2>
+          <h2 id="postsTitle">읽어 볼 글</h2>
           <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">전체 보기 →</a>
         </div>
         <ul class="posts">
-          <li><a href="https://dudurian.tistory.com/204" target="_blank" rel="noreferrer">Three.js 드로우콜 1,992번을 418번으로 줄이기</a></li>
-          <li><a href="https://dudurian.tistory.com/203" target="_blank" rel="noreferrer">Three.js로 포트폴리오를 작은 게임으로 만들기</a></li>
-          <li><a href="https://dudurian.tistory.com/201" target="_blank" rel="noreferrer">브라우저에서 한국 좌표계 변환기 만들기</a></li>
+          <li><a href="https://dudurian.tistory.com/183" target="_blank" rel="noreferrer">Oracle 조회가 느릴 때, WHERE절보다 먼저 본 것</a></li>
+          <li><a href="https://dudurian.tistory.com/186" target="_blank" rel="noreferrer">먼저 저장한 값이 뒤늦은 수정에 덮이는 문제</a></li>
           <li><a href="https://dudurian.tistory.com/200" target="_blank" rel="noreferrer">PostgreSQL로 분산 스케줄러 락과 서킷브레이커 구현</a></li>
-          <li><a href="https://dudurian.tistory.com/199" target="_blank" rel="noreferrer">WMS에서 MVT로 바꾸고 3D 사고 리플레이 연결</a></li>
+          <li><a href="https://dudurian.tistory.com/201" target="_blank" rel="noreferrer">브라우저에서 한국 좌표계 변환기 만들기</a></li>
+          <li><a href="https://dudurian.tistory.com/204" target="_blank" rel="noreferrer">Three.js 드로우콜 1,992번을 418번으로 줄이기</a></li>
         </ul>
       </section>
     </main>
