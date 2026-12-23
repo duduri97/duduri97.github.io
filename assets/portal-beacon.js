@@ -229,6 +229,7 @@
     { icon: '⚙️', title: 'HikariCP × PgBouncer 커넥션 풀 계산기', keys: 'hikaricp pgbouncer pool spring boot max_connections', href: '/tools/hikaricp-calculator/' },
     { icon: '📊', title: 'GeoJSON · CSV 공간 데이터 100점 품질 검사기', keys: 'geojson csv qa quality profiler 100점 품질', href: '/tools/geojson-qa/' },
     { icon: '🔐', title: 'AES-256-GCM + HMAC Blind Index 시뮬레이터', keys: 'aes gcm hmac blind index crypto 암호화 pii', href: '/tools/crypto-blind-index/' },
+    { icon: '🚪', title: '실내 대피 경로 (위험 구역 회피 · 유도등)', keys: 'indoor-evacuation-router evacuation route dijkstra postgis threejs 대피 경로 유도등 전광판', href: '/indoor-evacuation-router/?from=portfolio' },
     { icon: '🗺️', title: '공간데이터 QA 콘솔 (PostGIS ST_MakeValid)', keys: 'spatial-data-qa postgis st_makevalid buffer map', href: '/spatial-data-qa/?from=portfolio' },
     { icon: '🌐', title: '2D·3D 디지털 트윈 (지하관로 · BFS 밸브 차단)', keys: 'realtime-3d-twin 3d threejs openlayers valve subsurface', href: '/realtime-3d-twin/?from=portfolio#preset=subsurface' },
     { icon: '🇺🇸', title: 'English: Korean CRS Converter (EPSG:5179 / 5186)', keys: 'en english crs epsg 5179 5186 wgs84', href: '/en/tools/crs-converter/' },
