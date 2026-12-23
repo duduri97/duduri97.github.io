@@ -8,11 +8,11 @@
     <meta name="theme-color" content="#fafaf9" />
     <meta
       name="description"
-      content="지도와 데이터를 다루는 백엔드 개발자 duduri97의 작업 모음. 2D·3D 지도 뷰어, 디지털 트윈, 한국 좌표 변환기 같은 무료 도구를 브라우저에서 바로 써 보세요."
+      content="지도와 데이터를 다루는 백엔드 개발자 duduri97의 작업 모음. 공간 OpenAPI와 공간데이터 QA, SQL 튜닝 사례, 2D·3D 지도와 한국 좌표 변환기를 볼 수 있어요."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="duduri97 — 지도와 데이터를 다루는 백엔드 개발자" />
-    <meta property="og:description" content="2D·3D 지도 뷰어, 디지털 트윈, 공간데이터 QA, 무료 좌표 변환기" />
+    <meta property="og:description" content="공간 OpenAPI, 공간데이터 QA, SQL 튜닝, 2D·3D 지도 뷰어" />
     <meta property="og:url" content="https://duduri97.github.io/" />
     <meta property="og:image" content="https://duduri97.github.io/assets/cards/map-viewer.webp" />
     <link rel="canonical" href="https://duduri97.github.io/" />
@@ -125,6 +125,20 @@
       .stat { display: flex; flex-direction: column; }
       .stat a { margin-top: auto; padding-top: 12px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--accent); }
       .stat a:hover, .stat a:focus-visible { text-decoration: underline; }
+      .stat b.word { font-size: 23px; line-height: 36px; }
+      .stat-links { display: flex; gap: 16px; margin-top: auto; }
+      .stat a.sub { color: var(--muted); }
+      .lane { display: inline-block; margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 5px 12px; border-radius: 999px; }
+      .stats + .lane { margin-top: 28px; }
+
+      /* request path of the spatial API */
+      .card .thumb.flow { display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 28px; text-decoration: none; color: #fff; background: radial-gradient(circle at 15% 10%, #34d399 0, transparent 45%), linear-gradient(135deg, #065f46, #0f766e); }
+      .flow-lane { display: grid; grid-template-columns: 1fr 1.2fr 1.1fr; gap: 10px 26px; }
+      .flow-lane i { grid-column: 1 / -1; font-style: normal; font-size: 14px; font-weight: 700; }
+      .flow-lane b { position: relative; display: grid; place-content: center; text-align: center; min-height: 72px; padding: 10px 6px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.4; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); }
+      .flow-lane b + b::before { content: '→'; position: absolute; left: -21px; top: 50%; transform: translateY(-50%); color: #fff; }
+      .flow-lane b.hot { background: #fff; color: #065f46; }
+      .flow-lane em { font-style: normal; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
 
       /* tools */
       .chips { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -152,6 +166,10 @@
         .card.wide { flex-direction: column; }
         .card.wide .thumb { min-height: 0; aspect-ratio: 16 / 10; }
         .card.wide .body { padding: 22px 24px 24px; }
+        .card.wide .thumb.flow { aspect-ratio: auto; padding: 22px 16px; }
+        .flow-lane { gap: 8px 20px; }
+        .flow-lane b { font-size: 12.5px; }
+        .flow-lane b + b::before { left: -17px; }
         .world { flex-direction: column; }
         .world-img { min-height: 0; aspect-ratio: 16 / 10; }
         .world-text { padding: 20px 22px 22px; }
@@ -182,7 +200,7 @@
       <div class="hero wrap">
         <span class="hello">안녕하세요 👋</span>
         <h1>지도와 데이터를 다루는<br /><em>백엔드 개발자</em>입니다.</h1>
-        <p>Java·Spring·PostgreSQL로 API를 만들고, 브라우저에서 2D·3D 지도를 그립니다. 만든 것들을 여기에 모아 두었어요.</p>
+        <p>Java·Spring·PostgreSQL로 API를 만들고, 공간데이터를 검수해 2D·3D 지도로 보여 줍니다.</p>
         <div class="links">
           <a class="btn primary" href="https://github.com/duduri97" target="_blank" rel="noreferrer">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
@@ -197,8 +215,9 @@
       <section id="work" class="wrap" aria-labelledby="workTitle">
         <div class="sec-head">
           <h2 id="workTitle">일하면서 푼 문제</h2>
-          <span>공공 시스템 백엔드 · 5년차</span>
+          <span>공공 시스템 · 5년차</span>
         </div>
+        <h3 class="lane">백엔드</h3>
         <div class="stats">
           <div class="stat">
             <b>18.6초 <span>→</span> 0.02초</b>
@@ -206,12 +225,34 @@
             <a href="https://dudurian.tistory.com/183" target="_blank" rel="noreferrer">과정 읽기 →</a>
           </div>
           <div class="stat">
-            <b>502 <span>→</span> 0</b>
-            <p>3D 지도가 까맣게 됐어요. 게이트웨이가 연결을 돌려주지 않던 것을 찾아 캐시 헤더를 정리했어요.</p>
+            <b class="word">동시 수정 <span>충돌 막기</span></b>
+            <p>먼저 저장한 값이 늦은 저장에 덮였어요. 처음 읽은 값을 수정 조건에 넣어 늦은 쪽이 다시 확인하게 했어요.</p>
+            <a href="https://dudurian.tistory.com/186" target="_blank" rel="noreferrer">과정 읽기 →</a>
           </div>
           <div class="stat">
             <b>363<span>건</span></b>
             <p>보안 점검 지적이에요. 350건은 고치고, 13건은 문제가 아닌 근거를 남겼어요.</p>
+          </div>
+        </div>
+        <h3 class="lane">공간정보</h3>
+        <div class="stats">
+          <div class="stat">
+            <b>502 <span>→</span> 0</b>
+            <p>3D 지도가 까맣게 됐어요. 게이트웨이가 연결을 돌려주지 않던 것을 찾아 캐시 헤더를 정리했어요.</p>
+            <div class="stat-links">
+              <a href="https://dudurian.tistory.com/205" target="_blank" rel="noreferrer">과정 읽기 →</a>
+              <a class="sub" href="https://github.com/duduri97/gateway-304-leak" target="_blank" rel="noreferrer">재현 코드</a>
+            </div>
+          </div>
+          <div class="stat">
+            <b class="word">지형 따라 <span>재고 보기</span></b>
+            <p>땅의 높낮이를 반영한 거리·면적 재기와 가시권 분석을 CesiumJS로 만들었어요.</p>
+            <a href="./spatial-map-viewer/?from=portfolio#m=3d">따로 만든 3D 지도 데모 →</a>
+          </div>
+          <div class="stat">
+            <b class="word">지도 데이터 <span>옮기고 발행</span></b>
+            <p>SHP의 도형과 속성이 맞는지 검증해 DB로 옮기고, 위성영상 타일을 서비스 중단 없이 발행했어요.</p>
+            <a href="./spatial-data-qa/?from=portfolio">따로 만든 검수 데모 →</a>
           </div>
         </div>
       </section>
@@ -222,18 +263,31 @@
           <span>데모는 설치 없이 브라우저에서 열려요</span>
         </div>
         <div class="grid">
-          <article class="card">
-            <a class="thumb art art-api" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer" aria-label="공간 OpenAPI 저장소 열기">
-              <strong>11,182 TPS</strong>
-              <small>지도 타일 API 부하 시험</small>
+          <article class="card wide">
+            <a class="thumb flow" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer" aria-label="공간 OpenAPI 저장소 열기">
+              <span class="flow-lane"><i>API 요청</i><b>키 확인</b><b>호출량 제한</b><b>주변 검색<br />좌표 변환</b></span>
+              <span class="flow-lane"><i>지도 이미지 요청</i><b>저장된 타일 확인</b><b class="hot">같은 요청 합치기<br /><em>24 → 1</em></b><b>타일 그리기</b></span>
             </a>
             <div class="body">
               <h3>공간 OpenAPI</h3>
-              <p>지도 타일과 공간분석을 API로 내주고, 키 암호화와 권한까지 다뤘어요.</p>
-              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>MVT</li></ul>
+              <p>공간분석과 지도 타일을 내주는 API예요. 같은 지도 이미지를 동시에 24번 불러도 한 번만 그립니다.</p>
+              <ul class="tags"><li>Java 21</li><li>Spring Boot</li><li>WMS·MVT</li><li>AES-256-GCM</li></ul>
               <div class="card-links">
-                <a href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/LOAD_TEST_REPORT.md" target="_blank" rel="noreferrer">부하 시험 보고서 →</a>
-                <a class="sub" href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">코드</a>
+                <a href="https://github.com/duduri97/spatial-openapi-sdk" target="_blank" rel="noreferrer">코드 보기 →</a>
+                <a class="sub" href="https://github.com/duduri97/spatial-openapi-sdk/blob/main/docs/LOAD_TEST_REPORT.md" target="_blank" rel="noreferrer">부하 시험 보고서</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <a class="thumb" href="./spatial-data-qa/?from=portfolio" style="background-image: url('./assets/cards/qa.webp')" aria-label="공간데이터 QA 데모 열기"></a>
+            <div class="body">
+              <h3>공간데이터 QA</h3>
+              <p>꼬인 도형을 PostGIS로 찾아 고치고, 검사를 통과한 버전만 배포해요.</p>
+              <ul class="tags"><li>PostGIS</li><li>Spring Boot</li><li>React</li></ul>
+              <div class="card-links">
+                <a href="./spatial-data-qa/?from=portfolio">데모 보기 →</a>
+                <a class="sub" href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">코드</a>
               </div>
             </div>
           </article>
@@ -254,29 +308,15 @@
             </div>
           </article>
 
-          <article class="card wide">
-            <a class="thumb" href="./spatial-map-viewer/?from=portfolio" style="background-image: url('./assets/cards/map-viewer.webp')" aria-label="2D·3D 지도 뷰어 데모 열기">
-            </a>
+          <article class="card">
+            <a class="thumb" href="./spatial-map-viewer/?from=portfolio" style="background-image: url('./assets/cards/map-viewer.webp')" aria-label="2D·3D 지도 뷰어 데모 열기"></a>
             <div class="body">
               <h3>2D·3D 지도 뷰어</h3>
-              <p>가상의 섬 도시를 2D 지도와 3D 지형·건물로 오가며 봅니다. 서버도 API 키도 없이 돌아가요.</p>
+              <p>가상의 섬 도시를 2D 지도와 3D 지형·건물로 오가며 봅니다.</p>
               <ul class="tags"><li>OpenLayers</li><li>CesiumJS</li><li>TypeScript</li></ul>
               <div class="card-links">
                 <a href="./spatial-map-viewer/?from=portfolio">데모 보기 →</a>
                 <a class="sub" href="https://github.com/duduri97/spatial-map-viewer" target="_blank" rel="noreferrer">코드</a>
-              </div>
-            </div>
-          </article>
-
-          <article class="card">
-            <a class="thumb" href="./spatial-data-qa/?from=portfolio" style="background-image: url('./assets/cards/qa.webp')" aria-label="공간데이터 QA 데모 열기"></a>
-            <div class="body">
-              <h3>공간데이터 QA</h3>
-              <p>꼬인 도형을 찾아 고치고, 고친 버전을 배포하는 검수 화면이에요.</p>
-              <ul class="tags"><li>PostGIS</li><li>Spring Boot</li><li>React</li></ul>
-              <div class="card-links">
-                <a href="./spatial-data-qa/?from=portfolio">데모 보기 →</a>
-                <a class="sub" href="https://github.com/duduri97/spatial-data-qa" target="_blank" rel="noreferrer">코드</a>
               </div>
             </div>
           </article>
@@ -329,11 +369,11 @@
           <a href="https://dudurian.tistory.com/" target="_blank" rel="noreferrer">전체 보기 →</a>
         </div>
         <ul class="posts">
+          <li><a href="https://dudurian.tistory.com/205" target="_blank" rel="noreferrer">지도가 까맣게 되던 502, 게이트웨이 연결 누수 찾기</a></li>
           <li><a href="https://dudurian.tistory.com/183" target="_blank" rel="noreferrer">Oracle 조회가 느릴 때, WHERE절보다 먼저 본 것</a></li>
           <li><a href="https://dudurian.tistory.com/186" target="_blank" rel="noreferrer">먼저 저장한 값이 뒤늦은 수정에 덮이는 문제</a></li>
           <li><a href="https://dudurian.tistory.com/200" target="_blank" rel="noreferrer">PostgreSQL로 분산 스케줄러 락과 서킷브레이커 구현</a></li>
           <li><a href="https://dudurian.tistory.com/201" target="_blank" rel="noreferrer">브라우저에서 한국 좌표계 변환기 만들기</a></li>
-          <li><a href="https://dudurian.tistory.com/204" target="_blank" rel="noreferrer">Three.js 드로우콜 1,992번을 418번으로 줄이기</a></li>
         </ul>
       </section>
     </main>
