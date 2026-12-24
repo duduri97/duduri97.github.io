@@ -89,7 +89,7 @@ export const EN: Record<string, string> = {
   '공간 OpenAPI': 'Spatial OpenAPI',
   '타일 공장': 'Tile Factory',
   '지도 타일과 공간분석을 API로 내주는 게이트웨이예요.': 'A gateway that serves map tiles and spatial analysis as an API.',
-  '벡터 타일 11,182 TPS': 'Vector tiles at 11,182 TPS',
+  '점 100만 건 · 넓은 화면 515 → 2.7ms': '1M points · wide-view tile 515 → 2.7 ms',
   'SQL 튜닝 실험실': 'SQL tuning lab',
   '도서관': 'Library',
   '느린 조회를 실행계획으로 찾아 인덱스로 줄여요.': 'Finds slow queries from their plans and speeds them up with indexes.',

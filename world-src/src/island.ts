@@ -253,7 +253,7 @@ export const LANDMARKS: Landmark[] = [
   },
   {
     key: 'api', no: 3, emoji: '⚡', name: tr('공간 OpenAPI'), place: tr('타일 공장'),
-    line: tr('지도 타일과 공간분석을 API로 내주는 게이트웨이예요.'), stat: tr('벡터 타일 11,182 TPS'),
+    line: tr('지도 타일과 공간분석을 API로 내주는 게이트웨이예요.'), stat: tr('점 100만 건 · 넓은 화면 515 → 2.7ms'),
     href: 'https://github.com/duduri97/spatial-openapi-sdk', repo: 'spatial-openapi-sdk',
     x: -52, z: 52, hx: 10, hz: 8, door: [-52, 38],
   },
