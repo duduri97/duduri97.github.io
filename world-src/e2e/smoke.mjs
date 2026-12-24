@@ -1136,7 +1136,8 @@ try {
   // The ranking server is played by the test; with E2E_RANKING=1 the page talks to the one it was built for.
   if (part('race')) {
     const live = !!process.env.E2E_RANKING;
-    const rp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    // A low window: the world leaves out shadows and smooth edges, so a computer without a graphics card can drive.
+    const rp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1000, height: 590 } });
     watch(rp);
     const sent = {};
     const board = [];
@@ -1206,11 +1207,14 @@ try {
         }
         for (const code of [...held]) hold(code, false);
       });
+    // And a small one while driving: a big one is drawn too slowly to steer in 90 seconds.
+    await rp.setViewportSize({ width: 480, height: 300 });
     await rp.click('#race-room .btn-primary');
     await rp.waitForFunction(() => window.__world.race()?.phase === 'count', null, { timeout: 30_000 });
     if (await rp.isVisible('#quest')) fail('the panel should be out of the way during a race');
     await ride();
     await rp.waitForSelector('#race-room .race-time', { timeout: 15_000 }).catch(async () => fail(`no arrival: ${await rp.textContent('#banner')}`));
+    await rp.setViewportSize({ width: 1000, height: 590 });
     const time = await rp.textContent('#race-room .race-time');
     await rp.waitForSelector('#race-room .race-name input', { timeout: 15_000 });
     const said = await rp.textContent('#race-room .room-say');
