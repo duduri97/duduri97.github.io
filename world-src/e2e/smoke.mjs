@@ -1124,6 +1124,8 @@ try {
     await dp.waitForFunction(() => window.__world.delivered() === 4 && !document.querySelector('#room[open]'));
     if ((await dp.textContent('#depot-go')) !== '✓ 다시 하기') fail('the solved depot is not remembered');
     // Again on foot: E at the garage.
+    // The closed room first puts the walker a few steps back, a moment after it is gone.
+    await dp.waitForFunction(() => window.__world.player().z > -20);
     await dp.evaluate(() => window.__world.warpTo(0, -25));
     await rest(dp, 300);
     await dp.keyboard.press('KeyE');
