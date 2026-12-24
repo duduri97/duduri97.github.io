@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "world-ranking",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "vars": { "ORIGIN": "https://duduri97.github.io" },
+  "d1_databases": [{ "binding": "DB", "database_name": "world-ranking", "database_id": "aab42e22-d190-4002-9591-6c0d8abba1a0" }],
+  // 60 questions a minute from one address
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2601", "simple": { "limit": 60, "period": 60 } }]
+}

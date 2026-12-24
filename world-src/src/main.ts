@@ -51,6 +51,10 @@ import { DELIVERIES, ROAD_OPEN, bikesHome, readDelivery } from './delivery';
 import { playDelivery, type DeliveryHooks } from './delivery-view';
 import { depot } from './depot';
 import { createPhotoRoom, photoSize } from './photo';
+import { RACE_GOAL, RATE, clockText, dareOf, newRace, raceOn, shown, type Race } from './race';
+import { finishRun, readMine, startRun } from './race-api';
+import { BOARD_REACH, BOARD_SPOT, raceBoard } from './race-board';
+import { createRaceRoom } from './race-view';
 
 type Mode = 'tour' | 'story';
 /** The stories through the five project buildings; one at a time, each with its own place kept. */
@@ -111,6 +115,8 @@ declare global {
       /** Thirty-second tries: the one open now, and the ones solved. */
       trial(): TrialKey | null;
       trialsDone(): TrialKey[];
+      /** The scooter race: null, or how it stands and the clock in hundredths. */
+      race(): { phase: 'wait' | 'count' | 'run'; steps: number; heading: number; ranked: boolean } | null;
     };
   }
 }
@@ -181,6 +187,7 @@ function start(): void {
   scene.add(windows);
   const depotV = depot();
   scene.add(depotV);
+  scene.add(raceBoard());
   const walkable = [ground, vview.ground, vview.group.getObjectByName('bridge-deck')!];
   const tourColliders = new BoxIndex(worldColliders(island, village));
   const storyColliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
@@ -234,6 +241,12 @@ function start(): void {
   const DELIVERY_KEY = 'duduri97-world-delivery';
   let delivered = readDelivery(load<unknown>(DELIVERY_KEY, 0));
   let tale: TaleKey | null = null;
+  /** The scooter race: the visitor's own times, and the run going on now. */
+  const RACE_KEY = 'duduri97-world-race';
+  let mine = readMine(load<unknown>(RACE_KEY, null));
+  /** The time a dare link asks to beat. */
+  let dare: number | null = null;
+  let racing: { phase: 'wait' | 'count' | 'run'; run: Race; ticket: string | null; goAt: number; last: number } | null = null;
   let celebrated = visited.size >= LANDMARKS.length;
   const coinsTaken = new Set<number>(load<number[]>(COIN_KEY, []));
   const best = load<Partial<Record<MissionKey, number>>>(MISSION_KEY, {});
@@ -544,6 +557,10 @@ function start(): void {
   depotLabel.className = 'lm-label';
   depotLabel.textContent = tr('🛵 배달 본부');
   $('labels').appendChild(depotLabel);
+  const boardLabel = document.createElement('div');
+  boardLabel.className = 'lm-label';
+  boardLabel.textContent = tr('🏆 배달 대회 순위');
+  $('labels').appendChild(boardLabel);
 
   function renderQuest(): void {
     $('quest-count').textContent = `${visited.size}/${LANDMARKS.length}`;
@@ -558,6 +575,8 @@ function start(): void {
     }
     $('depot-btn').hidden = mode === 'story' || !!tale || !!mission;
     $('depot-go').textContent = delivered >= DELIVERIES.length ? tr('✓ 다시 하기') : delivered ? T`이어서 ${delivered + 1}/${DELIVERIES.length}` : tr('시작 →');
+    $('race-btn').hidden = mode === 'story' || !!tale || !!mission;
+    $('race-go').textContent = mine.best === null ? tr('도전 →') : T`${clockText(mine.best)}초`;
     $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
     if (mode === 'story') {
       $('side-title').textContent = tr('📖 이야기 여정');
@@ -838,6 +857,150 @@ function start(): void {
   }
   $('depot-btn').addEventListener('click', visitDepot);
 
+  /* ------------------------------------------------------ the scooter race */
+  /** Which scooter is used: the one that waits at the tile factory. */
+  const RACE_BIKE = 1;
+  const COUNTDOWN = 3000;
+  const raceRoom = createRaceRoom($<HTMLDialogElement>('race-room'), {
+    mine: () => mine,
+    keep: (m) => {
+      mine = m;
+      save(RACE_KEY, mine);
+      renderQuest();
+    },
+    start: () => void beginRace(),
+    closed: () => {
+      clock.getDelta();
+      canvas.focus();
+    },
+  });
+  function openRace(): void {
+    if (tale || mission || story || racing || mode !== 'tour' || room.busy || photoRoom.open || posing !== null) return;
+    if (talking) closeTalk();
+    standStill();
+    raceRoom.board(dare);
+  }
+  /** Everything at its place, then 3 · 2 · 1. The ticket of the ranking server is asked for meanwhile. */
+  async function beginRace(): Promise<void> {
+    endGuide(false);
+    if (talking) closeTalk();
+    if (riding !== null) dismount();
+    if (!$('bigmap').hidden) toggleBigMap(false);
+    $('quest').classList.remove('open');
+    $('banner').hidden = true;
+    hideToast();
+    standStill();
+    emote = 0;
+    destination = { x: RACE_GOAL[0], z: RACE_GOAL[1], label: '' };
+    const run = newRace();
+    const mark = { phase: 'wait' as 'wait' | 'count' | 'run', run, ticket: null as string | null, goAt: 0, last: 0 };
+    racing = mark;
+    riding = RACE_BIKE;
+    parcel.visible = true;
+    sitOnRacer();
+    yaw = run.scooter.heading + Math.PI;
+    $('stage').classList.add('racing');
+    $('race-hud').hidden = false;
+    $('race-count').hidden = false;
+    $('race-count').textContent = '…';
+    drawRaceClock();
+    canvas.focus();
+    window.portalBeacon?.trackAction();
+    const ticket = await startRun();
+    if (racing !== mark) return;
+    mark.ticket = ticket;
+    mark.goAt = performance.now() + COUNTDOWN;
+    mark.phase = 'count';
+  }
+  function sitOnRacer(): void {
+    if (!racing) return;
+    const s = { ...shown(racing.run), id: RACE_BIKE };
+    scooters[RACE_BIKE] = s;
+    player = { ...player, x: s.x, z: s.z, y: s.y, heading: s.heading, moving: Math.abs(s.speed) > 0.2, grounded: true, vy: 0 };
+  }
+  function leaveRace(): void {
+    racing = null;
+    destination = null;
+    parcel.visible = false;
+    scooters[RACE_BIKE] = { ...scooters[RACE_BIKE], speed: 0 };
+    $('stage').classList.remove('racing');
+    $('race-hud').hidden = true;
+    $('race-count').hidden = true;
+    renderQuest();
+  }
+  function drawRaceClock(): void {
+    if (!racing) return;
+    const { steps } = racing.run;
+    $('race-clock').textContent = clockText(steps);
+    const aim = dare ?? mine.best;
+    const left = aim === null ? 0 : aim - steps;
+    const goal = $('race-aim');
+    goal.hidden = aim === null;
+    if (aim !== null) goal.textContent = left > 0 ? T`목표 ${clockText(aim)} · ${Math.ceil(left / RATE)}초 남음` : T`목표 ${clockText(aim)} 지남`;
+    goal.classList.toggle('late', left <= 0);
+  }
+  /** One picture of the race: the countdown, or the scooter driven on by the time that really passed. */
+  function tickRace(throttle: number, steer: number): void {
+    if (!racing || racing.phase === 'wait') return;
+    const now = performance.now();
+    const count = $('race-count');
+    if (racing.phase === 'count') {
+      const left = racing.goAt - now;
+      const text = left > 0 ? String(Math.ceil(left / 1000)) : tr('출발!');
+      if (count.textContent !== text) {
+        count.textContent = text;
+        count.classList.remove('beat');
+        void count.offsetWidth;
+        count.classList.add('beat');
+      }
+      if (left > 0) return;
+      racing.phase = 'run';
+      racing.last = racing.goAt;
+    }
+    const { run } = racing;
+    raceOn(run, { throttle, steer }, Math.max(0, now - racing.last) / 1000, colliders);
+    racing.last = now;
+    if (run.steps > 70) count.hidden = true;
+    sitOnRacer();
+    drawRaceClock();
+    if (run.state === 'done') arrive(run, racing.ticket);
+    else if (run.state !== 'run') {
+      const late = run.state === 'late';
+      leaveRace();
+      banner('fail', 'RACE', late ? tr('시간이 다 됐어요') : tr('화면이 멈췄어요'), late ? tr('90초 안에 도착해야 해요. 다시 도전해요!') : tr('다른 창을 보는 동안은 잴 수 없어요. 다시 도전해요!'));
+      dismount();
+    }
+  }
+  function arrive(run: Race, ticket: string | null): void {
+    const { steps, path } = run;
+    const record = mine.best === null || steps < mine.best;
+    const again = mine.runs > 0;
+    mine = { ...mine, runs: mine.runs + 1, best: record ? steps : mine.best };
+    save(RACE_KEY, mine);
+    leaveRace();
+    dismount();
+    standStill();
+    const verdict = ticket
+      ? finishRun({ ticket, steps, path, device: coarse ? 'phone' : 'pc', again, dared: dare !== null }).then((a) => (a.ok ? a.data : null))
+      : Promise.resolve(null);
+    raceRoom.result({ steps, ticket, dare, record: record && again }, verdict);
+  }
+  function quitRace(): void {
+    if (!racing) return;
+    leaveRace();
+    dismount();
+    canvas.focus();
+  }
+  // Nothing is drawn behind another window, so nobody drives either.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && racing?.phase === 'run') racing.run.state = 'lost';
+  });
+  $('race-btn').addEventListener('click', openRace);
+  $('race-again').addEventListener('click', () => {
+    if (racing && racing.phase !== 'wait') void beginRace();
+  });
+  $('race-stop').addEventListener('click', quitRace);
+
   /* ------------------------------------------ the blank map, five buildings */
   let afterSolved = false;
   const taleStops = () => (tale === 'outage' ? OUTAGE_STOPS : STOPS);
@@ -999,7 +1162,7 @@ function start(): void {
     failed: () => toast(tr('사진을 만들지 못했어요. 다시 찍어 주세요.'), 2600),
   });
   function startPhoto(): void {
-    if (!$('intro').hidden || room.busy || photoRoom.open || posing !== null) return;
+    if (!$('intro').hidden || racing || raceRoom.open || room.busy || photoRoom.open || posing !== null) return;
     keys.clear();
     joy.x = joy.y = 0;
     target = null;
@@ -1120,6 +1283,7 @@ function start(): void {
 
   type Action = { label: string; run(): void; /** A long title: the round phone button just says 시작. */ start?: true } | null;
   function currentAction(): Action {
+    if (racing) return null;
     if (talking) return { label: tr('다음'), run: nextLine };
     if (story) {
       const lab = riding === null && !years && !harp.shown && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
@@ -1142,6 +1306,8 @@ function start(): void {
         return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
       if (!mission && !story && !tale && mode === 'tour' && atDepot()) return { label: tr('🛵 배달 본부'), run: openDepot };
+      if (!mission && !story && !tale && mode === 'tour' && Math.hypot(player.x - BOARD_SPOT[0], player.z - BOARD_SPOT[1]) < BOARD_REACH)
+        return { label: tr('🏆 배달 대회 순위'), run: openRace };
       const s = nearestScooter(scooters, player.x, player.z);
       if (s) return { label: tr('🛴 타기'), run: () => mount(s) };
       return null;
@@ -2153,11 +2319,18 @@ function start(): void {
     KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyQ: 'q', KeyZ: 'q', KeyC: 'c',
   };
   addEventListener('keydown', (e) => {
-    if ($('intro').hidden === false || room.busy || photoRoom.open || posing !== null) return;
+    if ($('intro').hidden === false || room.busy || photoRoom.open || raceRoom.open || posing !== null) return;
     if ((e.target as HTMLElement).closest('input, textarea, summary, a, button') && e.code !== 'Escape') {
       if (e.code === 'Space' || e.code === 'Enter') return;
     }
     if (!$('bigmap').hidden && e.code !== 'KeyM' && e.code !== 'Escape') return;
+    // On the race course only the handlebar, the horn, again (R) and stop (Esc).
+    if (racing && !KEYMAP[e.code] && e.code !== 'KeyH') {
+      if (e.code === 'KeyR' && !e.repeat && racing.phase !== 'wait') void beginRace();
+      else if (e.code === 'Escape') quitRace();
+      else if (e.code === 'Space') e.preventDefault();
+      return;
+    }
     const string = harp.shown ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : null;
     if (string) {
       if (!e.repeat) harp.press(Number(string[1]) - 1);
@@ -2696,7 +2869,7 @@ function start(): void {
   addEventListener('resize', () => {
     resize();
     // Resizing wipes the canvas, and nothing redraws it while a try is open.
-    if (room.busy || photoRoom.open) renderer.render(scene, camera);
+    if (room.busy || photoRoom.open || raceRoom.open) renderer.render(scene, camera);
   });
   resize();
 
@@ -2774,7 +2947,7 @@ function start(): void {
   let lastPrompt = '';
   function frame(): void {
     const rawDt = clock.getDelta();
-    if (room.busy || photoRoom.open) {
+    if (room.busy || photoRoom.open || raceRoom.open) {
       requestAnimationFrame(frame);
       return;
     }
@@ -2799,7 +2972,17 @@ function start(): void {
     const right = still * ((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + joy.x);
 
     let speed = 0;
-    if (riding !== null) {
+    if (racing) {
+      tickRace(Math.max(-1, Math.min(1, fwd)), Math.max(-1, Math.min(1, right)));
+      const s = scooters[RACE_BIKE];
+      speed = Math.abs(s.speed);
+      steerNow += (right - steerNow) * Math.min(1, dt * 8);
+      // Behind the scooter, also at the start; in real time, so slow devices see the road too.
+      if (!dragging && !keys.has('q') && !keys.has('c')) {
+        const want = s.heading + Math.PI;
+        yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * Math.min(1, storyDt * 4);
+      }
+    } else if (riding !== null) {
       const s = driveStep(scooters[riding], { throttle: Math.max(-1, Math.min(1, fwd)), steer: Math.max(-1, Math.min(1, right)), brake: false }, dt, colliders);
       scooters[riding] = s;
       if (s.bumped && Math.abs(s.speed) > 2) toast(tr('쿵! 💥'), 700);
@@ -2899,7 +3082,7 @@ function start(): void {
     if (talking && Math.hypot(player.x - talking.npc.x, player.z - talking.npc.z) > NPC_REACH + 2) closeTalk();
 
     // Coins.
-    const got = coinsInReach(coins, coinsTaken, player.x, player.z);
+    const got = racing ? [] : coinsInReach(coins, coinsTaken, player.x, player.z);
     if (got.length) {
       for (const i of got) {
         coinsTaken.add(i);
@@ -2928,7 +3111,7 @@ function start(): void {
     markers.visible = mode === 'tour';
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
-    const next = mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? taleTarget() ?? guideTarget());
+    const next = racing ? RACE_GOAL : mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? taleTarget() ?? guideTarget());
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
 
     // Story scenes.
@@ -3029,7 +3212,7 @@ function start(): void {
       showCard(near);
     }
 
-    tickGuide();
+    if (!racing) tickGuide();
 
     // Region banner when crossing into a new area.
     const reg = regionAt(player.x, player.z);
@@ -3038,7 +3221,7 @@ function start(): void {
       $('region').textContent = tr(reg);
       if (playTime - regionShownAt > 6 && (reg === '한옥 마을' || reg === '돌다리' || reg === '전망 언덕' || reg === '프로젝트 캠퍼스' || reg === '바닷길')) {
         regionShownAt = playTime;
-        if (!mission && !story && !tale) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
+        if (!mission && !story && !tale && !racing) banner('region', 'AREA', tr(reg), reg === '한옥 마을' ? tr('기와지붕 사이로 청사초롱이 걸린 마을') : '');
         else if (reg === '바닷길') banner('region', 'AREA', tr('🌊 바닷길'), tr('양옆으로 바닷물이 벽처럼 섰어요'));
       }
     }
@@ -3069,6 +3252,9 @@ function start(): void {
     const dp = atCrane() ? null : project(DEPOT.x, heightAt(DEPOT.x, DEPOT.z) + 8, DEPOT.z, 200);
     depotLabel.style.display = dp ? '' : 'none';
     if (dp) depotLabel.style.transform = `translate(${dp[0]}px, ${dp[1]}px) translate(-50%, -100%)`;
+    const bp = project(BOARD_SPOT[0], heightAt(...BOARD_SPOT) + 5, BOARD_SPOT[1], 60);
+    boardLabel.style.display = bp ? '' : 'none';
+    if (bp) boardLabel.style.transform = `translate(${bp[0]}px, ${bp[1]}px) translate(-50%, -100%)`;
     NPCS.forEach((n, i) => {
       const close = Math.hypot(player.x - n.x, player.z - n.z) < 16 && !(tale && i === ROBOT);
       const p = close ? project(n.x, heightAt(n.x, n.z) + 3, n.z, 60) : null;
@@ -3141,6 +3327,7 @@ function start(): void {
     power: () => Object.fromEntries(LANDMARKS.map((l) => [l.key, windows.power(l.key)])) as Record<LandmarkKey, number>,
     trial: () => room.current,
     trialsDone: () => [...trialsDone].filter(isTrial),
+    race: () => racing && { phase: racing.phase, steps: racing.run.steps, heading: racing.run.scooter.heading, ranked: !!racing.ticket },
   };
   document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => {
     b.setAttribute('aria-checked', String(b.dataset.mode === mode));
@@ -3172,6 +3359,14 @@ function start(): void {
     } else if (!startLm) banner('region', 'WELCOME', tr('프로젝트 캠퍼스'), tr('스쿠터를 타고 섬을 둘러보세요 🛴'));
   });
   if (startLm) enter.click();
+  // A dare from a friend, or a link to the race: the boards open at once.
+  if (new URLSearchParams(location.search).get('race') === 'delivery') {
+    dare = dareOf(location.search);
+    setMode('tour');
+    enter.click();
+    $('banner').hidden = true;
+    openRace();
+  }
   // A link from the portfolio's front page straight to the depot.
   if (new URLSearchParams(location.search).get('play') === 'delivery') {
     setMode('tour');

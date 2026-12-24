@@ -46,8 +46,9 @@ flowchart LR
     User --> POOL["Little's Law HikariCP x PgBouncer Sizer"]
 ```
 
-- **Zero Backend Dependency**: Static HTML/CSS/Vanilla JS (`0` build step required to run locally—just serve the root directory with any static HTTP server such as `npx serve .`).
+- **Zero Backend Dependency (tools)**: Static HTML/CSS/Vanilla JS (`0` build step required to run locally—just serve the root directory with any static HTTP server such as `npx serve .`).
 - **Shareable State Without Databases**: Coordinates, WKT geometries, pool parameters, and encoded plans are serialized into URL query parameters (`?crs=...`, `?wkt=...`, `?inst=...`) for instant peer sharing.
+- **One exception, the World race**: its ranking runs on a small Cloudflare Worker with D1 (`world-src/ranking`). It keeps the nickname, time and path a visitor chooses to post, and no address.
 - **PWA & Keyboard-First UX**: Includes `manifest.json`, custom `404.html` recovery navigation, bidirectional `hreflang` (`ko`/`en`), and a global `Ctrl+K` command palette (`assets/portal-beacon.js`).
 
 ## License

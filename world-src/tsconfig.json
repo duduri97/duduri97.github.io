@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "ranking/worker.ts", "ranking/names.ts"]
 }

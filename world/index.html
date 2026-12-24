@@ -23,8 +23,8 @@
       })();
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous" />
-    <script type="module" crossorigin src="./assets/index-BDw0L_2t.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DAzypc7D.css">
+    <script type="module" crossorigin src="./assets/index-Wm6djDNh.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-O-j796sS.css">
   </head>
   <body>
     <header class="d-bar" id="bar">
@@ -63,6 +63,7 @@
         <button type="button" class="journey-btn" id="journey-btn"><span aria-hidden="true">🧩</span><b>빈 지도를 채워라</b><small>3분 이야기</small><em id="journey-go">시작 →</em></button>
         <button type="button" class="journey-btn night" id="outage-btn"><span aria-hidden="true">🚨</span><b>불 꺼진 밤</b><small>3분 이야기</small><em id="outage-go">시작 →</em></button>
         <button type="button" class="journey-btn depot" id="depot-btn"><span aria-hidden="true">🛵</span><b>지도 배달 본부</b><small>1분씩 네 판</small><em id="depot-go">시작 →</em></button>
+        <button type="button" class="journey-btn race" id="race-btn"><span aria-hidden="true">🏁</span><b>스쿠터 배달 대회</b><small>순위 도전</small><em id="race-go">도전 →</em></button>
         <ol class="quest-list" id="quest-list"></ol>
         <div class="side-head"><strong id="side-title">미니 미션</strong><small id="side-count">0/3</small><button type="button" class="mode-switch" id="mode-switch">📖 이야기 여정</button></div>
         <ol class="side-list" id="side-list"></ol>
@@ -70,6 +71,12 @@
 
       <div class="hud-run" id="run" hidden></div>
       <div class="hud-run guide" id="guide" role="status" hidden><b id="guide-n"></b><span id="guide-text"></span><button type="button" id="guide-skip">건너뛰기</button></div>
+
+      <div class="race-hud" id="race-hud" hidden>
+        <strong id="race-clock">0.00</strong><span id="race-aim" hidden></span>
+        <button type="button" id="race-again"><span>↺ 처음부터</span><kbd>R</kbd></button><button type="button" id="race-stop">그만두기</button>
+      </div>
+      <div class="race-count" id="race-count" role="status" hidden></div>
 
       <div class="hud-map" id="minimap-wrap" hidden>
         <canvas id="minimap" width="360" height="360" aria-label="미니맵. 내 방향 기준으로 돌아갑니다. 노란 선이 가는 길입니다. 누르면 큰 지도가 열립니다."></canvas>
@@ -94,6 +101,7 @@
 
       <dialog class="room" id="room" aria-labelledby="room-title"></dialog>
       <dialog class="room photo-room" id="photo-room" aria-labelledby="photo-title"></dialog>
+      <dialog class="room race-room" id="race-room" aria-labelledby="race-title"></dialog>
       <div class="flash" id="flash" aria-hidden="true" hidden></div>
 
       <div class="hud-help" id="help" hidden>

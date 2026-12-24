@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 // One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
-const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage', 'depot'];
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage', 'depot', 'race'];
 const only = process.argv[2];
 if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
 const part = (name) => !only || only === name;
@@ -1130,6 +1130,131 @@ try {
     await dp.waitForSelector('#room[open]');
     await dp.close();
     console.log('PASS the delivery depot: from the link, all four troubles, the measured numbers, again with E');
+  }
+
+  // The scooter race, opened by a dare link: countdown, a real ride with the keys, the place, a nickname, the boards.
+  // The ranking server is played by the test; with E2E_RANKING=1 the page talks to the one it was built for.
+  if (part('race')) {
+    const live = !!process.env.E2E_RANKING;
+    const rp = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 800 } });
+    watch(rp);
+    const sent = {};
+    const board = [];
+    let down = false;
+    if (!live) {
+      await rp.route(/world-ranking\.[a-z0-9-]+\.workers\.dev\//, (route) => {
+        const path = new URL(route.request().url()).pathname.slice(1);
+        const say = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+        if (route.request().method() === 'POST') sent[path] = JSON.parse(route.request().postData());
+        if (down) return say(503, { error: 'database' });
+        const place = { week: { rank: 1, total: board.length }, all: { rank: 1, total: board.length } };
+        if (path === 'start') return say(200, { ticket: 'test' });
+        if (path === 'finish') return say(200, place);
+        if (path === 'name') {
+          board.push({ name: sent.name.name, steps: sent.finish.steps, device: sent.finish.device, tag: 'abcdef01' });
+          return say(200, { ...place, name: sent.name.name, tag: 'abcdef01' });
+        }
+        if (path === 'forget') return say(200, { removed: board.splice(0).length });
+        return say(200, { from: '2026-12-21', week: board, all: board, maker: 1800 });
+      });
+    }
+    await rp.goto(`${BASE}?race=delivery&beat=8900`, { waitUntil: 'domcontentloaded' });
+    await rp.waitForSelector('#race-room[open]', { timeout: 60_000 });
+    if (!(await rp.textContent('#race-room .race-dare'))?.includes('89.00초')) fail('the dare link does not say what to beat');
+    await rp.waitForFunction(() => document.querySelector('.race-board .race-note')?.textContent.includes('첫 번째'), null, { timeout: 15_000 });
+
+    /** Rides with the arrow keys along an open way; slower when few pictures are drawn, and backs off when stuck. */
+    const ride = () =>
+      rp.evaluate(async () => {
+        const way = [[-27, 19], [-12, 13], [3, -2], [18, -17], [33, -32], [36, -47], [39, -62], [54, -74], [69, -80], [84, -86], [99, -101], [111, -113], [126, -125], [138, -140], [153, -152], [168, -167], [180, -182], [193, -193]];
+        const canvas = document.getElementById('world');
+        const held = new Set();
+        const hold = (code, on) => {
+          if (held.has(code) === on) return;
+          on ? held.add(code) : held.delete(code);
+          canvas.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true }));
+        };
+        const picture = () => new Promise((r) => requestAnimationFrame(r));
+        while (window.__world.race()?.phase !== 'run') await picture();
+        let before = { ...window.__world.player(), at: performance.now() };
+        let still = 0;
+        let back = 0;
+        let side = 1;
+        for (let race; (race = window.__world.race()); await picture()) {
+          const me = window.__world.player();
+          const now = performance.now();
+          const dt = Math.max(0.001, (now - before.at) / 1000);
+          const speed = Math.hypot(me.x - before.x, me.z - before.z) / dt;
+          before = { ...me, at: now };
+          while (way.length > 1 && Math.hypot(way[0][0] - me.x, way[0][1] - me.z) < 9) way.shift();
+          const want = Math.atan2(way[0][0] - me.x, way[0][1] - me.z);
+          const off = Math.atan2(Math.sin(want - race.heading), Math.cos(want - race.heading));
+          still = speed < 1.5 && race.steps > 100 ? still + dt : 0;
+          if (still > 0.8) {
+            back = 0.9;
+            still = 0;
+            side = -side;
+          }
+          back -= dt;
+          // Turning goes on until the next picture, so the wheel is only held when that does not turn too far.
+          const enough = Math.max(0.06, dt * 1.3);
+          const top = Math.min(26, 2.2 / dt) * (Math.abs(off) > 0.5 ? 0.35 : 1);
+          hold('ArrowDown', back > 0 || speed > top * 1.5);
+          hold('ArrowUp', back <= 0 && speed < top);
+          hold('ArrowRight', back > 0 ? side > 0 : off < -enough);
+          hold('ArrowLeft', back > 0 ? side < 0 : off > enough);
+        }
+        for (const code of [...held]) hold(code, false);
+      });
+    await rp.click('#race-room .btn-primary');
+    await rp.waitForFunction(() => window.__world.race()?.phase === 'count', null, { timeout: 30_000 });
+    if (await rp.isVisible('#quest')) fail('the panel should be out of the way during a race');
+    await ride();
+    await rp.waitForSelector('#race-room .race-time', { timeout: 15_000 }).catch(async () => fail(`no arrival: ${await rp.textContent('#banner')}`));
+    const time = await rp.textContent('#race-room .race-time');
+    await rp.waitForSelector('#race-room .race-name input', { timeout: 15_000 });
+    const said = await rp.textContent('#race-room .room-say');
+    if (!said.includes('도전 성공') || !said.includes('1등 기록')) fail(`the arrival says: ${said}`);
+    if (!live && (sent.finish.dared !== true || sent.finish.again !== false || sent.finish.path.length !== (Math.ceil(sent.finish.steps / 20) + 1) * 2)) fail('the run was not sent whole');
+    console.log(`PASS a race from a dare link, ${time} s`);
+    await rp.fill('#race-room .race-name input', '010-1234');
+    await rp.press('#race-room .race-name input', 'Enter');
+    await rp.waitForSelector('#race-room .race-name .bad');
+    await rp.fill('#race-room .race-name input', '달리는 고양이');
+    await rp.press('#race-room .race-name input', 'Enter');
+    await rp.waitForSelector('#race-room .race-board li.me', { timeout: 15_000 });
+    const row = await rp.textContent('#race-room .race-board li.me');
+    if (!row.includes('달리는 고양이') || !row.includes(time)) fail(`the own line shows ${row}`);
+    await rp.click('#race-room .room-close');
+    if (!(await rp.textContent('#race-go')).includes(time)) fail('the best time is not remembered');
+
+    // Stopped with Esc, then off the boards again.
+    await rp.click('#race-btn');
+    await rp.click('#race-room .btn-primary');
+    await rp.waitForFunction(() => window.__world.race()?.phase === 'run', null, { timeout: 30_000 });
+    await rp.keyboard.press('Escape');
+    await rp.waitForFunction(() => !window.__world.race() && !window.__world.riding());
+    await rp.click('#race-btn');
+    await rp.click('#race-room .race-drop');
+    await rp.click('#race-room .race-drop');
+    await rp.waitForFunction(() => document.querySelector('.race-board .race-note')?.textContent.includes('첫 번째'), null, { timeout: 15_000 });
+    await rp.click('#race-room .room-close');
+    // The board at the lookout, on foot; without the server the race can still start.
+    down = true;
+    await rp.evaluate(() => window.__world.warpTo(202, -184));
+    await rest(rp, 300);
+    await rp.keyboard.press('KeyE');
+    await rp.waitForSelector('#race-room[open]');
+    if (!live) {
+      errors.length = 0;
+      await rp.waitForFunction(() => document.querySelector('.race-board .race-note')?.textContent.includes('달리기는 할 수 있어요'), null, { timeout: 15_000 });
+      await rp.click('#race-room .btn-primary');
+      await rp.waitForFunction(() => window.__world.race()?.phase === 'run' && !window.__world.race().ranked, null, { timeout: 30_000 });
+      // The browser itself writes the refused questions to the console.
+      errors.splice(0, errors.length, ...errors.filter((e) => !/503/.test(e)));
+    }
+    await rp.close();
+    console.log('PASS a nickname on the boards, taken off again, stopped with Esc, and a race without the server');
   }
 
   if (errors.length) fail(`page errors: ${errors.slice(0, 3).join(' | ')}`);
