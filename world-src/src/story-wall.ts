@@ -1,5 +1,5 @@
 /**
- * "느헤미야의 성벽": a broken wall with a gate at the end of the village's west lane. Four gaps are
+ * "느헤미야의 성벽": a broken wall with a gate at the west end of the campus. Four gaps are
  * filled with stones that have to be turned the right way, two watch fires are lit and the gate is
  * hung. Procedural meshes only, like the other scenes.
  */
@@ -40,7 +40,7 @@ const THICK = 0.95;
 const HELPERS = 8;
 /** Bottom of the wall at a gap: level for its columns. */
 const baseAt = (z: number) => heightAt(X, z) - 0.1;
-/** Seen from the village, facing west: the first column is on the left, which is the south. */
+/** Seen from the plaza, facing west: the first column is on the left, which is the south. */
 const cellZ = (z: number, col: number) => z - (col - 1) * C;
 const cellY = (z: number, row: number) => baseAt(z) + (2 - row) * C + C / 2;
 const inGate = (z: number) => Math.abs(z - RAMPART.gate) < RAMPART.open + 0.5;
@@ -193,7 +193,7 @@ export function wallView(): WallView {
     const c = someone([0, 5, 1, 3, 2, 4, 5, 0][i], i % 2 ? 1.05 : 1.2);
     people.add(c);
     const [gx, gz] = WALL_GAPS[Math.floor(i / 2)];
-    return { ...person(c), from: [-84 - (i % 3) * 2, 600 + i * 1.3] as Point, to: [gx - 0.7 + (i % 2) * 1.5, gz + (i < 4 ? -1 : 1) * (i % 2 ? 3.3 : 2.3)] as Point };
+    return { ...person(c), from: [X + 25 - (i % 3) * 2, RAMPART.gate - 5 + i * 1.3] as Point, to: [gx - 0.7 + (i % 2) * 1.5, gz + (i < 4 ? -1 : 1) * (i % 2 ? 3.3 : 2.3)] as Point };
   });
   const guards = WATCH_FIRES.map((_, i) => {
     const c = someone([2, 1][i], 1.25);

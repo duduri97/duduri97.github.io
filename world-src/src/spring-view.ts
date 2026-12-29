@@ -624,9 +624,10 @@ function soil(): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(w, d, 28, 20).rotateX(-Math.PI / 2);
   const [cx, cz] = [(x0 + x1) / 2, (z[0] + z[4]) / 2];
   const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(cx + p.getX(i), cz + p.getZ(i)) + 0.07);
+  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(cx + p.getX(i), cz + p.getZ(i)) + 0.1);
   geo.computeVertexNormals();
-  const m = mesh(geo, lambert('#b9985a'), false);
+  // The campus paving lies just above the ground, and this just above the paving.
+  const m = mesh(geo, lambert('#b9985a', { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), false);
   m.position.set(cx, 0, cz);
   return m;
 }

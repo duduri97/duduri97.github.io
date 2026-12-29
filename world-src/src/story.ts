@@ -238,16 +238,16 @@ export const NEIGHBOURS: Point[] = [
 export const BOAT_DOCK: Point = [-127.5, 668];
 export const SEA_LIGHT: Point = [-240, 668];
 export const SEA_BOAT: Point = [-172, 668];
-/** 요나: the pier on the east shore, the bow where the fish waits, three lamps, the city. */
-export const JONAH_PIER: Point = [163, 668];
-export const JONAH_FISH: Point = [235, 668];
+/** 요나: the pier on the city island's east coast, the bow where the fish waits, three lamps, the edge of the city. */
+export const JONAH_PIER: Point = [419, -150];
+export const JONAH_FISH: Point = [491, -150];
 export const BELLY_LAMPS: Point[] = [
   [410, 671.5],
   [420, 664.5],
   [430, 671.5],
 ];
 export const BELLY_HEART: Point = [436, 668];
-export const CITY: Point = [72, 680];
+export const CITY: Point = [309, -105];
 
 /** 씨 뿌리는 사람: four kinds of ground behind the village; only one lets the seed live. */
 export interface Soil {
@@ -307,22 +307,23 @@ export const CAVE: Point = [173, -204];
 export const CAVE_FRONT: Point = [173, -195];
 export const ELISHA: Point = [212.8, -153];
 export const ELISHA_FRONT: Point = [210.4, -154];
-/** 느헤미야: a wall with a gate where the village's west lane ends, four gaps in it, two watch fires. */
-export const RAMPART = { x: -109, z0: 577, z1: 633, gate: 605, open: 3.2 } as const;
-export const WALL_GAPS: Point[] = [589.5, 597, 613, 620.5].map((z) => [RAMPART.x + 3.6, z] as Point);
-export const WALL_CALL: Point = [-101, 605];
+/** 느헤미야: a wall with a gate at the west end of the campus, four gaps in it, two watch fires. */
+export const RAMPART = { x: -72, z0: -83, z1: -27, gate: -55, open: 3.2 } as const;
+export const WALL_GAPS: Point[] = [-70.5, -63, -47, -39.5].map((z) => [RAMPART.x + 3.6, z] as Point);
+export const WALL_CALL: Point = [-64, -55];
 export const WATCH_FIRES: Point[] = [
-  [-102.6, 601.2],
-  [-102.6, 608.8],
+  [-65.6, -58.8],
+  [-65.6, -51.2],
 ];
 export const GATE_POSTS: Point[] = [
-  [-106, 602.6],
-  [-106, 607.4],
+  [-69, -57.4],
+  [-69, -52.6],
 ];
-/** 다윗: a harp under the cherry tree, and the place to play in front of the pavilion by the pond. */
-export const HARP_TREE: Point = [-27.6, 650];
-export const HARP_SPOT: Point = [-27.6, 664];
-export const KING: Point = [-34.6, 664];
+/** 다윗: a harp under the cherry tree, and the king's pavilion east of the plaza, and the place to play in front of it. */
+export const PAVILION = { x: 62, z: 6, hx: 4.5, hz: 4.5 } as const;
+export const HARP_TREE: Point = [70.4, -8];
+export const HARP_SPOT: Point = [70.4, 6];
+export const KING: Point = [63.4, 6];
 /** 엠마오: from the village gate over the stone bridge to a small house on the city's south shore. */
 export const EMMAUS_FRIEND: Point = [0, 560];
 export const EMMAUS_ROAD: Point[] = [
@@ -346,19 +347,19 @@ export const SIDES: [Point, Point] = [
 export const NET_SPOT: Point = [107.5, 745];
 export const SHORE_FIRE: Point = [100, 750];
 export const SHORE_SEAT: Point = [98, 748.2];
-/** 룻: a barley field in rows behind the village, reaped from the north; a mat, a house by the lane. */
-export const FIELD_ROWS = { x0: 76, x1: 106, z: [709, 714, 719, 724, 729] } as const;
+/** 룻: a barley field in rows on the south-west of the campus, reaped from the north; a mat, and Naomi waiting by the path. */
+export const FIELD_ROWS = { x0: -66, x1: -36, z: [59, 64, 69, 74, 79] } as const;
 export const FIELD: Point[] = [
   ...FIELD_ROWS.z.flatMap((z, i): Point[] => (i % 2 ? [[FIELD_ROWS.x1, z], [FIELD_ROWS.x0, z]] : [[FIELD_ROWS.x0, z], [FIELD_ROWS.x1, z]])),
   // Back along the edge to where they began.
-  [110, 729],
-  [110, 706.5],
+  [-32, 79],
+  [-32, 56.5],
   [FIELD_ROWS.x0, FIELD_ROWS.z[0]],
 ];
-export const FOREMAN: Point = [70, 707];
-export const THRESH: Point = [103, 704];
-export const NAOMI: Point = [104.5, 685];
-/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the wall, a house and its table. */
+export const FOREMAN: Point = [-72, 57];
+export const THRESH: Point = [-39, 54];
+export const NAOMI: Point = [-68, 34];
+/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the king's pavilion, the wall, a house and its table. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
@@ -368,6 +369,7 @@ export const STORY_BOXES = [
   { x: CAVE[0], z: CAVE[1], hx: 5.4, hz: 4 },
   { x: EMMAUS_HOUSE[0], z: EMMAUS_HOUSE[1], hx: 4.6, hz: 3.2 },
   { x: EMMAUS_BOARD[0], z: EMMAUS_BOARD[1], hx: 1.3, hz: 0.7 },
+  PAVILION,
   { x: RAMPART.x, z: (RAMPART.z0 + RAMPART.gate - RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.gate - RAMPART.open - RAMPART.z0) / 2 },
   { x: RAMPART.x, z: (RAMPART.z1 + RAMPART.gate + RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.z1 - RAMPART.gate - RAMPART.open) / 2 },
 ];
@@ -408,7 +410,7 @@ export const EXTRAS: ChapterDef[] = [
   },
   {
     key: 'jonah', emoji: '🐋', title: tr('요나와 큰 물고기'), motif: tr('요나 1~3장'), time: 'any', extra: true,
-    start: [150, 668],
+    start: [406, -150],
     intro: tr('가라는 곳 말고 반대쪽으로 가는 배를 탔어요. 그런데 하늘이 심상치 않아요.'),
     outro: tr('도시 사람들이 귀를 기울이고 마음을 돌이켰어요. 멀리 돌아왔지만 늦지 않았어요.'),
     steps: [
@@ -485,7 +487,7 @@ export const EXTRAS: ChapterDef[] = [
   },
   {
     key: 'nehemiah', emoji: '🪨', title: tr('느헤미야의 성벽'), motif: tr('느헤미야 2~6장'), time: 'any', extra: true,
-    start: [-86, 605],
+    start: [-49, -55],
     intro: tr('오래전에 무너진 성벽이 그대로예요. 혼자서는 못 하지만, 이웃이 모두 한 칸씩 맡는다면요?'),
     outro: tr('쉰두 날 만에 성벽이 이어졌어요. 저마다 자기 앞 한 칸씩 맡은 덕분이에요.'),
     steps: [
@@ -498,7 +500,7 @@ export const EXTRAS: ChapterDef[] = [
   },
   {
     key: 'david', emoji: '🎵', title: tr('다윗의 수금'), motif: tr('사무엘상 16장'), time: 'dusk', extra: true,
-    start: [-14, 652],
+    start: [84, -6],
     intro: tr('마음이 어두워 잠 못 이루는 왕이 있어요. 양을 치던 다윗이 수금을 들고 찾아가요.'),
     outro: tr('왕의 마음이 가벼워졌어요. 작은 손으로 탄 노래가 어두운 방에 불을 켰어요.'),
     steps: [
@@ -539,7 +541,7 @@ export const EXTRAS: ChapterDef[] = [
   },
   {
     key: 'ruth', emoji: '🌾', title: tr('룻의 이삭'), motif: tr('룻기 2장'), time: 'day', extra: true,
-    start: [63, 707.5],
+    start: [-79, 57.5],
     intro: tr('낯선 땅에 온 룻이 시어머니와 먹을 것을 구하러 보리밭에 왔어요. 먼저 밭 주인에게 물어봐요.'),
     outro: tr('밭 주인 보아스가 일꾼들에게 일부러 흘려 두라고 했대요. 룻이 부끄럽지 않게, 아무 말 없이요.'),
     steps: [

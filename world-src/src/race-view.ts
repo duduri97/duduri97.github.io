@@ -58,7 +58,7 @@ export function createRaceRoom(dialog: HTMLDialogElement, hooks: RaceRoomHooks):
     const t = el('h2', '', title);
     t.id = 'race-title';
     t.tabIndex = -1;
-    box.append(el('span', 'd-label', tr('타일 공장 → 언덕 전망대')), t);
+    box.append(el('span', 'd-label', tr('광장 옆 → 언덕 전망대')), t);
     const x = button('room-close', '✕', () => dialog.close());
     x.setAttribute('aria-label', tr('대회 창 닫기'));
     h.append(box, x);

@@ -73,7 +73,7 @@ describe('the garage on the island', () => {
     expect(blocked(...DEPOT.door, solid)).toBe(false);
     for (let z = 0; z > DEPOT.door[1]; z -= 1) if (z < -6) expect(blocked(0, z, solid), `z ${z}`).toBe(false);
     expect(blocked(DEPOT.x, DEPOT.z, solid)).toBe(true);
-    expect(pathDistance(DEPOT.x, DEPOT.z)).toBeGreaterThan(DEPOT.hx + 4);
+    expect(pathDistance(DEPOT.x, DEPOT.z)).toBeGreaterThan(DEPOT.hz + 4);
     expect(DEPOT_BAYS).toHaveLength(SCOOTERS);
     for (const [x] of DEPOT_BAYS) expect(Math.abs(x - DEPOT.x)).toBeLessThan(DEPOT.hx - 0.5);
   });
@@ -82,7 +82,8 @@ describe('the garage on the island', () => {
     RIDERS.forEach((_, i) => {
       let near = Infinity;
       let before = riderAt(i, 0);
-      for (let t = 0; t < 60; t += 0.05) {
+      // The two for the shore need over a minute for one way.
+      for (let t = 0; t < 90; t += 0.05) {
         const r = riderAt(i, t);
         const jump = Math.hypot(r.x - before.x, r.z - before.z);
         // At the far ends it turns round and changes lanes.

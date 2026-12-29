@@ -122,10 +122,15 @@ export const DEPOT_BAYS: [number, number][] = Array.from({ length: SCOOTERS }, (
 /** How many scooters stand in the bays: nearly none have come back until the first trouble is solved. */
 export const bikesHome = (solved: number, out: boolean) => (solved === 0 ? 1 : SCOOTERS - (out ? RIDERS.length : 0));
 
-/** Each rider's way from the garage to a building, round the fountain. */
-export const RIDERS: [number, number][][] = LANDMARKS.filter((l) => l.key !== 'map').map((l) => {
-  const side = Math.sign(l.door[0]);
-  return [[side * 2.5, DEPOT.door[1] - 2], [side * 9, -9], ...(l.door[1] > 0 ? [[side * 9, 9] as [number, number]] : []), [l.door[0] * 0.93, l.door[1] * 0.93]];
+/** Each rider's way from the garage to a building, round the fountain; two of them ride down to the shore. */
+export const RIDERS: [number, number][][] = LANDMARKS.filter((l) => l.key !== 'map').map(({ door }) => {
+  const shore = door[1] > 100;
+  // The two for the shore leave on different sides of the fountain.
+  const side = shore ? Math.sign(door[0] - 100) : Math.sign(door[0]);
+  const out: [number, number][] = [[side * 2.5, DEPOT.door[1] - 2], [side * 9, -9]];
+  if (door[1] > 0) out.push([side * 9, 9]);
+  if (!shore) return [...out, [door[0] * 0.93, door[1] * 0.93]];
+  return [...out, [0, 32], [0, 396], ...(door[0] > 100 ? ([[46, 396], [72, 398], [120, 404]] as [number, number][]) : []), [door[0], 398]];
 });
 const RIDE_SPEED = 8;
 /** Seconds at the door, handing over the map. */

@@ -6,7 +6,7 @@
 import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
-import { LANDMARKS, SEA_LEVEL, heightAt } from './island';
+import { SEA_LEVEL, WALKS, heightAt } from './island';
 import { VILLAGER_PALETTES, makeCharacter, type Character, type Palette } from './characters';
 import { glowTexture, roofGeometry } from './hanok';
 import { ARK_KINDS, animal, animalPair, type Animal, type AnimalKind } from './animals';
@@ -101,7 +101,8 @@ export function creationView(): CreationView {
 
   // 3. Land and plants: a ring of young trees and flowers just inside the plaza edge (paths kept clear).
   const d3 = day();
-  const doors = LANDMARKS.map((l) => Math.atan2(l.door[1], l.door[0]));
+  // Where the footpaths leave the plaza.
+  const doors = WALKS.filter(({ pts }) => pts[0][0] === 0 && pts[0][1] === 0).map(({ pts }) => Math.atan2(pts[1][1], pts[1][0]));
   const clear = (a: number) => doors.some((d) => Math.abs(Math.atan2(Math.sin(a - d), Math.cos(a - d))) < 0.22) || Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.2;
   const flowerColors = ['#f472b6', '#facc15', '#a78bfa', '#fb7185', '#ffffff', '#fb923c'];
   for (let i = 0; i < 40; i++) {

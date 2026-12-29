@@ -2,8 +2,8 @@ import { LANG, T, saveLang, tr, translatePage } from './lang';
 import * as THREE from 'three';
 import './styles.css';
 import {
-  BRIDGE, DEPOT, HANOK, LANDMARKS, PLAZA_RADIUS, POND, SCALE, SPAWN, buildIsland, hanokCoast, heightAt, insideHanok, nearbyLandmark,
-  regionAt, routeTo, type Landmark, type LandmarkKey, type Region,
+  BRIDGE, DEPOT, HANOK, LANDMARKS, PLAZA_RADIUS, POND, SCALE, SPAWN, WALKS, buildIsland, hanokCoast, heightAt, nearbyLandmark,
+  regionAt, type Landmark, type LandmarkKey, type Region,
 } from './island';
 import { coastRadius } from './sampleData';
 import { BoxIndex, blocked, createPlayer, inputVelocity, step, steerTo, type PlayerState } from './player';
@@ -29,6 +29,7 @@ import { jonahView, waterView, zacchaeusView } from './story-extra';
 import { babelView, josephView, sowerView } from './story-more';
 import { starView, type StarStage } from './story-star';
 import { cloak, voiceView } from './story-voice';
+import { roadLines, roadView } from './road-view';
 import { wallView } from './story-wall';
 import { harpMesh, harpView } from './story-harp';
 import { springStories } from './spring';
@@ -390,7 +391,7 @@ function start(): void {
   });
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
-  scene.add(seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV, spring.group);
+  scene.add(roadView(village.lanes), seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV, spring.group);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -711,15 +712,11 @@ function start(): void {
   function waypointsTo(x: number, z: number): [number, number][] {
     return routeAcross(player.x, player.z, x, z);
   }
-  function southOfCampus(x: number, z: number): boolean {
-    return insideHanok(x, z) > 0 || z > 60;
-  }
   function goTo(key: LandmarkKey): void {
     const l = LANDMARKS.find((m) => m.key === key);
     if (!l) return;
     if (riding !== null) dismount();
-    // From the promenade, the bridge or the village, come back up the promenade first.
-    route = southOfCampus(player.x, player.z) ? [...routeAcross(player.x, player.z, 0, 24), ...routeTo(0, 24, key)] : routeTo(player.x, player.z, key);
+    route = waypointsTo(...l.door);
     target = route.shift() ?? null;
     destination = { x: l.door[0], z: l.door[1], label: `${l.emoji} ${l.place}` };
     autoRun = true;
@@ -2239,7 +2236,7 @@ function start(): void {
       case 'harp':
         harpV.take();
         carry.add(harpHeld);
-        toast(tr('🎵 수금을 챙겼어요. 연못가 정자에 왕이 앉아 있어요'), 2800);
+        toast(tr('🎵 수금을 챙겼어요. 앞쪽 정자에 왕이 앉아 있어요'), 2800);
         break;
       case 'song':
         harpV.setSongs(ev.kind === 'step' ? ev.done : 1);
@@ -2590,12 +2587,13 @@ function start(): void {
     g.strokeStyle = '#f8f5ee';
     g.lineCap = 'round';
     g.lineWidth = 4 * MAP_S;
-    for (const l of LANDMARKS) {
+    g.lineJoin = 'round';
+    const line = (pts: readonly [number, number][]) => {
       g.beginPath();
-      g.moveTo(mx(0), mz(0));
-      g.lineTo(mx(l.door[0]), mz(l.door[1]));
+      for (const [x, z] of pts) g.lineTo(mx(x), mz(z));
       g.stroke();
-    }
+    };
+    for (const w of WALKS) if (!w.street) line(w.pts);
     g.lineWidth = 6 * MAP_S;
     g.beginPath();
     g.moveTo(mx(0), mz(0));
@@ -2616,6 +2614,12 @@ function start(): void {
       g.lineTo(mx(l.b[0]), mz(l.b[1]));
       g.stroke();
     }
+    // The story road in gold, over everything it runs along.
+    g.strokeStyle = '#e0a11b';
+    g.lineWidth = 2 * MAP_S;
+    g.setLineDash([4 * MAP_S, 4 * MAP_S]);
+    for (const pts of roadLines(village.lanes)) line(pts);
+    g.setLineDash([]);
     g.fillStyle = '#4b5563';
     for (const h of village.houses) g.fillRect(mx(h.x - h.hx), mz(h.z - h.hz), h.hx * 2 * MAP_S, h.hz * 2 * MAP_S);
     g.fillStyle = '#6fb7c4';
@@ -2863,10 +2867,15 @@ function start(): void {
     const cx = ((e.clientX - r.left) / r.width) * big.width;
     const cz = ((e.clientY - r.top) / r.height) * big.height;
     toggleBigMap(false);
-    for (const l of LANDMARKS) {
-      const [x, z] = toBig(l.x, l.z);
-      if (Math.hypot(cx - x, cz - z) < 22) return goTo(l.key);
-    }
+    // The marker nearest to the finger: along the shore stories and buildings stand close together.
+    const away = (x: number, z: number) => {
+      const [bx, bz] = toBig(x, z);
+      return Math.hypot(cx - bx, cz - bz);
+    };
+    const chapter = story ? null : [...ALL_CHAPTERS].sort((a, b) => away(...a.start) - away(...b.start))[0];
+    const project = [...LANDMARKS].sort((a, b) => away(a.x, a.z) - away(b.x, b.z))[0];
+    const chapterAway = chapter ? away(...chapter.start) : Infinity;
+    if (away(project.x, project.z) < Math.min(22, chapterAway)) return goTo(project.key);
     const [dx, dz] = toBig(DEPOT.x, DEPOT.z);
     if (playShown() && Math.hypot(cx - dx, cz - dz) < 16) return walkToPoint(DEPOT.door[0], DEPOT.door[1], tr('🛵 배달 본부'));
     if (playShown() && !mission)
@@ -2874,14 +2883,7 @@ function start(): void {
         const [x, z] = toBig(...m.start);
         if (Math.hypot(cx - x, cz - z) < 22) return walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
       }
-    if (!story) {
-      const off = (c: (typeof ALL_CHAPTERS)[number]) => {
-        const [x, z] = toBig(...c.start);
-        return Math.hypot(cx - x, cz - z) - (next?.key === c.key ? 8 : 0);
-      };
-      const c = [...ALL_CHAPTERS].sort((a, b) => off(a) - off(b))[0];
-      if (off(c) < 14) return goToStop({ kind: 'story', key: c.key });
-    }
+    if (chapter && chapterAway < (next?.key === chapter.key ? 22 : 14)) return goToStop({ kind: 'story', key: chapter.key });
     const wx = cx / BIG_K + MAP_X0;
     const wz = cz / BIG_K + MAP_Z0;
     if (!blocked(wx, wz, colliders)) walkToPoint(wx, wz, tr('📍 고른 곳'));

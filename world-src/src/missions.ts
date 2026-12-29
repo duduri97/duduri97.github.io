@@ -23,10 +23,8 @@ export function placeCoins(village: Village, free: (x: number, z: number) => boo
     const a = (i / 6) * Math.PI * 2 + 0.3;
     wanted.push([Math.cos(a) * (PLAZA_RADIUS - 3), Math.sin(a) * (PLAZA_RADIUS - 3)]);
   }
-  for (const l of LANDMARKS) {
-    const [dx, dz] = l.door;
-    wanted.push([dx * 0.55, dz * 0.55]);
-  }
+  // On the paths that leave the plaza, and halfway up the hill.
+  for (const [dx, dz] of [[-52, -36], [52, -37], [-52, 38], [52, 39], LANDMARKS.find((l) => l.key === 'map')!.door]) wanted.push([dx * 0.55, dz * 0.55]);
   for (const z of [120, 220, 330]) wanted.push([2.5, z]);
   for (const t of [0.3, 0.55, 0.8]) wanted.push([0, BRIDGE.z0 + (BRIDGE.z1 - BRIDGE.z0) * t]);
   const hill = LANDMARKS.find((l) => l.key === 'map')!;
@@ -91,10 +89,11 @@ export interface MissionDef {
   limit?: number;
 }
 
-const api = LANDMARKS.find((l) => l.key === 'api')!;
 const qa = LANDMARKS.find((l) => l.key === 'qa')!;
 const lookout = LANDMARKS.find((l) => l.key === 'map')!;
 
+/** Where the boxes from the shore are loaded onto scooters: on the path west of the plaza. */
+export const DELIVERY_START: [number, number] = [-43, 36];
 export const DELIVERY_DROP: [number, number] = lookout.door;
 /** Twisted shapes ("꼬인 도형") hidden around both islands. */
 export const ERROR_SPOTS: [number, number][] = [
@@ -108,8 +107,8 @@ export const ERROR_SPOTS: [number, number][] = [
 export const MISSIONS: MissionDef[] = [
   {
     key: 'delivery', emoji: '📦', title: tr('타일 배달'),
-    start: [api.door[0] + 9, api.door[1] - 2],
-    brief: tr('타일 공장에서 지도 타일 상자를 받아 언덕 위 전망대까지 배달해요. 스쿠터를 타면 빨라요!'),
+    start: DELIVERY_START,
+    brief: tr('바닷가 공장에서 구운 지도 타일 상자를 광장 옆에서 싣고 언덕 위 전망대까지 배달해요. 스쿠터를 타면 빨라요!'),
     stars: [40, 60], limit: 90,
   },
   {

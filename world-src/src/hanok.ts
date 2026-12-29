@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {
   BACK_HILL, BRIDGE, HANOK, POND, SEA_LEVEL, deckHeight, hanokCoast, hanokHeightAt, pondInside,
+ type Box,
 } from './island';
 import { bake } from './batch';
 import { HOUSE_HX, HOUSE_HZ, type Village } from './village';
@@ -347,11 +348,9 @@ function textTexture(text: string, color: string, bg: string): THREE.CanvasTextu
   return t;
 }
 
-/** Pavilion (정자): raised floor, four red columns, a roof with lifted corners. */
-function pavilion(v: Village): THREE.Group {
+/** Pavilion (정자) on ground of height `y`: raised floor, four red columns, a roof with lifted corners. */
+export function pavilion(p: Box, y: number): THREE.Group {
   const g = new THREE.Group();
-  const p = v.pavilion;
-  const y = H(p.x, p.z);
   const floor = mesh(new THREE.BoxGeometry(p.hx * 2, 0.4, p.hz * 2), lambert('#a87b52'));
   floor.position.y = 1.0;
   const stone = mesh(new THREE.BoxGeometry(p.hx * 2 + 0.6, 0.8, p.hz * 2 + 0.6), lambert(STONE));
@@ -731,7 +730,7 @@ export function buildVillageView(v: Village, opts: { anisotropy: number; lowPowe
   const p = pond();
   const sd = sotdae(v);
   const b = boats();
-  group.add(ground, h.group, stoneWalls(v), gate(v), pavilion(v), p, jars(v), sd, bigTree(v), villageTrees(v), l.group, bridge(), b);
+  group.add(ground, h.group, stoneWalls(v), gate(v), pavilion(v.pavilion, H(v.pavilion.x, v.pavilion.z)), p, jars(v), sd, bigTree(v), villageTrees(v), l.group, bridge(), b);
   const lit = v.lanterns.map(() => false);
   let night = 0;
   const applyLantern = (i: number) => {

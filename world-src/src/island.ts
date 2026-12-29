@@ -146,7 +146,7 @@ export interface StoryZone {
 }
 export const ZONES: Record<ZoneKey, StoryZone> = {
   water: { name: '물 위', x: -206, z: 668, hx: 42, hz: 26, y: SEA_LEVEL + 0.05, spawn: [-171, 668] },
-  ship: { name: '배 위', x: 230, z: 668, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [226, 668] },
+  ship: { name: '배 위', x: 486, z: -150, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [482, -150] },
   belly: { name: '물고기 뱃속', x: 420, z: 668, hx: 21, hz: 7.5, y: SEA_LEVEL + 0.6, spawn: [404, 668] },
   lake: { name: '고기잡이배', x: 152, z: 742, hx: 8.5, hz: 5, y: SEA_LEVEL + 1.2, spawn: [154.5, 742] },
 };
@@ -243,7 +243,7 @@ export const LANDMARKS: Landmark[] = [
     key: 'twin', no: 1, emoji: '🏙️', name: tr('3D 디지털 트윈'), place: tr('관제센터'),
     line: tr('설비 1만 대와 땅속 관로를 2D 지도와 3D로 함께 봐요.'), stat: tr('설비 10,000대 · Draw Call 1회'),
     href: `${HOME}realtime-3d-twin/?from=world#preset=subsurface`, repo: 'realtime-3d-twin',
-    x: -52, z: -50, hx: 11, hz: 8, door: [-52, -36],
+    x: 46, z: 378, hx: 11, hz: 8, door: [46, 392],
   },
   {
     key: 'qa', no: 2, emoji: '✅', name: tr('공간데이터 QA'), place: tr('검수소'),
@@ -255,7 +255,7 @@ export const LANDMARKS: Landmark[] = [
     key: 'api', no: 3, emoji: '⚡', name: tr('공간 OpenAPI'), place: tr('타일 공장'),
     line: tr('지도 타일과 공간분석을 API로 내주는 게이트웨이예요.'), stat: tr('점 100만 건 · 넓은 화면 515 → 2.7ms'),
     href: 'https://github.com/duduri97/spatial-openapi-sdk', repo: 'spatial-openapi-sdk',
-    x: -52, z: 52, hx: 10, hz: 8, door: [-52, 38],
+    x: 164, z: 382, hx: 10, hz: 8, door: [164, 396],
   },
   {
     key: 'sql', no: 4, emoji: '🐘', name: tr('SQL 튜닝 실험실'), place: tr('도서관'),
@@ -284,40 +284,126 @@ function segmentDistance(x: number, z: number, a: [number, number], b: [number, 
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
 }
-/** Distance to the nearest footpath (plaza centre to each landmark door). */
-export function pathDistance(x: number, z: number): number {
-  return Math.min(...LANDMARKS.map((l) => segmentDistance(x, z, [0, 0], l.door)));
-}
 
 /**
- * Waypoints for auto-walking to a landmark: along its footpath, through the plaza when the walker
- * is not on that path already.
+ * The footpaths of the city island. Together they lead past every Old Testament story and every
+ * project building: down the avenue to the south shore, round the campus, over the hill to the
+ * east coast and back along the street. Paths meet only where they share a point.
  */
-export function routeTo(x: number, z: number, key: LandmarkKey): [number, number][] {
-  const l = LANDMARKS.find((m) => m.key === key);
-  if (!l) return [];
-  if (segmentDistance(x, z, [0, 0], l.door) < 3 || Math.hypot(x - l.door[0], z - l.door[1]) < 12) return [l.door];
-  const onPath = LANDMARKS.find((m) => segmentDistance(x, z, [0, 0], m.door) < 3);
-  const route: [number, number][] = [];
-  if (!onPath && Math.hypot(x, z) > PLAZA_RADIUS) route.push(nearestPathPoint(x, z));
-  route.push([0, 0], l.door);
-  return route;
+export interface Walk {
+  pts: [number, number][];
+  /** Along a street, which needs no paving. */
+  street?: boolean;
+  /** Leads to something beside the story road. */
+  aside?: boolean;
 }
-function nearestPathPoint(x: number, z: number): [number, number] {
-  let best: [number, number] = [0, 0];
-  let bestD = Infinity;
-  for (const l of LANDMARKS) {
-    const [bx, bz] = l.door;
-    const t = Math.max(0, Math.min(1, (x * bx + z * bz) / (bx * bx + bz * bz)));
-    const p: [number, number] = [t * bx, t * bz];
-    const d = Math.hypot(x - p[0], z - p[1]);
-    if (d < bestD) {
-      bestD = d;
-      best = p;
-    }
+export const WALKS: Walk[] = [
+  // The avenue to the bridge, and the south shore either side of it.
+  { pts: [[0, 0], [0, 396]] },
+  { pts: [[0, 396], [-60, 402], [-126, 410]] },
+  { pts: [[0, 396], [46, 396], [72, 398], [120, 404], [164, 400]] },
+  // The campus: the field, the library, the king's pavilion, the depot, the checkers' house, the wall.
+  { pts: [[0, 0], [-52, 38], [-78, 54]] },
+  { pts: [[0, 0], [52, 39], [80, 24], [84, -6], [84, -86]] },
+  { pts: [[0, 0], DEPOT.door], aside: true },
+  { pts: [[0, 0], [52, -37]] },
+  { pts: [[0, 0], [-40, -42], [-50, -55]] },
+  { pts: [[38, -62], [0, -51], [-50, -55]] },
+  // Round the checkers' house and up the hill.
+  { pts: [[0, 0], [32, -30], [38, -62], [62, -78], [84, -86], [100, -100], [HILL_TOP[0] - 7, HILL_TOP[1] + 7]] },
+  // Down to the east coast, back along the street past the foot of the hill.
+  { pts: [[HILL_TOP[0] - 7, HILL_TOP[1] + 7], [214, -189], [226, -200]] },
+  { pts: [[226, -200], [300, -200]], street: true },
+  { pts: [[300, -200], [346, -178], [404, -150]] },
+  { pts: [[404, -150], [346, -122], [300, -100]] },
+  { pts: [[300, -100], [163, -100], [100, -100]], street: true },
+];
+const LEGS = WALKS.flatMap(({ pts }) => pts.slice(1).map((b, i): [[number, number], [number, number]] => [pts[i], b]));
+/** Distance to the nearest footpath. */
+export function pathDistance(x: number, z: number): number {
+  return Math.min(...LEGS.map(([a, b]) => segmentDistance(x, z, a, b)));
+}
+
+const same = (a: [number, number], b: [number, number]) => a[0] === b[0] && a[1] === b[1];
+const CORNERS = LEGS.flat().filter((p, i, all) => all.findIndex((q) => same(p, q)) === i);
+/** Length of the walk between any two corners, and the corner to head for first. */
+const WAY = (() => {
+  const n = CORNERS.length;
+  const len = CORNERS.map((_, i) => CORNERS.map((__, j) => (i === j ? 0 : Infinity)));
+  const via = CORNERS.map(() => CORNERS.map((_, j) => j));
+  for (const [a, b] of LEGS) {
+    const [i, j] = [a, b].map((p) => CORNERS.findIndex((q) => same(p, q)));
+    len[i][j] = len[j][i] = Math.hypot(a[0] - b[0], a[1] - b[1]);
   }
+  for (let k = 0; k < n; k++)
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        if (len[i][k] + len[k][j] < len[i][j]) {
+          len[i][j] = len[i][k] + len[k][j];
+          via[i][j] = via[i][k];
+        }
+  return { len, via };
+})();
+function onto(x: number, z: number): { at: [number, number]; off: number; ends: number[]; leg: number } {
+  let best = { at: [0, 0] as [number, number], off: Infinity, ends: [0, 0], leg: 0 };
+  LEGS.forEach(([a, b], leg) => {
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    const at: [number, number] = [a[0] + t * dx, a[1] + t * dz];
+    const off = Math.hypot(x - at[0], z - at[1]);
+    if (off < best.off - 1e-6) best = { at, off, ends: [a, b].map((p) => CORNERS.findIndex((q) => same(p, q))), leg };
+  });
   return best;
 }
+/** This close, people just walk straight over. */
+const STRAIGHT = 45;
+/** Waypoints on the city island, along the footpaths unless that is a long way round. */
+export function walkWay(x: number, z: number, tx: number, tz: number): [number, number][] {
+  const straight = Math.hypot(tx - x, tz - z);
+  if (straight < STRAIGHT) return [[tx, tz]];
+  const [from, to] = [onto(x, z), onto(tx, tz)];
+  const gap = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  let pts: [number, number][] = [];
+  let long = gap(from.at, to.at);
+  if (from.leg !== to.leg) {
+    long = Infinity;
+    for (const i of from.ends)
+      for (const j of to.ends) {
+        const d = gap(from.at, CORNERS[i]) + WAY.len[i][j] + gap(CORNERS[j], to.at);
+        if (d >= long) continue;
+        long = d;
+        pts = [CORNERS[i]];
+        for (let k = i; k !== j; ) pts.push(CORNERS[(k = WAY.via[k][j])]);
+      }
+  }
+  if (from.off + long + to.off > straight * 1.6 + 10) return [[tx, tz]];
+  const out: [number, number][] = [];
+  let last: [number, number] = [x, z];
+  for (const p of [from.at, ...pts, to.at, [tx, tz] as [number, number]]) {
+    // Corners a step or two apart are one; the very end is always kept.
+    if (gap(last, p) < 3 && (p[0] !== tx || p[1] !== tz)) continue;
+    out.push(p);
+    last = p;
+  }
+  return out;
+}
+
+/** Waypoints for auto-walking to a landmark along the footpaths. */
+export function routeTo(x: number, z: number, key: LandmarkKey): [number, number][] {
+  const l = LANDMARKS.find((m) => m.key === key);
+  return l ? walkWay(x, z, ...l.door) : [];
+}
+
+/** Open ground for the stories told on the city island (story.ts): no trees there. */
+const GROUNDS: Box[] = [
+  // Ruth's field, the king's pavilion, the broken wall.
+  { x: -55, z: 57, hx: 29, hz: 28 },
+  { x: 72, z: -1, hx: 19, hz: 16 },
+  { x: -70, z: -55, hx: 25, hz: 31 },
+  // Jonah's pier on the east coast and the city's edge.
+  { x: 411, z: -150, hx: 16, hz: 14 },
+  { x: 309, z: -105, hx: 9, hz: 7 },
+];
 
 export interface Island {
   buildings: Building[];
@@ -381,12 +467,14 @@ export function buildIsland(seed = 20261218): Island {
 
   const trees: Tree[] = [];
   const rnd = mulberry32(seed + 7);
+  // Sown round the first layout of the campus, so the forest and the race course stay as they were;
+  // what stands in the way today is taken out at the end.
+  const lots = [[-52, -50, 11, 8, -52, -36], [52, -50, 9, 7, 52, -37], [-52, 52, 10, 8, -52, 38], [52, 52, 10, 7, 52, 39], [...HILL_TOP, 3.2, 3.2, HILL_TOP[0] - 7, HILL_TOP[1] + 7]];
   const blocked = (x: number, z: number) =>
     onRoad(x, z, roads, 1.2) ||
     Math.hypot(x, z) < PLAZA_RADIUS + 3 ||
     (Math.abs(x) < 7 && z > 0 && z < 48) ||
-    pathDistance(x, z) < PATH_CLEAR ||
-    LANDMARKS.some((l) => Math.abs(x - l.x) < l.hx + 4 && Math.abs(z - l.z) < l.hz + 4) ||
+    lots.some(([lx, lz, hx, hz, dx, dz]) => segmentDistance(x, z, [0, 0], [dx, dz]) < PATH_CLEAR || (Math.abs(x - lx) < hx + 4 && Math.abs(z - lz) < hz + 4)) ||
     buildings.some((b) => Math.abs(x - b.x) < b.hx + 1.2 && Math.abs(z - b.z) < b.hz + 1.2);
   const place = (x: number, z: number, scale: number) => {
     if (insideCoast(x, z) < 3 || blocked(x, z)) return;
@@ -429,9 +517,13 @@ export function buildIsland(seed = 20261218): Island {
   const promenade = (x: number, z: number, pad: number) => Math.abs(x - BRIDGE.x) < 7 + pad && z > 40 && z < BRIDGE.z0 + 6;
   // One tree would stand right in front of the small house of the Emmaus story, a few around the depot.
   const yard = (x: number, z: number) => Math.hypot(x + 32, z - 387) < 6 || (Math.abs(x - DEPOT.x) < DEPOT.hx + 4 && z > DEPOT.z - DEPOT.hz - 3 && z < DEPOT.door[1] + 4);
+  const inTheWay = (x: number, z: number) =>
+    pathDistance(x, z) < 2.6 ||
+    LANDMARKS.some((l) => l.z > 100 && Math.abs(x - l.x) < l.hx + 6 && Math.abs(z - l.z) < l.hz + 6) ||
+    GROUNDS.some((b) => Math.abs(x - b.x) < b.hx && Math.abs(z - b.z) < b.hz);
   return {
     buildings: buildings.filter((b) => !promenade(b.x, b.z, b.hx + 1)),
-    trees: trees.filter((t) => !promenade(t.x, t.z, 1) && !yard(t.x, t.z)),
+    trees: trees.filter((t) => !promenade(t.x, t.z, 1) && !yard(t.x, t.z) && !inTheWay(t.x, t.z)),
     roads,
     parks,
   };

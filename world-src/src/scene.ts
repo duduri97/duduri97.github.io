@@ -6,7 +6,7 @@ import { tr } from './lang';
 import * as THREE from 'three';
 import { bake } from './batch';
 import { coastRadius } from './sampleData';
-import { BRIDGE, DEPOT, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, heightAt, mainHeightAt, type Island, type Landmark } from './island';
+import { DEPOT, LANDMARKS, PLAZA_RADIUS, SCALE, SEA_LEVEL, WALKS, heightAt, mainHeightAt, type Island, type Landmark } from './island';
 
 export const GROUND_HALF = 540;
 const ACCENT = '#4f46e5';
@@ -101,16 +101,17 @@ function paintGround(island: Island, size: number, cx = 0, cz = 0, half = GROUND
       g.setLineDash([]);
     }
   }
-  // Campus: paved plaza and paths from the plaza to each landmark door.
+  // Paved plaza and the footpaths of the island; where they follow a street, the street is enough.
   const PAVE = '#f1eee8';
   g.lineCap = 'round';
   for (const [w, col] of [[5.2, '#ddd7cc'], [4, PAVE]] as const) {
     g.strokeStyle = col;
     g.lineWidth = px * w;
-    for (const end of [...LANDMARKS.map((l) => l.door), DEPOT.door, [BRIDGE.x, BRIDGE.z0 + 2] as const]) {
+    g.lineJoin = 'round';
+    for (const { pts, street } of WALKS) {
+      if (street) continue;
       g.beginPath();
-      g.moveTo(tx(0), tz(0));
-      g.lineTo(tx(end[0]), tz(end[1]));
+      pts.forEach(([x, z]) => g.lineTo(tx(x), tz(z)));
       g.stroke();
     }
   }
@@ -353,9 +354,9 @@ function controlCentre(l: Landmark): THREE.Group & Animated {
   dish.position.set(l.hx - 4, 10.5, -l.hz + 3);
   g.add(dish);
   g.add(at(mesh(new THREE.CylinderGeometry(0.2, 0.2, 2), lambert('#a1a1aa')), l.hx - 4, 9.8, -l.hz + 3));
-  // Open excavation beside the building, showing coloured utility pipes underground.
+  // Open excavation beside the building, on the side of the sea path, showing coloured utility pipes underground.
   const pit = new THREE.Group();
-  pit.position.set(-l.hx - 7, 0, 6);
+  pit.position.set(l.hx + 7, 0, 4);
   const wallMat = lambert('#e9d8b4');
   for (const [w, d, x, z] of [[12, 0.6, 0, -4], [12, 0.6, 0, 4], [0.6, 8, -6, 0], [0.6, 8, 6, 0]] as const) {
     pit.add(at(mesh(new THREE.BoxGeometry(w, 0.9, d), wallMat), x, 0.45, z));
@@ -544,8 +545,8 @@ export function landmarkObjects(): (THREE.Group & Animated)[] {
   return LANDMARKS.map((l) => {
     const obj = makers[l.key](l);
     obj.position.set(l.x, heightAt(l.x, l.z) - 0.15, l.z);
-    // Fronts face the plaza: landmarks south of it turn around.
-    if (l.key !== 'map' && l.z > 0) obj.rotation.y = Math.PI;
+    // Makers put the front to the south; it turns around where the door is on the north side.
+    if (l.key !== 'map' && l.door[1] < l.z) obj.rotation.y = Math.PI;
     obj.name = `landmark-${l.key}`;
     return obj;
   });

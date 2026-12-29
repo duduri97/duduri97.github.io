@@ -232,7 +232,7 @@ export interface LitWindow {
   /** The wall faces along x instead of z. */
   sideways: boolean;
 }
-const REACH = 240;
+const REACH = 300;
 /** Warm windows on the buildings around each project. `share` is how many of them are lit, 0..1. */
 export function windowsNear(buildings: Building[], share: number): Record<LandmarkKey, LitWindow[]> {
   const out: Record<LandmarkKey, LitWindow[]> = { twin: [], api: [], map: [], qa: [], sql: [] };

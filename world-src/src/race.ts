@@ -1,5 +1,5 @@
 /**
- * The scooter delivery race: from the tile factory to the lookout, always from the same spot on the
+ * The scooter delivery race: from beside the plaza to the lookout, always from the same spot on the
  * same scooter. The clock is counted in steps of 0.01 s, so a slow device draws less but does not
  * race slower or faster. The ranking server (../ranking) uses this file too, to check a run.
  */
@@ -14,7 +14,7 @@ export const RATE = 100;
 export const EVERY = 20;
 /** After this many steps the run is over without a time (90 s). */
 export const MAX_STEPS = 90 * RATE;
-/** x, z and heading at the start, on the path in front of the tile factory. */
+/** x, z and heading at the start, on the path west of the plaza, beside the tile boxes. */
 export const RACE_START: [number, number, number] = [-40, 27, Math.atan2(40, -27)];
 export const RACE_GOAL: [number, number] = DELIVERY_DROP;
 export const GOAL_REACH = 5;

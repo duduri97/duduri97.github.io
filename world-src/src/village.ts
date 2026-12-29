@@ -5,7 +5,7 @@
  */
 import { tr } from './lang';
 import { mulberry32 } from './sampleData';
-import { BACK_HILL, BRIDGE, DEPOT, HANOK, LANDMARKS, hanokHeightAt, insideHanok, pondInside, type Box, type Island, type Tree } from './island';
+import { BACK_HILL, BRIDGE, DEPOT, HANOK, LANDMARKS, hanokHeightAt, insideHanok, pondInside, walkWay, type Box, type Island, type Tree } from './island';
 
 export interface House extends Box {
   /** +1: the door (and the yard wall's gap) faces south (+z); -1: north. */
@@ -173,7 +173,7 @@ export interface Npc {
 /** Villagers who chat and drop hints. Original characters with plain, friendly lines. */
 export const NPCS: Npc[] = [
   { id: 'guide', name: tr('안내 로봇 또롱'), x: 9, z: 22, heading: Math.PI, look: 6, lines: [tr('어서 와요! 이 길을 걸으면 성경 이야기가 순서대로 이어져요.'), tr('이야기 사이사이에 프로젝트 건물 5곳도 있어요. 꼭 들러 봐요!'), tr('길바닥에 반짝이는 엽전 30개가 숨어 있어요. 🪙'), tr('스쿠터 옆에서 E 를 누르면 탈 수 있어요. 🛴'), tr('남쪽 산책로 끝 돌다리를 건너면 한옥 마을이에요.')] },
-  { id: 'tile', name: tr('타일 공장 반장'), x: -36, z: 31, heading: Math.PI / 2, look: 5, lines: [tr('타일 상자가 잔뜩 쌓였어요. 📦'), tr('옆의 노란 표시에서 E 를 누르면 배달 미션이 시작돼요.'), tr('언덕 위 전망대까지 90초! 스쿠터를 타면 금방이에요.')] },
+  { id: 'tile', name: tr('배달 반장'), x: -36, z: 31, heading: Math.PI / 2, look: 5, lines: [tr('바닷가 타일 공장에서 상자가 잔뜩 올라왔어요. 📦'), tr('옆의 노란 표시에서 E 를 누르면 배달 미션이 시작돼요.'), tr('언덕 위 전망대까지 90초! 스쿠터를 타면 금방이에요.')] },
   { id: 'qa', name: tr('검수 고양이 냥검'), x: 67, z: -31, heading: -Math.PI / 2, look: 3, lines: [tr('큰일이에요, 도형이 꼬였어요! 🧩'), tr('주황색으로 빙글빙글 도는 도형 5개를 찾아 주세요.'), tr('미니맵의 노란 길을 따라가면 가장 가까운 곳이 보여요.')] },
   { id: 'fisher', name: tr('낚시 할아버지'), x: 11, z: 388, heading: Math.PI / 2, look: 2, lines: [tr('허허, 이 돌다리를 건너면 한옥 마을이라네.'), tr('마을 뒷산에는 솟대가 있지. 새가 마을을 지켜 준다네.')] },
   { id: 'gate', name: tr('문지기 달이'), x: -8, z: 550, heading: Math.PI, look: 0, lines: [tr('한옥 마을에 온 걸 환영해요! 🏯'), tr('해가 지면 청사초롱을 켜 줄래요? 옆의 표시에서 E 를 눌러요.'), tr('밤에는 등불 덕분에 길이 환하답니다. 🏮')] },
@@ -204,16 +204,16 @@ export function worldColliders(island: Island, village: Village, withNpcs = true
 }
 
 /**
- * Waypoints from (x, z) to a target, crossing the stone bridge when the two are on different
- * islands. Used for the yellow route line on the minimap.
+ * Waypoints from (x, z) to a target: along the footpaths on the city island, over the stone bridge
+ * when the two are on different islands. The yellow route line and auto-walking follow them.
  */
 export function routeAcross(x: number, z: number, tx: number, tz: number): [number, number][] {
   const here = insideHanok(x, z) > 0 || z > BRIDGE.z1;
   const there = insideHanok(tx, tz) > 0 || tz > BRIDGE.z1;
   const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.half && z >= BRIDGE.z0 && z <= BRIDGE.z1;
   if (onBridge) return [[BRIDGE.x, there ? GATE_Z + 8 : BRIDGE.z0 - 8], [tx, tz]];
-  if (here === there) return [[tx, tz]];
-  const near: [number, number] = here ? [BRIDGE.x, GATE_Z + 8] : [BRIDGE.x, BRIDGE.z0 - 8];
-  const far: [number, number] = here ? [BRIDGE.x, BRIDGE.z0 - 8] : [BRIDGE.x, GATE_Z + 8];
-  return [near, far, [tx, tz]];
+  if (here && there) return [[tx, tz]];
+  if (!here && !there) return walkWay(x, z, tx, tz);
+  const [city, gate]: [number, number][] = [[BRIDGE.x, BRIDGE.z0 - 8], [BRIDGE.x, GATE_Z + 8]];
+  return here ? [gate, city, ...walkWay(...city, tx, tz)] : [...walkWay(x, z, ...city), gate, [tx, tz]];
 }

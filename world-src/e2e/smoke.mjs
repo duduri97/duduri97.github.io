@@ -484,7 +484,7 @@ try {
     console.log('PASS extra story: on the water toward the light, caught when sinking, back ashore');
 
     // 요나: ship, storm, the belly with three lamps, ashore and into the city.
-    await startAt(150, 668, 'jonah');
+    await startAt(406, -150, 'jonah');
     await toTarget();
     await sp.keyboard.press('KeyE');
     await step('jonah', 1);
@@ -507,7 +507,7 @@ try {
     await toTarget();
     await sp.keyboard.press('KeyE');
     await step('jonah', 4);
-    if ((await here()).r !== '한옥 마을') fail('not back on land');
+    if ((await here()).r !== '바닷가') fail('not back on land');
     await toTarget();
     await finished('jonah');
     await shot('extra-city');
@@ -677,7 +677,7 @@ try {
       }
       return fail('the stone never fitted');
     };
-    await startAt(-86, 605, 'nehemiah');
+    await startAt(-49, -55, 'nehemiah');
     await toTarget();
     await press();
     await step('nehemiah', 1);
@@ -702,7 +702,7 @@ try {
     console.log('PASS extra story: a wall rebuilt one gap at a time');
 
     // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
-    await startAt(-14, 652, 'david');
+    await startAt(84, -6, 'david');
     await toTarget();
     await press();
     await step('david', 1);
@@ -821,7 +821,7 @@ try {
     console.log('PASS extra story: a net that must not tear, and breakfast on the shore');
 
     // 룻의 이삭: at the heels of the reapers nothing goes on; behind them the basket fills.
-    await startAt(63, 707.5, 'ruth');
+    await startAt(-79, 57.5, 'ruth');
     await toTarget();
     await press();
     await step('ruth', 1);

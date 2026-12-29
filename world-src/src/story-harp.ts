@@ -1,16 +1,17 @@
 /**
- * "다윗의 수금": a king who cannot sleep sits in the pavilion by the pond with darkness around him.
+ * "다윗의 수금": a king who cannot sleep sits in his pavilion east of the plaza with darkness around him.
  * With every song a part of it lifts and lamps light up. Procedural meshes only.
  */
 import * as THREE from 'three';
 import { animal } from './animals';
 import { bake } from './batch';
+import { pavilion } from './hanok';
 import { heightAt } from './island';
 import { makeCharacter } from './characters';
 import { glow } from './story-extra';
 import { dot, person, pool, soft, stand } from './story-star';
 import { lambert, mesh } from './story-view';
-import { HARP_SPOT, HARP_TREE, KING } from './story';
+import { HARP_SPOT, HARP_TREE, KING, PAVILION } from './story';
 
 /** The same four colours as the buttons on the screen (.harp-strings in styles.css). */
 const STRING_COLORS = ['#f87171', '#fbbf24', '#4ade80', '#60a5fa'];
@@ -81,6 +82,22 @@ function crown(): THREE.Group {
   return bake(g);
 }
 
+/** The cherry tree the harp leans under, a step behind the place to stand. */
+function cherry(): THREE.Group {
+  const g = new THREE.Group();
+  const trunk = mesh(new THREE.CylinderGeometry(0.2, 0.32, 2.6, 7), lambert('#6e4b3a'));
+  trunk.position.y = 1.3;
+  g.add(trunk);
+  for (const [x, y, z, r, c] of [[0, 3.6, 0, 1.9, '#f9c5d8'], [1.3, 3.2, 0.5, 1.2, '#fbd7e4'], [-1.2, 3.3, -0.4, 1.25, '#f7b6ce']] as const) {
+    const b = mesh(new THREE.IcosahedronGeometry(r, 1), lambert(c, { flatShading: true }));
+    b.position.set(x, y, z);
+    g.add(b);
+  }
+  bake(g);
+  stand(g, [HARP_TREE[0] - 2.4, HARP_TREE[1] - 2]);
+  return g;
+}
+
 /** Height of the pavilion floor over the ground. */
 const FLOOR = 1.2;
 const PUFFS = 9;
@@ -89,7 +106,8 @@ const NOTE_LIFE = 2.2;
 
 export function harpView(calm: boolean): HarpView {
   const g = new THREE.Group() as HarpView;
-  const ground = heightAt(-36, 664);
+  const ground = heightAt(PAVILION.x, PAVILION.z);
+  g.add(pavilion(PAVILION, ground), cherry());
 
   const harp = harpMesh();
   harp.scale.setScalar(1.5);
@@ -99,7 +117,7 @@ export function harpView(calm: boolean): HarpView {
   const lamps = [[-1, 1], [1, -1], [1, 1], [-1, -1]].map(([sx, sz]) => {
     const mat = lambert('#7f1d1d', { emissive: '#fb923c', emissiveIntensity: 0 });
     const shade = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.55, 12), mat, false);
-    shade.position.set(-36 + sx * 3.4, ground + 3.75, 664 + sz * 3.4);
+    shade.position.set(PAVILION.x + sx * 3.4, ground + 3.75, PAVILION.z + sz * 3.4);
     const halo = glow('#ffb55e', 4.2, 0);
     halo.position.copy(shade.position);
     halo.renderOrder = 2;
@@ -144,9 +162,9 @@ export function harpView(calm: boolean): HarpView {
   king.rotation.y = Math.PI / 2;
   people.add(king);
   const lord = person(king);
-  const flock = ([[-24.6, 646.6], [-31.4, 645.4]] as [number, number][]).map((p, i) => {
+  const flock = ([[3, -3.4], [-3.8, -4.6]] as [number, number][]).map(([dx, dz], i) => {
     const s = animal('sheep');
-    stand(s, p);
+    stand(s, [HARP_TREE[0] + dx, HARP_TREE[1] + dz]);
     s.rotation.y = i ? 1.2 : -0.7;
     people.add(s);
     return s;
