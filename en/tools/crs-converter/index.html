@@ -212,19 +212,25 @@ Pangyo,127.1112,37.3948</textarea>
           snippetBox.textContent = `SELECT ST_AsText(ST_Transform(ST_SetSRID(ST_MakePoint(${lon.toFixed(6)}, ${lat.toFixed(6)}), 4326), 5186));\n-- WKT (EPSG:5186): POINT(${e5186.toFixed(3)} ${n5186.toFixed(3)})`;
         }
 
-        const sp = new URLSearchParams(location.search);
+        // Read both new fragment links and older query links.
+        const sp = new URLSearchParams(location.hash.startsWith('#crs=') ? location.hash.slice(1) : location.search);
         if (sp.get('crs') && ['EPSG:4326','EPSG:5179','EPSG:5186','EPSG:3857'].includes(sp.get('crs'))) srcEl.value = sp.get('crs');
         if (sp.get('x') && Number.isFinite(Number(sp.get('x')))) xEl.value = sp.get('x');
         if (sp.get('y') && Number.isFinite(Number(sp.get('y')))) yEl.value = sp.get('y');
         [srcEl, xEl, yEl].forEach((el) => el.addEventListener('input', () => { window.portalBeacon?.trackAction(); renderSingle(); }));
         document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { srcEl.value = 'EPSG:4326'; xEl.value = b.dataset.x; yEl.value = b.dataset.y; window.portalBeacon?.trackAction(); renderSingle(); }));
         const shareBtn = document.getElementById('shareStateBtn');
-        shareBtn.addEventListener('click', () => {
-          const u = new URL(location.href);
-          u.searchParams.set('crs', srcEl.value); u.searchParams.set('x', xEl.value); u.searchParams.set('y', yEl.value);
-          history.replaceState(null, '', u.toString()); navigator.clipboard?.writeText(u.toString());
-          window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
-          shareBtn.textContent = '✓ Link Copied!'; setTimeout(() => (shareBtn.textContent = '🔗 Copy Shareable Link'), 1400);
+        shareBtn.addEventListener('click', async () => {
+          if (!xEl.value || !yEl.value) return;
+          // Keep coordinates in the fragment, outside HTTP requests and analytics.
+          const u = new URL(location.pathname, location.origin);
+          u.hash = new URLSearchParams({ crs: srcEl.value, x: xEl.value, y: yEl.value });
+          try {
+            await navigator.clipboard.writeText(u.href);
+            window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
+            shareBtn.textContent = '✓ Link Copied!';
+          } catch { shareBtn.textContent = 'Copy failed'; }
+          setTimeout(() => (shareBtn.textContent = '🔗 Copy Shareable Link'), 1400);
         });
         renderSingle();
 

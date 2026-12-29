@@ -445,18 +445,36 @@ FROM g;`;
           window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
         });
 
-        const sp = new URLSearchParams(location.search);
-        wktBox.value = sp.get('wkt') || SAMPLES.polygon;
+        // The shape travels after "#", which browsers never send to a server.
+        const MAX_LINK = 8000;
+        function readLink() {
+          const query = new URLSearchParams(location.search);
+          const old = query.get('wkt');
+          if (old) {
+            // Links made before 2026-12-29 kept the shape in the query: move it out of the address the server sees.
+            query.delete('wkt');
+            history.replaceState(null, '', `${location.pathname}${query.size ? `?${query}` : ''}#${new URLSearchParams({ wkt: old })}`);
+          }
+          wktBox.value = new URLSearchParams(location.hash.slice(1)).get('wkt') || SAMPLES.polygon;
+        }
+        window.addEventListener('hashchange', () => { readLink(); convertWktToGeo(); });
+
         const shareBtn = document.getElementById('shareWktBtn');
-        shareBtn.addEventListener('click', () => {
-          const u = new URL(location.href);
-          u.searchParams.set('wkt', wktBox.value.trim().slice(0, 1400));
-          history.replaceState(null, '', u.toString());
-          navigator.clipboard?.writeText(u.toString());
-          window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
-          shareBtn.textContent = '✓ 링크 복사됨!';
-          setTimeout(() => (shareBtn.textContent = '🔗 도형 링크 복사'), 1400);
+        shareBtn.addEventListener('click', async () => {
+          const u = new URL(location.pathname, location.origin);
+          u.hash = new URLSearchParams({ wkt: wktBox.value.trim() });
+          if (u.href.length > MAX_LINK) {
+            shareBtn.textContent = '너무 길어 링크로 못 만들어요';
+          } else {
+            try {
+              await navigator.clipboard.writeText(u.href);
+              window.portalBeacon?.trackAction(); window.portalBeacon?.trackCopy();
+              shareBtn.textContent = '✓ 링크 복사됨!';
+            } catch { shareBtn.textContent = '복사 실패'; }
+          }
+          setTimeout(() => (shareBtn.textContent = '🔗 도형 링크 복사'), 1800);
         });
+        readLink();
         convertWktToGeo();
       })();
     </script>
