@@ -115,11 +115,12 @@ Execution Time: 1845.120 ms`,
 Execution Time: 0.240 ms`
         };
         const planInput = document.getElementById('planInput');
+        const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
         planInput.value = SAMPLES.seq;
         function parsePlan(raw) {
           if (raw.startsWith('[') || raw.startsWith('{')) {
             const p = JSON.parse(raw), root = Array.isArray(p) ? p[0] : p, nodes = [];
-            const walk = (n, d) => { if (!n) return; nodes.push({ type: n['Node Type'], table: n['Relation Name'] || '', depth: d, estRows: Number(n['Plan Rows'] || 0), actRows: Number(n['Actual Rows'] || 0), timeMs: Number(n['Actual Total Time'] || 0), removed: Number(n['Rows Removed by Filter'] || 0), disk: n['Sort Space Type'] === 'Disk' ? `${n['Sort Space Used']}kB Disk` : '' }); (n.Plans || []).forEach((c) => walk(c, d + 1)); };
+            const walk = (n, d) => { if (!n) return; nodes.push({ type: n['Node Type'], table: String(n['Relation Name'] || ''), depth: d, estRows: Number(n['Plan Rows'] || 0), actRows: Number(n['Actual Rows'] || 0), timeMs: Number(n['Actual Total Time'] || 0), removed: Number(n['Rows Removed by Filter'] || 0), disk: n['Sort Space Type'] === 'Disk' ? `${n['Sort Space Used']}kB Disk` : '' }); (n.Plans || []).forEach((c) => walk(c, d + 1)); };
             walk(root.Plan || root, 0);
             return { totalMs: Number(root['Execution Time'] || nodes[0]?.timeMs || 0), nodes };
           }
@@ -142,11 +143,11 @@ Execution Time: 0.240 ms`
           const findings = [], sql = [];
           res.nodes.forEach((n) => {
             if (/Seq Scan/i.test(n.type) && (n.actRows + n.removed >= 10000 || n.timeMs >= 50)) {
-              findings.push({ l: 'hot', t: `🔴 <strong>Large Seq Scan (${n.table})</strong>: ${n.timeMs.toFixed(1)}ms, filtered out ${n.removed.toLocaleString()} rows. Add a composite B-Tree or BRIN index.` });
+              findings.push({ l: 'hot', t: `🔴 <strong>Large Seq Scan (${esc(n.table)})</strong>: ${n.timeMs.toFixed(1)}ms, filtered out ${n.removed.toLocaleString()} rows. Add a composite B-Tree or BRIN index.` });
               if (n.table) sql.push(`CREATE INDEX CONCURRENTLY idx_${n.table.replace(/[^a-z0-9_]/gi,'')}_opt ON ${n.table} (/* equality_cols, range_or_sort_col DESC */);`);
             }
             if (n.disk) {
-              findings.push({ l: 'hot', t: `🔴 <strong>Disk Sort Spill (${n.disk})</strong>: Exceeded work_mem. Align ORDER BY columns with a composite index and use Keyset pagination.` });
+              findings.push({ l: 'hot', t: `🔴 <strong>Disk Sort Spill (${esc(n.disk)})</strong>: Exceeded work_mem. Align ORDER BY columns with a composite index and use Keyset pagination.` });
               sql.push(`SELECT * FROM ${n.table || 'target_table'} WHERE (sort_col, id) < (:lastSort, :lastId) ORDER BY sort_col DESC, id DESC LIMIT 20;`);
             }
           });
@@ -156,7 +157,7 @@ Execution Time: 0.240 ms`
           const maxT = Math.max(res.totalMs, ...res.nodes.map((n) => n.timeMs), 0.01);
           document.getElementById('nodeBody').innerHTML = res.nodes.map((n) => {
             const pct = Math.min(100, (n.timeMs / maxT) * 100);
-            return `<tr><td>${'&nbsp;'.repeat(n.depth * 3)}<strong>${n.type}</strong> <code>${n.table}</code></td><td>${n.timeMs.toFixed(2)}</td><td>${pct.toFixed(0)}%<div class="bar-track"><div class="bar-fill ${pct >= 60 ? 'hot' : ''}" style="width:${pct}%"></div></div></td><td>${n.estRows.toLocaleString()} / <strong>${n.actRows.toLocaleString()}</strong></td><td>${[n.removed ? `Removed: ${n.removed.toLocaleString()}` : '', n.disk].filter(Boolean).join(' · ') || '-'}</td></tr>`;
+            return `<tr><td>${'&nbsp;'.repeat(n.depth * 3)}<strong>${esc(n.type)}</strong> <code>${esc(n.table)}</code></td><td>${n.timeMs.toFixed(2)}</td><td>${pct.toFixed(0)}%<div class="bar-track"><div class="bar-fill ${pct >= 60 ? 'hot' : ''}" style="width:${pct}%"></div></div></td><td>${n.estRows.toLocaleString()} / <strong>${n.actRows.toLocaleString()}</strong></td><td>${[n.removed ? `Removed: ${n.removed.toLocaleString()}` : '', esc(n.disk)].filter(Boolean).join(' · ') || '-'}</td></tr>`;
           }).join('');
           document.getElementById('tuningSql').textContent = sql.length ? sql.join('\n\n') : '-- Index efficiency looks healthy. For append-only log tables, consider BRIN indexes or RANGE partitioning.';
         }
