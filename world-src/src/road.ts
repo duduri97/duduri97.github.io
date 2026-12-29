@@ -1,6 +1,6 @@
 /**
  * The one road through the world: the 21 Bible stories in their order, with the five project
- * buildings at the stories they belong to. It only says what comes next. Nothing is locked: a
+ * buildings at the stories they belong to and one quiet scene between Zacchaeus and Emmaus. It only says what comes next. Nothing is locked: a
  * visitor may start anywhere, and the road goes on from there. Pure rules, no three.js.
  */
 import { tr } from './lang';
@@ -31,11 +31,12 @@ export const PROJECT_AFTER: Partial<Record<ChapterKey, ProjectStop>> = {
 
 export const ROAD: Stop[] = ORDER.flatMap((key): Stop[] => {
   const project = PROJECT_AFTER[key];
+  if (key === 'zacchaeus') return [{ kind: 'story', key }, { kind: 'story', key: 'dawn' }];
   return project ? [{ kind: 'story', key }, project] : [{ kind: 'story', key }];
 });
 
 /** The Old Testament up to Nehemiah, the New from the star on. */
-export const partOf = (key: ChapterKey): Part => (ORDER.indexOf(key) < ORDER.indexOf('star') ? 'old' : 'new');
+export const partOf = (key: ChapterKey): Part => (key !== 'dawn' && ORDER.indexOf(key) < ORDER.indexOf('star') ? 'old' : 'new');
 
 /**
  * What comes next: the first stop not yet passed after the story finished last, going round to the

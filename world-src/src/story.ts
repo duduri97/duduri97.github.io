@@ -14,7 +14,7 @@ import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david' | 'emmaus' | 'shore' | 'ruth';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david' | 'emmaus' | 'shore' | 'ruth' | 'dawn';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -34,6 +34,7 @@ export type StoryEffect =
   | 'bread-rest' | 'cave' | 'whisper' | 'mantle'
   | 'together' | 'stone' | 'mock' | 'watch' | 'watched' | 'rampart' | 'door' | 'fifty-two'
   | 'harp' | 'song' | 'peace' | 'bow'
+  | 'vigil' | 'daybreak' | 'empty'
   | 'set-out' | 'evening' | 'come-in' | 'known' | 'told'
   | 'cast-off' | 'empty' | 'stranger' | 'catch' | 'heave' | 'landed' | 'fish' | 'breakfast'
   | 'ask' | 'gleaned' | 'beat' | 'measure' | 'home';
@@ -324,6 +325,10 @@ export const PAVILION = { x: 62, z: 6, hx: 4.5, hz: 4.5 } as const;
 export const HARP_TREE: Point = [70.4, -8];
 export const HARP_SPOT: Point = [70.4, 6];
 export const KING: Point = [63.4, 6];
+/** 고요한 새벽: a garden east of the main lane, the door in the hill facing west, a place to wait before it. */
+export const TOMB: Point = [32, 643];
+export const DAWN_SEAT: Point = [19, 643];
+export const DAWN_DOOR: Point = [26, 643];
 /** 엠마오: from the village gate over the stone bridge to a small house on the city's south shore. */
 export const EMMAUS_FRIEND: Point = [0, 560];
 export const EMMAUS_ROAD: Point[] = [
@@ -359,7 +364,7 @@ export const FIELD: Point[] = [
 export const FOREMAN: Point = [-72, 57];
 export const THRESH: Point = [-39, 54];
 export const NAOMI: Point = [-68, 34];
-/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the king's pavilion, the wall, a house and its table. */
+/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the king's pavilion, the wall, the garden's hill, a house and its table. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
@@ -370,6 +375,7 @@ export const STORY_BOXES = [
   { x: EMMAUS_HOUSE[0], z: EMMAUS_HOUSE[1], hx: 4.6, hz: 3.2 },
   { x: EMMAUS_BOARD[0], z: EMMAUS_BOARD[1], hx: 1.3, hz: 0.7 },
   PAVILION,
+  { x: TOMB[0], z: TOMB[1], hx: 3.6, hz: 4.8 },
   { x: RAMPART.x, z: (RAMPART.z0 + RAMPART.gate - RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.gate - RAMPART.open - RAMPART.z0) / 2 },
   { x: RAMPART.x, z: (RAMPART.z1 + RAMPART.gate + RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.z1 - RAMPART.gate - RAMPART.open) / 2 },
 ];
@@ -560,19 +566,36 @@ export const ORDER: ChapterKey[] = [
 /** All 21 stories, in the order of the road. */
 export const ALL_CHAPTERS: ChapterDef[] = ORDER.map((k) => [...CHAPTERS, ...EXTRAS].find((c) => c.key === k)!);
 
+/** The quiet scene between Zacchaeus and Emmaus: played like a story, but not one of the 21 and not counted. */
+export const DAWN: ChapterDef = {
+  key: 'dawn', emoji: '🌅', title: tr('고요한 새벽'), motif: tr('누가복음 23~24장'), time: 'dusk', extra: true,
+  start: [12, 643],
+  intro: tr('등불이 모두 꺼지고 마을이 조용해졌어요. 돌로 막힌 동산에서 잠시 기다려 볼까요?'),
+  outro: tr('안은 비어 있고, 동산에는 꽃이 가득 피었어요.'),
+  steps: [
+    { targets: [DAWN_SEAT], reach: 3, act: tr('🤫 가만히 기다리기'), hint: tr('동산 앞에 멈춰 서요'), effect: 'vigil' },
+    { targets: [DAWN_SEAT], reach: 40, held: true, hint: tr('밤이 지나가기를 기다려요'), effect: 'daybreak' },
+    { targets: [DAWN_DOOR], reach: 2.6, held: true, hint: tr('열린 문 안을 들여다봐요'), effect: 'empty' },
+  ],
+};
+/** Everything that starts at a purple marker: the 21 stories and the quiet scene. */
+export const SCENES: ChapterDef[] = [...ALL_CHAPTERS, DAWN];
+
 export const CHAPTER_REACH = 3;
 
-/** 1..21: its place on the road. */
+/** 1..21: its place on the road; 0 for the quiet scene. */
 export const chapterNo = (key: ChapterKey): number => ORDER.indexOf(key) + 1;
-export const chapterLabel = (c: ChapterDef): string => T`${chapterNo(c.key)}번째 이야기`;
+export const chapterLabel = (c: ChapterDef): string => (c.key === 'dawn' ? tr('쉬어 가는 장면') : T`${chapterNo(c.key)}번째 이야기`);
+/** How many of the 21 are finished. */
+export const storyCount = (done: readonly ChapterKey[]): number => ORDER.filter((k) => done.includes(k)).length;
 
 export function chapterDef(key: ChapterKey): ChapterDef {
-  return ALL_CHAPTERS.find((c) => c.key === key)!;
+  return SCENES.find((c) => c.key === key)!;
 }
 
 /** The story whose start the walker stands on, if any. */
 export function chapterAt(x: number, z: number): ChapterDef | null {
-  return ALL_CHAPTERS.find((c) => Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
+  return SCENES.find((c) => Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
 }
 
 /* ------------------------------------------------------------- runs */

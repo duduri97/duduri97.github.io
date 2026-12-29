@@ -10,6 +10,7 @@ import { VILLAGER_PALETTES, makeCharacter, type Character } from './characters';
 import { heightAt } from './island';
 import { glowTexture } from './hanok';
 import { glow } from './story-extra';
+import { dot } from './story-after';
 import { ease, handLantern, lambert, mesh } from './story-view';
 import { CARAVAN_MEET, DOORS, GIFTS, MANGER, SHEPHERDS, STABLE, followChain } from './story';
 
@@ -85,7 +86,7 @@ export function goTo(w: Walker, to: Point, t: number, dt: number, speed = 7): bo
   w.move(t, speed);
   return false;
 }
-export const dot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
+export { dot };
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** A glow lying on the ground, bent to the slope. */

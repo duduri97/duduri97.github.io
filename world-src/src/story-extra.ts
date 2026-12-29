@@ -201,6 +201,8 @@ function sailBoat(color: string, scale = 1): THREE.Group {
 export interface WaterView extends THREE.Group {
   setActive(on: boolean): void;
   setStage(s: 'shore' | 'sea' | 'calm'): void;
+  /** Afterwards a lamp burns on the moored boat and its light lies on the water. */
+  setLeft(on: boolean): void;
   /** `depth` is how far the walker has sunk (0…1); ripples spread where the feet touch. */
   update(t: number, dt: number, me: THREE.Vector3, depth: number): void;
 }
@@ -212,6 +214,23 @@ export function waterView(): WaterView {
   moored.position.set(BOAT_DOCK[0] - 12, SEA_LEVEL, BOAT_DOCK[1] + 2);
   moored.rotation.y = Math.PI;
   g.add(moored);
+  const left = new THREE.Group();
+  const lantern = glow('#ffd27a', 7, 0.9);
+  lantern.position.set(BOAT_DOCK[0] - 12, SEA_LEVEL + 3.6, BOAT_DOCK[1] + 2);
+  left.add(lantern);
+  // Longer steps of light the farther out they lie.
+  const lane = Array.from({ length: 14 }, (_, i) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.8 + i * 0.16, 0.5).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.5, depthWrite: false }),
+    );
+    m.position.set(BOAT_DOCK[0] - 19 - i * 2.7, SEA_LEVEL + 0.07, BOAT_DOCK[1] + 2 + Math.sin(i * 2.3) * 0.9);
+    m.renderOrder = 2;
+    left.add(m);
+    return m;
+  });
+  left.visible = false;
+  g.add(left);
 
   const sea = new THREE.Group();
   const boat = sailBoat('#0e7490');
@@ -296,7 +315,12 @@ export function waterView(): WaterView {
     g.setActive(true);
   };
   g.setStage('shore');
+  g.setLeft = (on) => (left.visible = on);
   g.update = (t, dt, me, depth) => {
+    if (left.visible) {
+      lantern.scale.setScalar(7 + Math.sin(t * 2.1) * 0.4);
+      lane.forEach((m, i) => (m.material.opacity = 0.3 + 0.25 * Math.sin(t * 2 - i * 0.7)));
+    }
     moored.position.y = SEA_LEVEL + Math.sin(t * 1.2) * 0.1;
     if (!sea.visible) return;
     calm += (want - calm) * Math.min(1, dt * 1.2);
@@ -331,6 +355,8 @@ export type JonahStage = 'pier' | 'storm' | 'belly' | 'ashore' | 'city';
 export interface JonahView extends THREE.Group {
   setActive(on: boolean): void;
   setStage(s: JonahStage): void;
+  /** Afterwards the great fish swims off the pier, blowing now and then. */
+  setLeft(on: boolean): void;
   setLamp(i: number, on: boolean): void;
   update(t: number, dt: number): void;
 }
@@ -537,13 +563,40 @@ export function jonahView(): JonahView {
   });
   g.add(city);
 
+  // Drops blown up from the back of the fish, falling to both sides.
+  const spout = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 7, 5), lambert('#e0f2fe', { emissive: '#7dd3fc', emissiveIntensity: 0.4 }), 24);
+  spout.frustumCulled = false;
+  g.add(spout);
+  const drop = new THREE.Matrix4();
+  /** Its round off the pier, head first. */
+  const swim = (t: number) => {
+    const a = t * 0.16;
+    fish.position.set(JONAH_PIER[0] + 44 + Math.cos(a) * 12, SEA_LEVEL - 0.7 + Math.sin(t * 0.8) * 0.5, JONAH_PIER[1] + Math.sin(a) * 24);
+    // The head points to -x when it is not turned.
+    fish.rotation.set(0, Math.atan2(Math.cos(a) * 24, Math.sin(a) * 12), 0);
+    const blow = (t % 9) / 2.6;
+    spout.visible = blow < 1;
+    if (!spout.visible) return;
+    for (let i = 0; i < spout.count; i++) {
+      const k = Math.min(1, Math.max(0, blow * 1.5 - (i % 8) * 0.06));
+      const turn = i * 2.4;
+      const r = k * 2.2;
+      const s = Math.sin(Math.PI * k);
+      drop.makeScale(s, s, s).setPosition(fish.position.x + Math.cos(turn) * r, SEA_LEVEL + 4 + Math.sin(Math.PI * Math.min(1, k * 1.15)) * 5, fish.position.z + Math.sin(turn) * r);
+      spout.setMatrixAt(i, drop);
+    }
+    spout.instanceMatrix.needsUpdate = true;
+  };
+
   let stage: JonahStage = 'pier';
   let active = false;
+  let left = false;
   let rise = 0;
   const apply = () => {
     pierBoat.visible = active && stage === 'pier';
     storm.visible = active && stage === 'storm';
-    fish.visible = active && (stage === 'storm' || stage === 'ashore');
+    fish.visible = active ? stage === 'storm' || stage === 'ashore' : left;
+    spout.visible = false;
     belly.visible = inside.visible = active && stage === 'belly';
     city.visible = active && (stage === 'ashore' || stage === 'city');
   };
@@ -557,6 +610,10 @@ export function jonahView(): JonahView {
     if (s === 'pier' || s === 'storm') lamps.forEach((_, i) => g.setLamp(i, false));
     apply();
   };
+  g.setLeft = (on) => {
+    left = on;
+    apply();
+  };
   g.setLamp = (i, on) => {
     const l = lamps[i];
     l.shade.material = on ? l.on : l.off;
@@ -564,6 +621,10 @@ export function jonahView(): JonahView {
   };
   g.setActive(false);
   g.update = (t, dt) => {
+    if (!active && left) {
+      swim(t);
+      fish.tail.rotation.z = Math.sin(t * 2) * 0.25;
+    }
     if (!active) return;
     if (stage === 'pier') pierBoat.position.y = SEA_LEVEL + Math.sin(t * 1.2) * 0.12;
     if (stage === 'storm') {

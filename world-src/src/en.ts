@@ -1204,4 +1204,16 @@ export const EN: Record<string, string> = {
   '깜깜한 섬에 빛이 켜지며 이야기가 시작돼요. 성경 이야기 21편을 순서대로 걷다 보면, 길목마다 제 프로젝트 5개를 만나요.': 'A light comes on over a dark island, and the story begins. Walk 21 Bible stories in their order and meet my 5 projects along the way.',
   '프로젝트 목록만 보기': 'Just the project list',
   '다음 이야기와 프로젝트': 'The next story and the projects',
+  /* ------------------------------------------------ the quiet dawn */
+  '쉬어 가는 장면': 'A quiet scene',
+  '고요한 새벽': 'The Quiet Dawn',
+  '누가복음 23~24장': 'Luke 23–24',
+  '등불이 모두 꺼지고 마을이 조용해졌어요. 돌로 막힌 동산에서 잠시 기다려 볼까요?': 'Every lamp is out and the village is still. Wait a while in the garden with the stone.',
+  '안은 비어 있고, 동산에는 꽃이 가득 피었어요.': 'It is empty inside, and the garden is full of flowers.',
+  '🤫 가만히 기다리기': '🤫 Wait quietly',
+  '동산 앞에 멈춰 서요': 'Stop in front of the garden',
+  '밤이 지나가기를 기다려요': 'Wait for the night to pass',
+  '열린 문 안을 들여다봐요': 'Look in through the open door',
+  '🌙 깊은 밤이에요. 아무 소리도 들리지 않아요': '🌙 Deep in the night. Not a sound',
+  '🌅 사흘째 새벽이에요. 막혀 있던 돌이 굴러가요': '🌅 Dawn of the third day. The stone rolls aside',
 };

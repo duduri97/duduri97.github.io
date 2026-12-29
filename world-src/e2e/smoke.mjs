@@ -54,7 +54,7 @@ async function storyPage(done) {
   await sp.waitForSelector('#enter:not([disabled])');
   await sp.click('#enter');
   const titles = await sp.locator('#road-list button').allTextContents();
-  if (titles.length !== 21 || !titles[2].includes('바벨탑') || !titles[20].includes('물가의 아침')) fail(`the road is out of order: ${titles.join(' | ')}`);
+  if (titles.length !== 22 || !titles[2].includes('바벨탑') || !titles[19].includes('고요한 새벽') || !titles[21].includes('물가의 아침')) fail(`the road is out of order: ${titles.join(' | ')}`);
   if ((await sp.textContent('#road-count')) !== `${done.length}/21`) fail('the stories played before are not counted');
   const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
@@ -757,6 +757,23 @@ try {
         [n, side],
       );
 
+    // 고요한 새벽: the night passes by itself, the stone rolls, and the garden is in flower. It is not one of the 21.
+    const lit = await sp.evaluate(() => window.__world.roadLit());
+    await startAt(12, 643, 'dawn');
+    await toTarget();
+    await press();
+    await step('dawn', 1);
+    await sp.waitForFunction(() => window.__world.night() > 0.95, null, { timeout: 60000 });
+    await step('dawn', 2);
+    if ((await sp.evaluate(() => window.__world.night())) > 0.5) fail('it is still night at the end of the wait');
+    await shot('extra-dawn', 3500);
+    await toTarget();
+    await finished('dawn');
+    if ((await sp.textContent('#road-count')) !== '18/21') fail('the quiet scene was counted as a story');
+    if ((await sp.evaluate(() => window.__world.next())) !== 'emmaus') fail('the road does not go on to Emmaus');
+    if ((await sp.evaluate(() => window.__world.roadLit())) !== lit) fail('the quiet scene lit stars of the road');
+    console.log('PASS quiet scene: a night in the garden, and the stone rolled aside');
+
     // 엠마오 가는 길: beside the light, with everything told; it waits for whoever falls behind.
     await startAt(0, 571, 'emmaus');
     await toTarget();
@@ -837,6 +854,7 @@ try {
     await finished('ruth');
     await shot('extra-ruth', 3000);
     if ((await sp.textContent('#road-count')) !== '21/21') fail('story count');
+    if ((await sp.evaluate(() => window.__world.roadLit())) <= lit) fail('the finished stories did not light the road');
     console.log('PASS extra story: gleaning behind the reapers');
     await sp.close();
   }

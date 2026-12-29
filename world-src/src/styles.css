@@ -269,6 +269,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
   .hud-run { top: 108px; font-size: 13px; white-space: nowrap; }
   .hud-quest:has(.road-next:not([hidden])) ~ .hud-run.guide { top: 226px; }
   /* Story: the title, time and stop button on one line, the hint below, so nothing runs off the screen. */
+  /* The line of the story says the same, just below. */
+  .hud-quest:has(~ .hud-run.story:not([hidden])) #road-next { display: none; }
   .hud-run.story { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; width: calc(100% - 20px); border-radius: 16px; }
   .hud-run.story[hidden] { display: none; }
   .hud-run.story > span:first-child { overflow: hidden; text-overflow: ellipsis; }

@@ -18,8 +18,8 @@ import {
 } from './missions';
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
-  ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NET_SPOT, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, ZONES, ORDER, chapterAt, chapterDef, chapterLabel, chapterNo, currentStep, followChain, gazeAngle, gustPush,
+  BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NET_SPOT, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, ZONES, ORDER, SCENES, TOMB, chapterAt, chapterDef, chapterLabel, chapterNo, storyCount, currentStep, followChain, gazeAngle, gustPush,
   nextPhase, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
   storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
@@ -30,6 +30,8 @@ import { babelView, josephView, sowerView } from './story-more';
 import { starView, type StarStage } from './story-star';
 import { cloak, voiceView } from './story-voice';
 import { roadLines, roadView } from './road-view';
+import { dawnView } from './story-dawn';
+import { tracesView } from './story-traces';
 import { wallView } from './story-wall';
 import { harpMesh, harpView } from './story-harp';
 import { springStories } from './spring';
@@ -40,7 +42,7 @@ import {
   newSearch, searchStep, sideOf, starRoute, stoneFits, wallDay, type Listening, type Search, type YearsRun,
 } from './story-play';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
-import { FAR, NEAR, nextStop, partOf, type Stop } from './road';
+import { FAR, NEAR, ROAD, nextStop, partOf, type Stop } from './road';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
 import { createTrialRoom } from './trial-view';
@@ -90,6 +92,8 @@ declare global {
       next(): string | null;
       story(): { key: ChapterKey; step: number } | null;
       storyDone(): ChapterKey[];
+      /** Stars of the road that shine for the stories finished so far. */
+      roadLit(): number;
       storyTarget(): [number, number] | null;
       father(): [number, number];
       /** The light path on the ground is showing (story of the star). */
@@ -266,7 +270,7 @@ function start(): void {
   let region: Region = regionAt(player.x, player.z);
   let regionShownAt = -10;
   const STORY_KEY = 'duduri97-world-story';
-  const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => ALL_CHAPTERS.some((c) => c.key === k));
+  const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => SCENES.some((c) => c.key === k));
   /** Projects the visitor chose to pass by this time. */
   const passedBy = new Set<LandmarkKey>();
   let story: StoryRun | null = null;
@@ -391,7 +395,10 @@ function start(): void {
   });
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
-  scene.add(roadView(village.lanes), seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV, spring.group);
+  const roadV = roadView(village.lanes);
+  const tracesV = tracesView();
+  const dawnV = dawnView(reduceMotion, lowPower);
+  scene.add(roadV, tracesV, dawnV, seaV, breadV, sheepV, fatherV, feastV, storyMk, creationV, noahV, canaV, samV, zacV, waterV, jonahV, sowerV, babelV, josephV, starV, voiceV, wallV, harpV, spring.group);
   const treeLeaf: THREE.MeshLambertMaterial[] = [];
   vview.group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
@@ -403,6 +410,16 @@ function start(): void {
   /** The Samaritan's donkey while it walks beside the walker. */
   let donkeyAt: [number, number] | null = null;
   let donkeyHeading = 0;
+  /** The night in the garden: how far it has gone, null when nobody waits there. */
+  let vigil: 'dusk' | 'night' | 'morning' | null = null;
+  /** What the finished stories leave behind; a story being played again starts without it. */
+  function renderTraces(): void {
+    const left = storyDone.filter((k) => k !== story?.key);
+    tracesV.show(new Set(left));
+    waterV.setLeft(left.includes('water'));
+    jonahV.setLeft(left.includes('jonah'));
+    roadV.light(storyDone, !window.__world?.ready);
+  }
   /** Puts the second-half scenes the way they ended (done) or as they start (not done). */
   function settleScene(key: ChapterKey, done: boolean): void {
     if (key === 'creation') creationV.setDay(done ? 7 : 0, true);
@@ -436,6 +453,10 @@ function start(): void {
       jonahV.setActive(false);
       jonahV.setStage('pier');
       noahV.setRain(false);
+    }
+    if (key === 'dawn') {
+      dawnV.setStage(done ? 'bloom' : 'shut', true);
+      vigil = null;
     }
     if (key === 'sower') sowerV.reset(done);
     if (key === 'babel') {
@@ -477,7 +498,7 @@ function start(): void {
     }
     if (spring.owns(key)) spring.settle(key, done);
   }
-  for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key)] as ChapterKey[]) settleScene(k, storyDone.includes(k));
+  for (const k of ['creation', 'noah', 'cana', 'samaritan', ...EXTRAS.map((c) => c.key), 'dawn'] as ChapterKey[]) settleScene(k, storyDone.includes(k));
   // Scenes of chapters already finished stay as they ended.
   if (storyDone.includes('bread')) {
     BREAD_MATS.forEach((_, i) => breadV.setShared(i, true));
@@ -567,6 +588,8 @@ function start(): void {
   };
   const partName = (key: ChapterKey) => (partOf(key) === 'old' ? tr('구약') : tr('신약'));
 
+  const stopKicker = (key: ChapterKey) => `${partName(key)} · ${key === 'dawn' ? chapterLabel(chapterDef(key)) : `${chapterNo(key)}/${ORDER.length}`}`;
+
   /** The one big thing to do: the next story, or the project that belongs to the last one. */
   function renderNext(): void {
     const box = $('road-next');
@@ -574,7 +597,7 @@ function start(): void {
     if (box.hidden) return;
     if (story) {
       const c = chapterDef(story.key);
-      box.innerHTML = `<small>${partName(c.key)} · ${chapterNo(c.key)}/${ORDER.length}</small><strong>${c.emoji} ${c.title}</strong><span>${tr('진행 중')}</span>`;
+      box.innerHTML = `<small>${stopKicker(c.key)}</small><strong>${c.emoji} ${c.title}</strong><span>${tr('진행 중')}</span>`;
       return;
     }
     if (!next) {
@@ -583,7 +606,7 @@ function start(): void {
     }
     const [x, z] = stopSpot(next);
     const far = Math.hypot(x - player.x, z - player.z) > FAR;
-    const kicker = next.kind === 'story' ? `${partName(next.key)} · ${chapterNo(next.key)}/${ORDER.length}` : tr('이어지는 프로젝트');
+    const kicker = next.kind === 'story' ? stopKicker(next.key) : tr('이어지는 프로젝트');
     const line = next.kind === 'story' ? chapterDef(next.key).motif : next.link;
     const skip = next.kind === 'project' ? `<button type="button" class="link" data-skip>${tr('건너뛰기')}</button>` : '';
     box.innerHTML = `<small>${kicker}</small><strong>${stopLabel(next)}</strong><span>${line}</span>
@@ -600,13 +623,15 @@ function start(): void {
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
 
-    $('road-count').textContent = `${storyDone.length}/${ORDER.length}`;
-    $('road-list').innerHTML = ORDER.map((key) => {
+    renderTraces();
+    $('road-count').textContent = `${storyCount(storyDone)}/${ORDER.length}`;
+    // The quiet scene stands between its two stories, without a number.
+    $('road-list').innerHTML = ROAD.flatMap((s) => (s.kind === 'story' ? [s.key] : [])).map((key) => {
       const c = chapterDef(key);
       const now = story ? story.key === key : next?.kind === 'story' && next.key === key;
       const done = storyDone.includes(key);
-      const head = key === ORDER[0] || partOf(key) !== partOf(ORDER[chapterNo(key) - 2]) ? `<li class="part">${partName(key)}</li>` : '';
-      return `${head}<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''}"><button type="button" data-chapter="${key}"><span class="n">${done ? '✓' : chapterNo(key)}</span>${c.emoji} ${c.title}<span class="stars">${story?.key === key ? tr('진행 중') : now ? tr('다음') : ''}</span></button></li>`;
+      const head = key === 'creation' || key === 'star' ? `<li class="part">${partName(key)}</li>` : '';
+      return `${head}<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''}"><button type="button" data-chapter="${key}"><span class="n">${done ? '✓' : chapterNo(key) || '·'}</span>${c.emoji} ${c.title}<span class="stars">${story?.key === key ? tr('진행 중') : now ? tr('다음') : ''}</span></button></li>`;
     }).join('');
 
     for (const [id, s, stops] of [['journey', journey, STOPS], ['outage', outage, OUTAGE_STOPS]] as const) {
@@ -678,9 +703,11 @@ function start(): void {
   /** Markers in the world: the next story, the one being walked to, and any the walker is close to. */
   function shownStories(): Set<ChapterKey> {
     const show = new Set<ChapterKey>();
-    for (const c of ALL_CHAPTERS) {
+    for (const c of SCENES) {
       const [x, z] = c.start;
       const walked = destination && destination.x === x && destination.z === z;
+      // Not right in the picture of the story that just ended.
+      if (linger?.key === c.key) continue;
       if ((next?.kind === 'story' && next.key === c.key) || walked || Math.hypot(x - player.x, z - player.z) < NEAR) show.add(c.key);
     }
     return show;
@@ -1615,7 +1642,7 @@ function start(): void {
     bleatAt = playTime + 1.5;
     banner('story', `${partName(key)} · ${chapterLabel(c)}`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
-    track('world_story_started', key);
+    if (key !== 'dawn') track('world_story_started', key);
     renderQuest();
     renderRun();
   }
@@ -1623,7 +1650,7 @@ function start(): void {
     if (!story) return;
     const key = story.key;
     story = null;
-    if (finished) track('world_story_completed', key);
+    if (finished && key !== 'dawn') track('world_story_completed', key);
     dropCarry();
     enterZone(chapterDef(key), null);
     if (!finished || key === 'water') resetScene(key);
@@ -1663,6 +1690,8 @@ function start(): void {
     if (!story || bough !== null) return null;
     const s = currentStep(story);
     if (s.hidden || atCrane()) return null;
+    // Nothing stands before the door in the garden: first the night, then its own light.
+    if (story.key === 'dawn' && story.step > 0) return null;
     // At the cave, at a gap or at the harp the pin would only stand in the way.
     if ((s.held && atCave()) || gapInReach() !== null || (story.key === 'david' && story.step > 0 && nearTo(HARP_SPOT, 4))) return null;
     const at = spring.pin(story, [player.x, player.z]);
@@ -1675,7 +1704,7 @@ function start(): void {
   /** It does not dawn in the middle of the story, nor while its people are still there for a picture. */
   const holdNight = () => ((story ?? linger)?.key === 'star' || tale === 'outage') && daylight(dayClock).night > 0.95;
   /** These stay in the light they were set in, however long the visitor takes. */
-  const holdDusk = () => !!story && (['elijah', 'nehemiah', 'david'].includes(story.key) || spring.owns(story.key));
+  const holdDusk = () => !!story && (['elijah', 'nehemiah', 'david', 'dawn'].includes(story.key) || spring.owns(story.key));
   function tickStar(dt: number): void {
     if (!byStar()) {
       if (search) starV.setPath([]);
@@ -2012,6 +2041,28 @@ function start(): void {
         feastV.visible = true;
         village.lanterns.forEach((_, i) => vview.setLantern(i, true));
         break;
+      // 고요한 새벽
+      case 'vigil':
+        vigil = 'dusk';
+        // To the end of the coming night, wherever the clock stands now.
+        clockTarget = nextPhase(nextPhase(dayClock, 0, DAY_LENGTH), 0.25, DAY_LENGTH);
+        yaw = yawToward([player.x, player.z], TOMB);
+        pitch = 0.24;
+        break;
+      case 'daybreak':
+        vigil = null;
+        dawnV.setStage('open');
+        sound.noise('quake', 2.4);
+        window.setTimeout(() => sound.thud(), 2900);
+        yaw = yawToward([player.x, player.z], TOMB);
+        toast(tr('🌅 사흘째 새벽이에요. 막혀 있던 돌이 굴러가요'), 4200);
+        break;
+      case 'empty':
+        dawnV.setStage('bloom');
+        // The sun comes up while the flowers open.
+        vigil = 'morning';
+        clockTarget = nextPhase(dayClock, 0.31, DAY_LENGTH);
+        break;
       // 삭개오
       case 'blocked':
         toast(tr('👀 키 큰 이웃들에 가려 하나도 안 보여요. 저 느티나무라면…'), 3200);
@@ -2264,7 +2315,7 @@ function start(): void {
       window.portalBeacon?.trackAction();
       const wait = ev.key === 'star' ? 10400 : 5400;
       pointToNext();
-      if (storyDone.length === ORDER.length) window.setTimeout(() => toast(tr('📖 처음 이레부터 물가의 아침까지 모두 걸었어요. 함께 걸어 줘서 고마워요!'), 6000), wait);
+      if (SCENES.every((s) => storyDone.includes(s.key))) window.setTimeout(() => toast(tr('📖 처음 이레부터 물가의 아침까지 모두 걸었어요. 함께 걸어 줘서 고마워요!'), 6000), wait);
       else if (next?.kind === 'project') {
         const { key, link } = next;
         window.setTimeout(() => {
@@ -2281,6 +2332,8 @@ function start(): void {
     if (key === 'joseph' && step < 2) return plan(step === 1).end === 'ok';
     if (key === 'elijah' && step === 2) return !!listening && heard(listening);
     if (key === 'david' && step === 1) return sung;
+    // The garden: the night has to pass, then the stone has to lie aside.
+    if (key === 'dawn' && step > 0) return step === 1 ? clockTarget === null : storyTime - story.since > 3.4;
     if (spring.owns(key)) return spring.ok(story);
     const gap = gapInReach();
     return gap === null ? undefined : stoneFits(GAP_STONES[gap], turns[gap] + 1);
@@ -2323,6 +2376,12 @@ function start(): void {
     }
   }
 
+  /** One long night in the garden, slower than the clock runs forward elsewhere. */
+  function tickVigil(): void {
+    if (vigil !== 'dusk' || daylight(dayClock).night < 0.98) return;
+    vigil = 'night';
+    toast(tr('🌙 깊은 밤이에요. 아무 소리도 들리지 않아요'), 3600);
+  }
   /** The brick swings on; the camera turns to the tower once, when the walker comes to the crane. */
   function tickTower(): void {
     tickYears();
@@ -2838,7 +2897,7 @@ function start(): void {
       bctx.fillText(text, pos[0], pos[1] + 1);
     };
     // Every story is a small dot; only the next one stands out.
-    for (const c of ALL_CHAPTERS) dot(toBig(...c.start), storyDone.includes(c.key) ? '#6ee7b7' : '#c4b5fd', '', 7);
+    for (const c of SCENES) dot(toBig(...c.start), storyDone.includes(c.key) ? '#6ee7b7' : '#c4b5fd', '', 7);
     if (playShown()) for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
     for (const l of LANDMARKS) dot(toBig(l.x, l.z), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no), 15);
     if (playShown()) dot(toBig(DEPOT.x, DEPOT.z), '#0d9488', '🛵', 13);
@@ -2872,7 +2931,7 @@ function start(): void {
       const [bx, bz] = toBig(x, z);
       return Math.hypot(cx - bx, cz - bz);
     };
-    const chapter = story ? null : [...ALL_CHAPTERS].sort((a, b) => away(...a.start) - away(...b.start))[0];
+    const chapter = story ? null : [...SCENES].sort((a, b) => away(...a.start) - away(...b.start))[0];
     const project = [...LANDMARKS].sort((a, b) => away(a.x, a.z) - away(b.x, b.z))[0];
     const chapterAway = chapter ? away(...chapter.start) : Infinity;
     if (away(project.x, project.z) < Math.min(22, chapterAway)) return goTo(project.key);
@@ -2910,9 +2969,11 @@ function start(): void {
     hemi.color.set('#ffffff').lerp(new THREE.Color('#7d8ad6'), d.night);
     hemi.groundColor.set('#a9c99a').lerp(new THREE.Color('#2b3350'), d.night);
     seaMat.color.copy(SEA_DAY).lerp(SEA_NIGHT, d.night);
-    vview.setNight(d.night);
+    // In the garden's night every lamp of the village is out.
+    const dark = story?.key === 'dawn' && story.step < 2;
+    vview.setNight(dark ? 0 : d.night);
     // The star of Christmas is followed in the dark, so the city keeps its windows closed that night.
-    windows.update(byStar() ? 0 : d.night, powered, dt);
+    windows.update(byStar() || dark ? 0 : d.night, powered, dt);
     // The lamps south of the campus hang on the line of the tile factory.
     lamps.setNight(d.night * windows.power('api'));
     for (const v of scooterViews) v.setHeadlight(d.night);
@@ -3026,7 +3087,7 @@ function start(): void {
     // Day clock; fast-forward toward dusk when the lantern mission needs it.
     if (clockTarget !== null) {
       // Real time, not the capped frame step, so dusk comes in about 4 s even on slow devices.
-      dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * 0.12);
+      dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * (vigil === 'morning' ? 0.018 : vigil ? 0.05 : 0.12));
       if (dayClock >= clockTarget) clockTarget = null;
     } else if (!reduceMotion && !holdNight() && !holdDusk()) dayClock += dt;
     gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
@@ -3169,6 +3230,7 @@ function start(): void {
     tickStory();
     tickWater(dt);
     tickTower();
+    tickVigil();
     tickStar(storyDt);
     tickVoice(storyDt);
     tickWall();
@@ -3235,6 +3297,8 @@ function start(): void {
     voiceV.update(t, storyDt, { me: [player.x, player.z], listening });
     wallV.update(t, storyDt, [player.x, player.z]);
     harpV.update(t, storyDt);
+    dawnV.update(t, storyDt, story?.key === 'dawn' ? nightNow : 0);
+    roadV.update(storyDt, nightNow);
     spring.update(t, storyDt, [player.x, player.z]);
     breadV.update(t);
     sheepV.update(t);
@@ -3361,6 +3425,7 @@ function start(): void {
     next: () => next?.key ?? null,
     story: () => (story ? { key: story.key, step: story.step } : null),
     storyDone: () => [...storyDone],
+    roadLit: () => roadV.lit(),
     storyTarget: () => {
       if (!story) return null;
       const s = currentStep(story);

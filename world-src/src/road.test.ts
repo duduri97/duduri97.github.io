@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LANDMARKS, WALKS, buildIsland, landMargin, pathDistance, walkWay, type LandmarkKey } from './island';
 import { BoxIndex, blocked } from './player';
-import { roadStars } from './road-view';
-import { ORDER, STORY_BOXES, chapterDef, type ChapterKey } from './story';
+import { roadStars, starStory } from './road-view';
+import { ORDER, STORY_BOXES, chapterDef, chapterLabel, storyCount, type ChapterKey } from './story';
 import { buildVillage, routeAcross, worldColliders } from './village';
 import { PROJECT_AFTER, ROAD, nextStop, partOf } from './road';
 
@@ -20,8 +20,19 @@ describe('the road through the stories', () => {
     expect(partOf('star')).toBe('new');
   });
 
+  it('puts one quiet scene between Zacchaeus and Emmaus, without a number', () => {
+    const keys = ROAD.map((s) => s.key);
+    expect(keys.slice(keys.indexOf('zacchaeus'), keys.indexOf('emmaus') + 1)).toEqual(['zacchaeus', 'dawn', 'emmaus']);
+    expect(ORDER).not.toContain('dawn');
+    expect(partOf('dawn')).toBe('new');
+    expect(chapterLabel(chapterDef('dawn'))).toBe('쉬어 가는 장면');
+    expect(storyCount([...ORDER, 'dawn'])).toBe(21);
+    // Whoever walked all 21 before it existed is still offered it.
+    expect(nextStop([...ORDER], all)).toEqual({ kind: 'story', key: 'dawn' });
+  });
+
   it('meets each of the five projects once, right after its story', () => {
-    expect(ROAD).toHaveLength(26);
+    expect(ROAD).toHaveLength(27);
     const projects = ROAD.filter((s) => s.kind === 'project').map((s) => s.key);
     expect(projects).toEqual(['api', 'twin', 'sql', 'map', 'qa']);
     for (const [story, p] of Object.entries(PROJECT_AFTER)) expect(ROAD[ROAD.indexOf(p) - 1]).toEqual({ kind: 'story', key: story });
@@ -107,5 +118,12 @@ describe('the road on the ground', () => {
     expect(Math.min(...stars.map((p) => Math.hypot(...p)))).toBeGreaterThan(16);
     const apart = stars.map((p, i) => Math.min(...stars.slice(i + 1).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
     expect(Math.min(...apart)).toBeGreaterThan(2.9);
+  });
+
+  it('lets every star light up with the story it lies nearest to', () => {
+    const owners = new Set(roadStars(village.lanes).map(starStory));
+    for (const k of owners) expect(ORDER).toContain(k);
+    // All but the few that lie well off the path light a stretch of their own.
+    expect(owners.size).toBeGreaterThanOrEqual(17);
   });
 });
