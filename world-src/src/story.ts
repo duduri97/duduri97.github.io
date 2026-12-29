@@ -1,7 +1,7 @@
 /**
- * "이야기 여정": eight short chapters inspired by well-known Bible stories, retold on the two
- * islands (from the creation at the campus plaza to the feast in the hanok village), plus thirteen
- * extra stories that can be played at any time. Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
+ * Twenty-one short chapters inspired by well-known Bible stories, retold on the two islands and
+ * numbered in the order they are told (ORDER). Any of them can be played at any time.
+ * Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
  *
  * The lines are written for this world; no translation text is quoted. Each chapter ends with
@@ -66,7 +66,6 @@ export interface StoryStep {
 
 export interface ChapterDef {
   key: ChapterKey;
-  no: number;
   emoji: string;
   title: string;
   /** The Bible chapter it is based on, shown at the end. */
@@ -77,7 +76,7 @@ export interface ChapterDef {
   intro: string;
   outro: string;
   steps: StoryStep[];
-  /** Not one of the eight: open from the start, counted apart. */
+  /** Its scene is put back by itself when it starts and lingers a little when it ends. */
   extra?: boolean;
 }
 
@@ -130,7 +129,7 @@ export const FATHER_HOME: Point = [0, 545];
 
 export const CHAPTERS: ChapterDef[] = [
   {
-    key: 'creation', no: 0, emoji: '✨', title: tr('처음 이레'), motif: tr('창세기 1장'), time: 'night',
+    key: 'creation', emoji: '✨', title: tr('처음 이레'), motif: tr('창세기 1장'), time: 'night',
     start: CREATION_SPOT,
     intro: tr('아무것도 없는 깜깜한 밤. 분수 앞에서 E를 일곱 번 눌러 하루씩 채워 보세요.'),
     outro: tr('보기에 참 좋았어요. 일곱째 날에는 모두 쉬었어요.'),
@@ -139,7 +138,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'noah', no: 1, emoji: '🌈', title: tr('노아의 방주'), motif: tr('창세기 6~9장'), time: 'any',
+    key: 'noah', emoji: '🌈', title: tr('노아의 방주'), motif: tr('창세기 6~9장'), time: 'any',
     start: NOAH_START,
     intro: tr('하늘이 어두워지고 비가 오기 시작해요. 섬 곳곳의 동물을 한 쌍씩 찾아 서쪽 바닷가의 큰 배로 데려가요.'),
     outro: tr('비가 그치고 하늘에 무지개가 떴어요. 다시는 물로 땅을 덮지 않겠다는 약속이에요.'),
@@ -149,7 +148,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'sea', no: 2, emoji: '🌊', title: tr('홍해를 건너다'), motif: tr('출애굽기 14장'), time: 'any',
+    key: 'sea', emoji: '🌊', title: tr('홍해를 건너다'), motif: tr('출애굽기 14장'), time: 'any',
     start: [SEA_PATH.x, 394],
     intro: tr('앞은 바다, 뒤로는 쫓아오는 사람들. 바닷가 끝에서 지팡이를 높이 들어 보세요.'),
     outro: tr('모두 마른 땅을 밟고 건넜어요. 뒤에서 바다가 다시 닫혀요.'),
@@ -159,7 +158,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'cana', no: 3, emoji: '🫙', title: tr('가나의 혼인잔치'), motif: tr('요한복음 2장'), time: 'any',
+    key: 'cana', emoji: '🫙', title: tr('가나의 혼인잔치'), motif: tr('요한복음 2장'), time: 'any',
     start: [-52, 645],
     intro: tr('연못가에서 혼례 잔치가 한창인데 마실 것이 떨어졌어요. 연못에서 물을 길어 돌항아리 여섯 개를 채워요.'),
     outro: tr('잔치를 맡은 이가 놀라요. "가장 좋은 것을 이제야 내놓다니!"'),
@@ -174,7 +173,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'bread', no: 4, emoji: '🍞', title: tr('오병이어'), motif: tr('요한복음 6장'), time: 'any',
+    key: 'bread', emoji: '🍞', title: tr('오병이어'), motif: tr('요한복음 6장'), time: 'any',
     start: [-6, 584],
     intro: tr('마당에 배고픈 이웃이 가득해요. 꼬마 별이가 도시락을 내밀어요. 떡 다섯 개와 물고기 두 마리.'),
     outro: tr('모두 배불리 먹고도 열두 바구니가 남았어요.'),
@@ -184,7 +183,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'samaritan', no: 5, emoji: '🫏', title: tr('선한 사마리아인'), motif: tr('누가복음 10장'), time: 'dusk',
+    key: 'samaritan', emoji: '🫏', title: tr('선한 사마리아인'), motif: tr('누가복음 10장'), time: 'dusk',
     start: [-8, 386],
     intro: tr('해 질 녘 돌다리 위에 다친 나그네가 쓰러져 있어요. 먼저 지나간 두 사람은 못 본 척 건너갔어요. 나귀와 함께 가 볼까요?'),
     outro: tr('주막 주인에게 엽전 두 닢을 맡겼어요. "모자라면 돌아올 때 더 갚을게요."'),
@@ -195,7 +194,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'sheep', no: 6, emoji: '🐑', title: tr('잃은 양 한 마리'), motif: tr('누가복음 15장'), time: 'night',
+    key: 'sheep', emoji: '🐑', title: tr('잃은 양 한 마리'), motif: tr('누가복음 15장'), time: 'night',
     start: [-7, 744],
     intro: tr('우리에 양이 아흔아홉 마리. 한 마리가 보이지 않아요. 등불을 들고 울음소리를 따라가 보세요.'),
     outro: tr('한 마리를 찾았어요. 온 마을이 함께 기뻐해요.'),
@@ -205,7 +204,7 @@ export const CHAPTERS: ChapterDef[] = [
     ],
   },
   {
-    key: 'home', no: 7, emoji: '🏮', title: tr('돌아온 아들'), motif: tr('누가복음 15장'), time: 'before-dawn',
+    key: 'home', emoji: '🏮', title: tr('돌아온 아들'), motif: tr('누가복음 15장'), time: 'before-dawn',
     start: [-3, 300],
     intro: tr('멀리 떠났던 아들이 집으로 돌아가요. 무슨 말을 해야 할지 몰라 걸음이 무거워요.'),
     outro: tr('아버지는 아무것도 묻지 않고 잔치를 열었어요.'),
@@ -384,7 +383,7 @@ export const BROTHERS: Point[] = [
 
 export const EXTRAS: ChapterDef[] = [
   {
-    key: 'zacchaeus', no: 9, emoji: '🌳', title: tr('삭개오'), motif: tr('누가복음 19장'), time: 'dusk', extra: true,
+    key: 'zacchaeus', emoji: '🌳', title: tr('삭개오'), motif: tr('누가복음 19장'), time: 'dusk', extra: true,
     start: [15, 578],
     intro: tr('귀한 손님이 등불 행렬과 함께 마을을 지나간대요. 키 작은 삭개오도 꼭 보고 싶어요.'),
     outro: tr('가진 것을 나누고, 속여 받은 것은 네 배로 갚았어요. 온 집에 웃음이 돌아왔어요.'),
@@ -397,7 +396,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'water', no: 10, emoji: '🌊', title: tr('물 위를 걷다'), motif: tr('마태복음 14장'), time: 'night', extra: true,
+    key: 'water', emoji: '🌊', title: tr('물 위를 걷다'), motif: tr('마태복음 14장'), time: 'night', extra: true,
     start: [-116, 668],
     intro: tr('바람 부는 밤, 배를 타고 호수로 나가요. 저 멀리 물 위에 빛이 보여요.'),
     outro: tr('바람이 멎고 물결이 잔잔해졌어요. 모두 무사히 뭍으로 돌아왔어요.'),
@@ -408,7 +407,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'jonah', no: 11, emoji: '🐋', title: tr('요나와 큰 물고기'), motif: tr('요나 1~3장'), time: 'any', extra: true,
+    key: 'jonah', emoji: '🐋', title: tr('요나와 큰 물고기'), motif: tr('요나 1~3장'), time: 'any', extra: true,
     start: [150, 668],
     intro: tr('가라는 곳 말고 반대쪽으로 가는 배를 탔어요. 그런데 하늘이 심상치 않아요.'),
     outro: tr('도시 사람들이 귀를 기울이고 마음을 돌이켰어요. 멀리 돌아왔지만 늦지 않았어요.'),
@@ -421,7 +420,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'sower', no: 12, emoji: '🌱', title: tr('씨 뿌리는 사람'), motif: tr('마태복음 13장'), time: 'any', extra: true,
+    key: 'sower', emoji: '🌱', title: tr('씨 뿌리는 사람'), motif: tr('마태복음 13장'), time: 'any', extra: true,
     start: [-48, 718],
     intro: tr('마을 뒤 들판에 네 가지 땅이 있어요. 씨앗을 골고루 뿌리고 어떻게 되는지 지켜보세요.'),
     outro: tr('좋은 땅에 떨어진 씨는 백 배나 되는 열매를 맺었어요. 마음도 땅과 같대요.'),
@@ -435,7 +434,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'babel', no: 13, emoji: '🧱', title: tr('바벨탑'), motif: tr('창세기 11장'), time: 'any', extra: true,
+    key: 'babel', emoji: '🧱', title: tr('바벨탑'), motif: tr('창세기 11장'), time: 'any', extra: true,
     start: [-128, 412],
     intro: tr('사람들이 모여 하늘에 닿는 탑을 쌓고 있어요. 흔들리는 벽돌이 탑 위에 올 때 E를 눌러 놓아 보세요.'),
     outro: tr('탑은 멈췄고, 사람들은 온 땅으로 흩어져 저마다의 말로 살아갔어요.'),
@@ -448,7 +447,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'joseph', no: 14, emoji: '🏺', title: tr('요셉의 창고'), motif: tr('창세기 41~45장'), time: 'any', extra: true,
+    key: 'joseph', emoji: '🏺', title: tr('요셉의 창고'), motif: tr('창세기 41~45장'), time: 'any', extra: true,
     start: [120, 403],
     intro: tr('일곱 해는 풍년, 그다음 일곱 해는 흉년이래요. 해마다 몇 자루를 모을지 저울에서 정하고 종을 쳐 보세요.'),
     outro: tr('창고 덕분에 모두 배고픈 해를 넘겼어요. 멀어졌던 형제들도 다시 만났어요.'),
@@ -459,7 +458,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'star', no: 15, emoji: '🌟', title: tr('별을 따라서'), motif: tr('누가복음 2장 · 마태복음 2장'), time: 'night', extra: true,
+    key: 'star', emoji: '🌟', title: tr('별을 따라서'), motif: tr('누가복음 2장 · 마태복음 2장'), time: 'night', extra: true,
     start: [-32, 754],
     intro: tr('눈 내리는 밤, 마을 뒤 들판이 갑자기 환해졌어요. 양을 지키다 잠든 목자들을 깨워 주세요.'),
     outro: tr('들판에서 온 사람도, 먼 길을 온 사람도 작은 외양간에 모였어요. 가장 낮은 자리에 가장 따뜻한 빛이 있었어요.'),
@@ -473,7 +472,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'elijah', no: 16, emoji: '🤫', title: tr('엘리야와 작은 소리'), motif: tr('열왕기상 19장'), time: 'dusk', extra: true,
+    key: 'elijah', emoji: '🤫', title: tr('엘리야와 작은 소리'), motif: tr('열왕기상 19장'), time: 'dusk', extra: true,
     start: [163, -104],
     intro: tr('무서워서 멀리 달아난 엘리야가 지쳐 주저앉았어요. 나무 그늘에 누군가 빵과 물을 놓아두었네요.'),
     outro: tr('크고 센 것이 아니라 작고 고요한 소리였어요. 그리고 엘리야는 혼자가 아니었어요.'),
@@ -485,7 +484,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'nehemiah', no: 17, emoji: '🪨', title: tr('느헤미야의 성벽'), motif: tr('느헤미야 2~6장'), time: 'any', extra: true,
+    key: 'nehemiah', emoji: '🪨', title: tr('느헤미야의 성벽'), motif: tr('느헤미야 2~6장'), time: 'any', extra: true,
     start: [-86, 605],
     intro: tr('오래전에 무너진 성벽이 그대로예요. 혼자서는 못 하지만, 이웃이 모두 한 칸씩 맡는다면요?'),
     outro: tr('쉰두 날 만에 성벽이 이어졌어요. 저마다 자기 앞 한 칸씩 맡은 덕분이에요.'),
@@ -498,7 +497,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'david', no: 18, emoji: '🎵', title: tr('다윗의 수금'), motif: tr('사무엘상 16장'), time: 'dusk', extra: true,
+    key: 'david', emoji: '🎵', title: tr('다윗의 수금'), motif: tr('사무엘상 16장'), time: 'dusk', extra: true,
     start: [-14, 652],
     intro: tr('마음이 어두워 잠 못 이루는 왕이 있어요. 양을 치던 다윗이 수금을 들고 찾아가요.'),
     outro: tr('왕의 마음이 가벼워졌어요. 작은 손으로 탄 노래가 어두운 방에 불을 켰어요.'),
@@ -509,7 +508,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'emmaus', no: 19, emoji: '🚶', title: tr('엠마오 가는 길'), motif: tr('누가복음 24장'), time: 'dusk', extra: true,
+    key: 'emmaus', emoji: '🚶', title: tr('엠마오 가는 길'), motif: tr('누가복음 24장'), time: 'dusk', extra: true,
     start: [0, 571],
     intro: tr('모든 것이 끝난 줄 알고 풀이 죽어 집으로 돌아가는 길이에요. 길동무 곁으로 가 보세요.'),
     outro: tr('함께 걷는 동안 마음이 따뜻했던 까닭을 이제 알았어요. 깜깜한 길도 하나도 멀지 않았어요.'),
@@ -522,7 +521,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'shore', no: 20, emoji: '🐟', title: tr('물가의 아침'), motif: tr('요한복음 21장'), time: 'before-dawn', extra: true,
+    key: 'shore', emoji: '🐟', title: tr('물가의 아침'), motif: tr('요한복음 21장'), time: 'before-dawn', extra: true,
     start: [94, 742],
     intro: tr('아직 깜깜한 새벽, 친구들이 고기를 잡으러 나가요. 바닷가 배에 함께 타 보세요.'),
     outro: tr('빈 그물로 지친 새벽에, 물가에는 벌써 따뜻한 아침이 차려져 있었어요.'),
@@ -539,7 +538,7 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
   {
-    key: 'ruth', no: 21, emoji: '🌾', title: tr('룻의 이삭'), motif: tr('룻기 2장'), time: 'day', extra: true,
+    key: 'ruth', emoji: '🌾', title: tr('룻의 이삭'), motif: tr('룻기 2장'), time: 'day', extra: true,
     start: [63, 707.5],
     intro: tr('낯선 땅에 온 룻이 시어머니와 먹을 것을 구하러 보리밭에 왔어요. 먼저 밭 주인에게 물어봐요.'),
     outro: tr('밭 주인 보아스가 일꾼들에게 일부러 흘려 두라고 했대요. 룻이 부끄럽지 않게, 아무 말 없이요.'),
@@ -551,49 +550,27 @@ export const EXTRAS: ChapterDef[] = [
     ],
   },
 ];
-/** The eight chapters and the extra stories. */
-export const ALL_CHAPTERS: ChapterDef[] = [...CHAPTERS, ...EXTRAS];
+/** The road: every story in the order of the Bible (Jonah by its time, the parables where Luke and Matthew tell them). */
+export const ORDER: ChapterKey[] = [
+  'creation', 'noah', 'babel', 'joseph', 'sea', 'ruth', 'david', 'elijah', 'jonah', 'nehemiah',
+  'star', 'cana', 'sower', 'bread', 'water', 'samaritan', 'sheep', 'home', 'zacchaeus', 'emmaus', 'shore',
+];
+/** All 21 stories, in the order of the road. */
+export const ALL_CHAPTERS: ChapterDef[] = ORDER.map((k) => [...CHAPTERS, ...EXTRAS].find((c) => c.key === k)!);
 
 export const CHAPTER_REACH = 3;
 
-/** "여는 장" for the creation, "N장" for the rest, "덧붙인 이야기" for the extras. */
-export function chapterLabel(c: ChapterDef): string {
-  if (c.extra) return tr('덧붙인 이야기');
-  return c.no === 0 ? tr('여는 장') : T`${c.no}장`;
-}
+/** 1..21: its place on the road. */
+export const chapterNo = (key: ChapterKey): number => ORDER.indexOf(key) + 1;
+export const chapterLabel = (c: ChapterDef): string => T`${chapterNo(c.key)}번째 이야기`;
 
 export function chapterDef(key: ChapterKey): ChapterDef {
   return ALL_CHAPTERS.find((c) => c.key === key)!;
 }
 
-/** A chapter opens once every chapter before it is done; the extra stories are always open. */
-export function isUnlocked(key: ChapterKey, done: ChapterKey[]): boolean {
-  if (EXTRAS.some((c) => c.key === key)) return true;
-  const i = CHAPTERS.findIndex((c) => c.key === key);
-  return CHAPTERS.slice(0, i).every((c) => done.includes(c.key));
-}
-
-export function nextChapter(done: ChapterKey[]): ChapterKey | null {
-  return CHAPTERS.find((c) => !done.includes(c.key))?.key ?? null;
-}
-
-/**
- * Chapters whose start markers show: the next chapter and the extras not done yet. Once the
- * eight are over they all show again to be replayed, and so do the extras once all are done.
- */
-export function openChapters(done: ChapterKey[]): Set<ChapterKey> {
-  const left = (list: ChapterDef[]) => {
-    const open = list.filter((c) => isUnlocked(c.key, done) && !done.includes(c.key));
-    return (open.length ? open : list).map((c) => c.key);
-  };
-  const extrasLeft = EXTRAS.some((c) => !done.includes(c.key));
-  const all = !extrasLeft && nextChapter(done) === null;
-  return new Set([...left(CHAPTERS), ...(extrasLeft || all ? left(EXTRAS) : [])]);
-}
-
-/** The open chapter whose start the walker stands on, if any. */
-export function chapterAt(x: number, z: number, done: ChapterKey[]): ChapterDef | null {
-  return ALL_CHAPTERS.find((c) => isUnlocked(c.key, done) && Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
+/** The story whose start the walker stands on, if any. */
+export function chapterAt(x: number, z: number): ChapterDef | null {
+  return ALL_CHAPTERS.find((c) => Math.hypot(c.start[0] - x, c.start[1] - z) < CHAPTER_REACH) ?? null;
 }
 
 /* ------------------------------------------------------------- runs */

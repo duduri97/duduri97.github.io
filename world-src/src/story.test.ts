@@ -5,7 +5,7 @@ import { NPCS, buildVillage, worldColliders } from './village';
 import { MISSIONS } from './missions';
 import {
   ARK, ARK_DOOR, BREAD_MATS, CANA_JARS, CANA_STEWARD, CANA_WELL, CHAPTERS, CREATION_SPOT, FOLD, INN, LOST_SHEEP, NOAH_ANIMALS,
-  SEA_PATH, STORY_KID, TRAVELLER, chapterAt, chapterDef, chapterLabel, followChain, isUnlocked, nextChapter, nextPhase,
+  SEA_PATH, STORY_KID, TRAVELLER, chapterAt, chapterDef, followChain, nextPhase,
   seaPathInside, setSeaPathOpen, startStory, storyActAt, storyTarget, updateFather, updateStory, warmth, type ChapterKey,
 } from './story';
 
@@ -29,7 +29,6 @@ afterEach(() => setSeaPathOpen(false));
 describe('story chapters', () => {
   it('has eight chapters in order, each with a motif and a start on open ground', () => {
     expect(CHAPTERS.map((c) => c.key)).toEqual(['creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home']);
-    expect(CHAPTERS.map((c) => chapterLabel(c))).toEqual(['여는 장', '1장', '2장', '3장', '4장', '5장', '6장', '7장']);
     for (const a of CHAPTERS) for (const b of CHAPTERS) if (a !== b) expect(Math.hypot(a.start[0] - b.start[0], a.start[1] - b.start[1])).toBeGreaterThan(8);
     for (const c of CHAPTERS) {
       expect(c.motif).toMatch(/\d+장$/);
@@ -39,19 +38,9 @@ describe('story chapters', () => {
     }
   });
 
-  it('unlocks one chapter at a time', () => {
-    const all = CHAPTERS.map((c) => c.key);
-    expect(isUnlocked('creation', [])).toBe(true);
-    expect(isUnlocked('noah', [])).toBe(false);
-    expect(isUnlocked('noah', ['creation'])).toBe(true);
-    expect(isUnlocked('sea', ['creation'])).toBe(false);
-    expect(nextChapter([])).toBe('creation');
-    expect(nextChapter(['creation', 'noah', 'sea'])).toBe('cana');
-    expect(nextChapter(all)).toBeNull();
-    expect(chapterAt(CHAPTERS[0].start[0], CHAPTERS[0].start[1], [])?.key).toBe('creation');
-    expect(chapterAt(CHAPTERS[1].start[0], CHAPTERS[1].start[1], [])).toBeNull();
-    // Progress saved before the new chapters existed still counts, and the next open one is the first gap.
-    expect(nextChapter(['sea', 'bread', 'sheep', 'home'])).toBe('creation');
+  it('starts a story only at its own marker', () => {
+    expect(chapterAt(CHAPTERS[0].start[0], CHAPTERS[0].start[1])?.key).toBe('creation');
+    expect(chapterAt(CHAPTERS[0].start[0] + 6, CHAPTERS[0].start[1])).toBeNull();
   });
 
   it('fast-forwards the clock to a given time of day', () => {

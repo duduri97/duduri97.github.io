@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>포트폴리오 월드 — duduri97</title>
-    <meta name="description" content="아기자기한 캐릭터로 섬과 한옥 마을을 돌아다니며 duduri97의 프로젝트 5개를 둘러보는 3D 월드. 스쿠터를 타고 엽전을 모으고 작은 미션을 깨 보세요. 섬과 건물은 모두 코드로 만든 가상 데이터입니다." />
+    <meta name="description" content="아기자기한 캐릭터로 섬과 한옥 마을을 걸으며 성경 이야기 21편과 duduri97의 프로젝트 5개를 차례로 만나는 3D 월드. 스쿠터를 타고 엽전도 모아 보세요. 섬과 건물은 모두 코드로 만든 가상 데이터입니다." />
     <meta name="theme-color" content="#d4eaf7" />
     <link rel="canonical" href="https://duduri97.github.io/world/" />
     <meta property="og:title" content="포트폴리오 월드 — duduri97" />
@@ -52,19 +52,31 @@
       <canvas id="world" tabindex="0" aria-label="3D 섬. WASD 또는 방향키로 움직이고, E로 스쿠터를 타거나 이웃과 이야기하고, 끌어서 시점을 돌립니다."></canvas>
       <div id="labels" aria-hidden="true"></div>
 
-      <section class="hud-quest" id="quest" aria-label="둘러본 프로젝트와 미션" hidden>
+      <section class="hud-quest" id="quest" aria-label="다음 이야기와 프로젝트" hidden>
         <div class="quest-head">
           <span class="d-label">Portfolio · World</span>
           <span class="hud-stats"><span class="coin-count" id="coin-count" title="모은 엽전">🪙 0/30</span><span class="clock" id="clock" title="섬의 시간">☀️ 낮</span><button type="button" class="photo-btn" id="btn-photo" aria-label="기념사진 찍기" title="기념사진 찍기">📷</button></span>
-          <strong>프로젝트 5곳 둘러보기 <b id="quest-count">0/5</b></strong>
         </div>
-        <button type="button" class="journey-btn" id="journey-btn"><span aria-hidden="true">🧩</span><b>빈 지도를 채워라</b><small>3분 이야기</small><em id="journey-go">시작 →</em></button>
-        <button type="button" class="journey-btn night" id="outage-btn"><span aria-hidden="true">🚨</span><b>불 꺼진 밤</b><small>3분 이야기</small><em id="outage-go">시작 →</em></button>
-        <button type="button" class="journey-btn depot" id="depot-btn"><span aria-hidden="true">🛵</span><b>지도 배달 본부</b><small>1분씩 네 판</small><em id="depot-go">시작 →</em></button>
-        <button type="button" class="journey-btn race" id="race-btn"><span aria-hidden="true">🏁</span><b>스쿠터 배달 대회</b><small>순위 도전</small><em id="race-go">도전 →</em></button>
-        <ol class="quest-list" id="quest-list"></ol>
-        <div class="side-head"><strong id="side-title">미니 미션</strong><small id="side-count">0/3</small><button type="button" class="mode-switch" id="mode-switch">📖 이야기 여정</button></div>
-        <ol class="side-list" id="side-list"></ol>
+        <div class="road-next" id="road-next" aria-live="polite"></div>
+        <button type="button" class="more-btn" id="more-btn" aria-expanded="false">더 보기</button>
+        <div class="folds">
+          <details class="fold" id="fold-road" name="fold">
+            <summary><span>📖 차례</span><small id="road-count">0/21</small></summary>
+            <ol class="side-list road-list" id="road-list"></ol>
+          </details>
+          <details class="fold" id="fold-projects" name="fold">
+            <summary><span>🏗️ 프로젝트</span><small id="quest-count">0/5</small></summary>
+            <ol class="quest-list" id="quest-list"></ol>
+          </details>
+          <details class="fold" id="fold-play" name="fold">
+            <summary><span>🎮 놀거리</span><small id="side-count">0/3</small></summary>
+            <button type="button" class="journey-btn" id="journey-btn"><span aria-hidden="true">🧩</span><b>빈 지도를 채워라</b><small>3분 이야기</small><em id="journey-go">시작 →</em></button>
+            <button type="button" class="journey-btn night" id="outage-btn"><span aria-hidden="true">🚨</span><b>불 꺼진 밤</b><small>3분 이야기</small><em id="outage-go">시작 →</em></button>
+            <button type="button" class="journey-btn depot" id="depot-btn"><span aria-hidden="true">🛵</span><b>지도 배달 본부</b><small>1분씩 네 판</small><em id="depot-go">시작 →</em></button>
+            <button type="button" class="journey-btn race" id="race-btn"><span aria-hidden="true">🏁</span><b>스쿠터 배달 대회</b><small>순위 도전</small><em id="race-go">도전 →</em></button>
+            <ol class="side-list" id="side-list"></ol>
+          </details>
+        </div>
       </section>
 
       <div class="hud-run" id="run" hidden></div>
@@ -129,15 +141,11 @@
         <div class="intro-card">
           <span class="d-label">duduri97 · Portfolio World</span>
           <h1>포트폴리오 월드</h1>
-          <p>캐릭터를 골라 섬을 돌아다녀 보세요. 건물 5곳이 제 프로젝트이고, 모두 30초 체험이 있어요. 3분 이야기 두 편으로 한 번에 돌아볼 수도 있어요. 스쿠터를 타고 남쪽 돌다리를 건너면 한옥 마을이 나와요.</p>
+          <p>깜깜한 섬에 빛이 켜지며 이야기가 시작돼요. 성경 이야기 21편을 순서대로 걷다 보면, 길목마다 제 프로젝트 5개를 만나요.</p>
           <div class="pick" role="radiogroup" aria-label="캐릭터 고르기">
             <button type="button" role="radio" class="pick-item" data-char="hanbok" aria-checked="true"><span class="pick-face" aria-hidden="true">👧</span><b>한복 꼬마</b><small>색동 저고리</small></button>
             <button type="button" role="radio" class="pick-item" data-char="robot" aria-checked="false"><span class="pick-face" aria-hidden="true">🤖</span><b>측량 로봇</b><small>안테나 반짝</small></button>
             <button type="button" role="radio" class="pick-item" data-char="cat" aria-checked="false"><span class="pick-face" aria-hidden="true">🐱</span><b>고양이 택배원</b><small>꼬리 살랑</small></button>
-          </div>
-          <div class="modes" role="radiogroup" aria-label="무엇을 할까요">
-            <button type="button" role="radio" class="mode-item" data-mode="tour" aria-checked="true"><b>🗺️ 프로젝트 둘러보기</b><small>건물 5곳 · 3분 이야기 · 미니 미션</small></button>
-            <button type="button" role="radio" class="mode-item" data-mode="story" aria-checked="false"><b>📖 이야기 여정</b><small>성경 이야기 여덟 장면 + 덧붙인 열세 편</small></button>
           </div>
           <ul class="intro-keys">
             <li><kbd>WASD</kbd> 이동</li>
@@ -147,7 +155,7 @@
           </ul>
           <div class="intro-actions">
             <button type="button" class="btn-primary" id="enter" disabled>불러오는 중…</button>
-            <a class="btn-ghost" href="https://duduri97.github.io/#projects">목록으로 보기</a>
+            <a class="btn-ghost" href="https://duduri97.github.io/#projects">프로젝트 목록만 보기</a>
           </div>
           <small class="intro-note">섬·건물·한옥 마을은 모두 코드로 만든 가상 데이터입니다. 도시 섬은 2D·3D 지도 뷰어와 같은 섬이에요.</small>
         </div>

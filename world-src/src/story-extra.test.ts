@@ -4,13 +4,12 @@ import { BoxIndex, blocked, createPlayer, step, steerTo, wet } from './player';
 import { NPCS, buildVillage, worldColliders } from './village';
 import { MISSIONS } from './missions';
 import {
-  ALL_CHAPTERS, BELLY_LAMPS, CHAPTERS, EXTRAS, JONAH_FISH, NEIGHBOURS, SEA_LIGHT, TREE_FOOT, chapterAt, chapterDef, chapterLabel,
-  gazeAngle, gustPush, isUnlocked, nextChapter, openChapters, sinkStep, startStory, storyTarget, updateStory, yawToward, type ChapterKey,
+  ALL_CHAPTERS, BELLY_LAMPS, CHAPTERS, EXTRAS, JONAH_FISH, NEIGHBOURS, ORDER, SEA_LIGHT, TREE_FOOT, chapterAt, chapterDef, chapterLabel,
+  gazeAngle, gustPush, sinkStep, startStory, storyTarget, updateStory, yawToward, type ChapterKey,
 } from './story';
 
 const index = new BoxIndex(worldColliders(buildIsland(), buildVillage()));
 const free = (x: number, z: number) => !blocked(x, z, index);
-const MAIN = CHAPTERS.map((c) => c.key);
 
 function walkTo(from: [number, number], to: [number, number], seconds = 60) {
   let p = createPlayer(...from);
@@ -25,13 +24,12 @@ const gap = (p: { x: number; z: number }, t: readonly number[]) => Math.hypot(p.
 
 afterEach(() => setStoryZone(null));
 
-describe('덧붙인 이야기', () => {
+describe('the other thirteen stories', () => {
   it('adds thirteen stories without touching the eight chapters', () => {
     expect(CHAPTERS).toHaveLength(8);
     expect(EXTRAS.map((c) => c.key)).toEqual(['zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david', 'emmaus', 'shore', 'ruth']);
     expect(ALL_CHAPTERS).toHaveLength(21);
     for (const c of EXTRAS) {
-      expect(chapterLabel(c)).toBe('덧붙인 이야기');
       expect(c.motif).toMatch(/\d+장$/);
       expect(chapterDef(c.key)).toBe(c);
       expect(free(...c.start), c.key).toBe(true);
@@ -41,23 +39,13 @@ describe('덧붙인 이야기', () => {
     }
   });
 
-  it('is open from the start and leaves the order and the end of the journey alone', () => {
-    for (const c of EXTRAS) {
-      expect(isUnlocked(c.key, [])).toBe(true);
-      expect(chapterAt(c.start[0], c.start[1], [])?.key).toBe(c.key);
-    }
-    expect(nextChapter(['zacchaeus', 'water', 'jonah'])).toBe('creation');
-    expect(nextChapter(MAIN)).toBeNull();
-    expect(isUnlocked('noah', ['jonah'])).toBe(false);
-  });
-
-  it('shows the open markers: the next chapter plus the extras left, and finished ones once all are done', () => {
-    expect([...openChapters([])].sort()).toEqual(['babel', 'creation', 'david', 'elijah', 'emmaus', 'jonah', 'joseph', 'nehemiah', 'ruth', 'shore', 'sower', 'star', 'water', 'zacchaeus']);
-    expect([...openChapters(['creation', 'water'])].sort()).toEqual(['babel', 'david', 'elijah', 'emmaus', 'jonah', 'joseph', 'nehemiah', 'noah', 'ruth', 'shore', 'sower', 'star', 'zacchaeus']);
-    const over = openChapters([...MAIN, 'water']);
-    for (const k of MAIN) expect(over.has(k)).toBe(true);
-    expect(over.has('water')).toBe(false);
-    expect(openChapters([...MAIN, ...EXTRAS.map((c) => c.key)]).size).toBe(21);
+  it('numbers every story by its place on the road, and lets any of them start at once', () => {
+    expect(ALL_CHAPTERS.map((c) => c.key)).toEqual(ORDER);
+    expect(new Set(ORDER).size).toBe(21);
+    expect(chapterLabel(ALL_CHAPTERS[0])).toBe('1번째 이야기');
+    expect(chapterLabel(chapterDef('babel'))).toBe('3번째 이야기');
+    expect(chapterLabel(chapterDef('shore'))).toBe('21번째 이야기');
+    for (const c of ALL_CHAPTERS) expect(chapterAt(...c.start)?.key).toBe(c.key);
   });
 
   it('keeps every step reachable in the place it is played', () => {

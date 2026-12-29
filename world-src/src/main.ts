@@ -18,9 +18,9 @@ import {
 } from './missions';
 import { coinsMesh, missionMarkers, parcelMesh, promenadeLamps, scooterMesh, targetPin, twistedShapes, type ScooterView } from './props';
 import {
-  ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, CHAPTERS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
-  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NET_SPOT, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, YEAR_BELL, ZONES, chapterAt, chapterDef, chapterLabel, currentStep, followChain, gazeAngle, gustPush,
-  isUnlocked, nextChapter, nextPhase, openChapters, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
+  ALL_CHAPTERS, BELLY_LAMPS, BOUGHS, BREAD_MATS, CANA_JARS, EXTRAS, FATHER_HOME, FEAST, GAZE_LIMIT, LOST_SHEEP, NEIGHBOURS,
+  BABEL, BABEL_FLOORS, BABEL_SPOT, CAVE_FRONT, GATE_POSTS, GROUPS, HARP_SPOT, KING, NET_SPOT, NOAH_ANIMALS, RAMPART, SEA_LIGHT, SOILS, STABLE_FRONT, STORY_BOXES, TREE_FOOT, WALL_GAPS, WATCH_FIRES, ZONES, ORDER, chapterAt, chapterDef, chapterLabel, chapterNo, currentStep, followChain, gazeAngle, gustPush,
+  nextPhase, setSeaPathOpen, setStoryZone, sinkStep, startStory, storyActAt, storyTarget,
   storyZone, updateFather, updateStory, waiting, warmth, yawToward, type ChapterKey, type StoryEvent, type StoryRun,
 } from './story';
 import { breadView, fatherView, feastView, handLantern, lunchBasket, seaPathView, sheepView, storyMarkers } from './story-view';
@@ -39,6 +39,7 @@ import {
   newSearch, searchStep, sideOf, starRoute, stoneFits, wallDay, type Listening, type Search, type YearsRun,
 } from './story-play';
 import { ANIMAL_NAMES, ARK_KINDS } from './animals';
+import { FAR, NEAR, nextStop, partOf, type Stop } from './road';
 import { GUIDE_STEPS, guideText, newGuide, updateGuide, type Guide, type GuideStep } from './guide';
 import { TRIALS, isTrial, type TrialKey } from './trials';
 import { createTrialRoom } from './trial-view';
@@ -56,7 +57,6 @@ import { finishRun, readMine, startRun } from './race-api';
 import { BOARD_REACH, BOARD_SPOT, raceBoard } from './race-board';
 import { createRaceRoom } from './race-view';
 
-type Mode = 'tour' | 'story';
 /** The stories through the five project buildings; one at a time, each with its own place kept. */
 type TaleKey = 'atlas' | 'outage';
 /** What the visit counter hears from the world: only these names plus a building or story name. */
@@ -85,8 +85,8 @@ declare global {
       night(): number;
       nextCoin(): [number, number] | null;
       camera(): { x: number; y: number; z: number };
-      mode(): Mode;
-      setMode(m: Mode): void;
+      /** What the road offers next: a story or a project. */
+      next(): string | null;
       story(): { key: ChapterKey; step: number } | null;
       storyDone(): ChapterKey[];
       storyTarget(): [number, number] | null;
@@ -189,15 +189,9 @@ function start(): void {
   scene.add(depotV);
   scene.add(raceBoard());
   const walkable = [ground, vview.ground, vview.group.getObjectByName('bridge-deck')!];
-  const tourColliders = new BoxIndex(worldColliders(island, village));
-  const storyColliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
-  /** The tower and the storehouse stand (and block the way) only during the story journey. */
-  let colliders = tourColliders;
-  function useColliders(): void {
-    colliders = mode === 'story' ? storyColliders : tourColliders;
-    // Standing where the tower or the storehouse has just appeared: step out to its front.
-    if (blocked(player.x, player.z, colliders) && !blocked(player.x, player.z, tourColliders)) player = createPlayer(...(player.x < 0 ? BABEL_SPOT : YEAR_BELL));
-  }
+  /** The race is checked against these on its server, so the towers of the stories stay out of them. */
+  const raceColliders = new BoxIndex(worldColliders(island, village));
+  const colliders = new BoxIndex([...worldColliders(island, village), ...STORY_BOXES]);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2000);
 
   /* ----------------------------------------------------------- state */
@@ -270,10 +264,10 @@ function start(): void {
   let clockTarget: number | null = null;
   let region: Region = regionAt(player.x, player.z);
   let regionShownAt = -10;
-  const MODE_KEY = 'duduri97-world-mode';
   const STORY_KEY = 'duduri97-world-story';
-  let mode: Mode = load<Mode>(MODE_KEY, 'tour') === 'story' ? 'story' : 'tour';
   const storyDone: ChapterKey[] = load<ChapterKey[]>(STORY_KEY, []).filter((k) => ALL_CHAPTERS.some((c) => c.key === k));
+  /** Projects the visitor chose to pass by this time. */
+  const passedBy = new Set<LandmarkKey>();
   let story: StoryRun | null = null;
   let father: [number, number] = [...FATHER_HOME];
   /** 'wait' at the gate, 'run' toward the walker, 'walk' beside him, 'feast' at the table. */
@@ -532,8 +526,7 @@ function start(): void {
   let steerNow = 0;
 
   /* ------------------------------------------------- coins & missions */
-  const coins = placeCoins(village, (x, z) => !blocked(x, z, tourColliders));
-  useColliders();
+  const coins = placeCoins(village, (x, z) => !blocked(x, z, raceColliders));
   const coinView = coinsMesh(coins);
   scene.add(coinView.mesh);
   const markers = missionMarkers();
@@ -562,96 +555,158 @@ function start(): void {
   boardLabel.textContent = tr('🏆 배달 대회 순위');
   $('labels').appendChild(boardLabel);
 
+  /** What the road offers now; shown in the panel, on the maps and by the yellow line. */
+  let next: Stop | null = nextStop(storyDone, visited);
+  const building = (key: LandmarkKey) => LANDMARKS.find((l) => l.key === key)!;
+  const stopSpot = (s: Stop): [number, number] => (s.kind === 'story' ? chapterDef(s.key).start : building(s.key).door);
+  const stopLabel = (s: Stop): string => {
+    if (s.kind === 'project') return `${building(s.key).emoji} ${building(s.key).place}`;
+    const c = chapterDef(s.key);
+    return `${c.emoji} ${c.title}`;
+  };
+  const partName = (key: ChapterKey) => (partOf(key) === 'old' ? tr('구약') : tr('신약'));
+
+  /** The one big thing to do: the next story, or the project that belongs to the last one. */
+  function renderNext(): void {
+    const box = $('road-next');
+    box.hidden = !!tale || !!mission;
+    if (box.hidden) return;
+    if (story) {
+      const c = chapterDef(story.key);
+      box.innerHTML = `<small>${partName(c.key)} · ${chapterNo(c.key)}/${ORDER.length}</small><strong>${c.emoji} ${c.title}</strong><span>${tr('진행 중')}</span>`;
+      return;
+    }
+    if (!next) {
+      box.innerHTML = `<small>${ORDER.length}/${ORDER.length}</small><strong>${tr('📖 모두 걸었어요')}</strong><span>${tr('차례에서 다시 볼 수 있어요')}</span>`;
+      return;
+    }
+    const [x, z] = stopSpot(next);
+    const far = Math.hypot(x - player.x, z - player.z) > FAR;
+    const kicker = next.kind === 'story' ? `${partName(next.key)} · ${chapterNo(next.key)}/${ORDER.length}` : tr('이어지는 프로젝트');
+    const line = next.kind === 'story' ? chapterDef(next.key).motif : next.link;
+    const skip = next.kind === 'project' ? `<button type="button" class="link" data-skip>${tr('건너뛰기')}</button>` : '';
+    box.innerHTML = `<small>${kicker}</small><strong>${stopLabel(next)}</strong><span>${line}</span>
+      <div class="acts">${far ? `<button type="button" class="btn-primary" data-hop>${tr('바로 가기')}</button><button type="button" class="link" data-walk>${tr('걸어가기')}</button>` : `<button type="button" class="btn-primary" data-walk>${tr('가기 →')}</button>`}${skip}</div>`;
+    box.dataset.far = String(far);
+  }
   function renderQuest(): void {
+    next = nextStop(storyDone, passedBy.size ? new Set([...visited, ...passedBy]) : visited);
+    renderNext();
     $('quest-count').textContent = `${visited.size}/${LANDMARKS.length}`;
     $('quest-list').innerHTML = LANDMARKS.map(
       (l) =>
         `<li class="${visited.has(l.key) ? 'done' : ''}"><button type="button" data-go="${l.key}"><span class="n">${visited.has(l.key) ? '✓' : l.no}</span>${l.emoji} ${l.place}<span class="go">${trialsDone.has(l.key) ? tr('🏅 체험') : visited.has(l.key) ? tr('봤어요') : tr('가기 →')}</span></button></li>`,
     ).join('');
     labels.forEach((el, i) => el.classList.toggle('done', visited.has(LANDMARKS[i].key)));
+
+    $('road-count').textContent = `${storyDone.length}/${ORDER.length}`;
+    $('road-list').innerHTML = ORDER.map((key) => {
+      const c = chapterDef(key);
+      const now = story ? story.key === key : next?.kind === 'story' && next.key === key;
+      const done = storyDone.includes(key);
+      const head = key === ORDER[0] || partOf(key) !== partOf(ORDER[chapterNo(key) - 2]) ? `<li class="part">${partName(key)}</li>` : '';
+      return `${head}<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''}"><button type="button" data-chapter="${key}"><span class="n">${done ? '✓' : chapterNo(key)}</span>${c.emoji} ${c.title}<span class="stars">${story?.key === key ? tr('진행 중') : now ? tr('다음') : ''}</span></button></li>`;
+    }).join('');
+
     for (const [id, s, stops] of [['journey', journey, STOPS], ['outage', outage, OUTAGE_STOPS]] as const) {
-      $(`${id}-btn`).hidden = mode === 'story' || !!tale || !!mission;
+      $(`${id}-btn`).hidden = !!story || !!tale || !!mission;
       $(`${id}-go`).textContent = s.step > 0 ? T`이어서 ${s.step + 1}/${stops.length}` : s.finished ? tr('✓ 다시 하기') : tr('시작 →');
     }
-    $('depot-btn').hidden = mode === 'story' || !!tale || !!mission;
+    $('depot-btn').hidden = !!story || !!tale || !!mission;
     $('depot-go').textContent = delivered >= DELIVERIES.length ? tr('✓ 다시 하기') : delivered ? T`이어서 ${delivered + 1}/${DELIVERIES.length}` : tr('시작 →');
-    $('race-btn').hidden = mode === 'story' || !!tale || !!mission;
+    $('race-btn').hidden = !!story || !!tale || !!mission;
     $('race-go').textContent = mine.best === null ? tr('도전 →') : T`${clockText(mine.best)}초`;
-    $('mode-switch').textContent = mode === 'story' ? tr('🗺️ 미니 미션') : tr('📖 이야기 여정');
-    if (mode === 'story') {
-      $('side-title').textContent = tr('📖 이야기 여정');
-      $('side-count').textContent = `${CHAPTERS.filter((c) => storyDone.includes(c.key)).length}/${CHAPTERS.length}`;
-      const row = (c: (typeof CHAPTERS)[number]) => {
-        const now = story?.key === c.key;
-        const done = storyDone.includes(c.key);
-        const open = isUnlocked(c.key, storyDone);
-        const note = now ? tr('진행 중') : done ? c.motif : open ? tr('시작점 →') : '🔒';
-        return `<li class="story ${now ? 'now' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}"><button type="button" data-chapter="${c.key}" ${open ? '' : 'disabled'}>${done ? '✓' : c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}<span class="stars">${note}</span></button></li>`;
-      };
-      const extraDone = EXTRAS.filter((c) => storyDone.includes(c.key)).length;
-      $('side-list').innerHTML = `${CHAPTERS.map(row).join('')}<li class="story-more"><span>${tr('덧붙인 이야기')}</span><small>${extraDone}/${EXTRAS.length} · ${tr('순서 없이')}</small></li>${EXTRAS.map(row).join('')}`;
-      // Fourteen stories can be longer than the panel: keep the one being played in sight.
-      const now = $('side-list').querySelector<HTMLElement>('.now');
-      const box = $('quest');
-      if (now) box.scrollTop += Math.max(0, now.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 12);
-    } else {
-      const done = MISSIONS.filter((m) => best[m.key]).length;
-      $('side-title').textContent = tr('미니 미션');
-      $('side-count').textContent = `${done}/${MISSIONS.length}`;
-      $('side-list').innerHTML = MISSIONS.map((m) => {
-        const now = mission?.key === m.key;
-        const stars = best[m.key] ? '★'.repeat(best[m.key]!) + '☆'.repeat(3 - best[m.key]!) : '';
-        return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? tr('진행 중') : stars || tr('시작점 →')}</span></button></li>`;
-      }).join('');
-    }
+    $('side-count').textContent = `${MISSIONS.filter((m) => best[m.key]).length}/${MISSIONS.length}`;
+    $('side-list').innerHTML = MISSIONS.map((m) => {
+      const now = mission?.key === m.key;
+      const stars = best[m.key] ? '★'.repeat(best[m.key]!) + '☆'.repeat(3 - best[m.key]!) : '';
+      return `<li class="${now ? 'now' : ''}"><button type="button" data-mission="${m.key}">${m.emoji} ${m.title}<span class="stars">${now ? tr('진행 중') : stars || tr('시작점 →')}</span></button></li>`;
+    }).join('');
     $('coin-count').textContent = `🪙 ${coinsTaken.size}/${COIN_COUNT}`;
   }
+  $('road-next').addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('button');
+    if (!btn || !next || story) return;
+    if ('skip' in btn.dataset && next.kind === 'project') {
+      passedBy.add(next.key);
+      renderQuest();
+      pointToNext();
+      canvas.focus();
+      return;
+    }
+    $('quest').classList.remove('open');
+    if ('hop' in btn.dataset) hopToStop(next);
+    else goToStop(next);
+  });
+  /** The panel offers a jump only while the next stop is far, so it follows the walker. */
+  function tickNext(): void {
+    if (!next || story || tale || mission) return;
+    const [x, z] = stopSpot(next);
+    if (String(Math.hypot(x - player.x, z - player.z) > FAR) !== $('road-next').dataset.far) renderNext();
+  }
+  for (const id of ['fold-road', 'fold-projects', 'fold-play'])
+    $(id).addEventListener('toggle', () => {
+      const box = $('road-list').querySelector<HTMLElement>('.now');
+      if (id === 'fold-road' && $<HTMLDetailsElement>(id).open) box?.scrollIntoView({ block: 'nearest' });
+    });
+  /** The missions and the depot are on the maps while their list is open. */
+  const playShown = () => $<HTMLDetailsElement>('fold-play').open;
+  $('more-btn').addEventListener('click', () => {
+    const open = $('quest').classList.toggle('open');
+    $('more-btn').setAttribute('aria-expanded', String(open));
+  });
   $('quest-list').addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('button[data-go]') as HTMLButtonElement | null;
     if (btn) goTo(btn.dataset.go as LandmarkKey);
   });
-  $('side-list').addEventListener('click', (e) => {
+  $('road-list').addEventListener('click', (e) => {
     const ch = (e.target as HTMLElement).closest('button[data-chapter]') as HTMLButtonElement | null;
-    if (ch && !story) {
-      const c = chapterDef(ch.dataset.chapter as ChapterKey);
-      walkToPoint(c.start[0], c.start[1], `${c.emoji} ${chapterLabel(c)} ${c.title}`);
-      return;
-    }
+    if (!ch || story || tale || mission) return;
+    $('quest').classList.remove('open');
+    const s: Stop = { kind: 'story', key: ch.dataset.chapter as ChapterKey };
+    const [x, z] = stopSpot(s);
+    if (Math.hypot(x - player.x, z - player.z) > FAR) hopToStop(s);
+    else goToStop(s);
+  });
+  $('side-list').addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('button[data-mission]') as HTMLButtonElement | null;
-    if (!btn || mission) return;
+    if (!btn || mission || story) return;
     const m = MISSIONS.find((d) => d.key === btn.dataset.mission)!;
     walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
   });
-  function setMode(m: Mode): void {
-    if (m === mode) return;
-    if (mission) endMission();
-    if (story) endStory(false);
-    if (tale) pauseTale();
-    mode = m;
-    useColliders();
-    save(MODE_KEY, m);
-    document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
-    destination = null;
-    if (m === 'story') pointToNextChapter();
-    renderQuest();
+  /** Markers in the world: the next story, the one being walked to, and any the walker is close to. */
+  function shownStories(): Set<ChapterKey> {
+    const show = new Set<ChapterKey>();
+    for (const c of ALL_CHAPTERS) {
+      const [x, z] = c.start;
+      const walked = destination && destination.x === x && destination.z === z;
+      if ((next?.kind === 'story' && next.key === c.key) || walked || Math.hypot(x - player.x, z - player.z) < NEAR) show.add(c.key);
+    }
+    return show;
   }
-  function pointToNextChapter(): void {
-    const next = nextChapter(storyDone) ?? EXTRAS.find((c) => !storyDone.includes(c.key))?.key;
+  /** The yellow line leads to the next stop of the road. */
+  function pointToNext(): void {
     if (!next) return;
-    const c = chapterDef(next);
-    destination = { x: c.start[0], z: c.start[1], label: `${c.emoji} ${chapterLabel(c)} ${c.title}` };
+    const [x, z] = stopSpot(next);
+    destination = { x, z, label: stopLabel(next) };
   }
-  $('mode-switch').addEventListener('click', () => {
-    setMode(mode === 'story' ? 'tour' : 'story');
-    if (!$('intro').hidden) return;
-    if (mode === 'story') banner('story', tr('이야기 여정'), tr('📖 여덟 장면을 걸어요'), tr('보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.'));
-    else toast(tr('🗺️ 미니 미션으로 바꿨어요'), 1500);
+  function goToStop(s: Stop): void {
+    if (s.kind === 'project') return goTo(s.key);
+    walkToPoint(...stopSpot(s), stopLabel(s));
+  }
+  function hopToStop(s: Stop): void {
+    if (riding !== null) dismount();
+    blink();
+    if (s.kind === 'project') warpTo(s.key);
+    else {
+      const step = chapterDef(s.key).steps[0];
+      const first = step.targets[0];
+      // Facing where the story goes, unless finding that is the story.
+      placeAt(...stopSpot(s), step.hidden || first === 'father' ? undefined : first);
+    }
+    destination = null;
     canvas.focus();
-  });
-  $('quest').addEventListener('click', (e) => {
-    if (innerWidth <= 760 && !(e.target as HTMLElement).closest('button')) $('quest').classList.toggle('open');
-  });
-
+  }
   /** Waypoints to (x, z): over the bridge when it is on the other island. */
   function waypointsTo(x: number, z: number): [number, number][] {
     return routeAcross(player.x, player.z, x, z);
@@ -734,7 +789,9 @@ function start(): void {
     if (!visited.has(l.key)) {
       visited.add(l.key);
       save(STORE, [...visited]);
+      const turn = next?.kind === 'project' && next.key === l.key;
       renderQuest();
+      if (turn && !tale) pointToNext();
       window.portalBeacon?.trackAction();
       if (!celebrated && visited.size >= LANDMARKS.length) {
         celebrated = true;
@@ -841,7 +898,7 @@ function start(): void {
   }
   /** From the panel or a link: to the garage first, so its empty bays are seen, then the room. */
   function visitDepot(): void {
-    if (tale || mission || story || mode !== 'tour' || room.busy) return;
+    if (tale || mission || story || room.busy) return;
     endGuide(false);
     if (talking) closeTalk();
     if (riding !== null) dismount();
@@ -875,7 +932,7 @@ function start(): void {
     },
   });
   function openRace(): void {
-    if (tale || mission || story || racing || mode !== 'tour' || room.busy || photoRoom.open || posing !== null) return;
+    if (tale || mission || story || racing || room.busy || photoRoom.open || posing !== null) return;
     if (talking) closeTalk();
     standStill();
     raceRoom.board(dare);
@@ -958,7 +1015,7 @@ function start(): void {
       racing.last = racing.goAt;
     }
     const { run } = racing;
-    raceOn(run, { throttle, steer }, Math.max(0, now - racing.last) / 1000, colliders);
+    raceOn(run, { throttle, steer }, Math.max(0, now - racing.last) / 1000, raceColliders);
     racing.last = now;
     if (run.steps > 70) count.hidden = true;
     sitOnRacer();
@@ -1035,12 +1092,14 @@ function start(): void {
     },
   };
   /** Straight to a building's door, behind a short flash. */
+  function blink(): void {
+    if (reduceMotion) return;
+    const flash = $('flash');
+    flash.hidden = false;
+    window.setTimeout(() => (flash.hidden = true), 350);
+  }
   function hopTo(key: LandmarkKey): void {
-    if (!reduceMotion) {
-      const flash = $('flash');
-      flash.hidden = false;
-      window.setTimeout(() => (flash.hidden = true), 350);
-    }
+    blink();
     warpTo(key);
     if (tale === 'outage') yaw = towardCity(key);
     destination = null;
@@ -1056,9 +1115,12 @@ function start(): void {
     target = null;
     route = [];
     yaw = Math.atan2(l.door[0] - l.x, l.door[1] - l.z);
+    player.heading = yaw + Math.PI;
+    // The view arrives together with the walker instead of flying through the houses.
+    first = true;
   }
   function beginTale(key: TaleKey): void {
-    if (tale || mission || story || mode !== 'tour') return;
+    if (tale || mission || story) return;
     endGuide(false);
     if (talking) closeTalk();
     tale = key;
@@ -1196,11 +1258,7 @@ function start(): void {
     renderer.setPixelRatio(ratio);
     resize();
     renderer.render(scene, camera);
-    if (!reduceMotion) {
-      const flash = $('flash');
-      flash.hidden = false;
-      window.setTimeout(() => (flash.hidden = true), 350);
-    }
+    blink();
     void photoRoom.show(picture, tr(regionAt(player.x, player.z)));
   }
   $('btn-photo').addEventListener('click', startPhoto);
@@ -1213,26 +1271,25 @@ function start(): void {
     save(GUIDE_KEY, 1);
     $('guide').hidden = true;
     if (!completed) return;
-    track('world_guide_completed', mode);
-    if (mode === 'tour') toast(tr('👍 이제 자유롭게 다녀요. 남쪽 돌다리를 건너면 한옥 마을이에요 🏯'), 4500);
+    track('world_guide_completed', 'story');
+    toast(tr('👍 이제 노란 선을 따라 다음 이야기로 가요'), 4000);
   }
   function tickGuide(): void {
     if (!guide || $('intro').hidden === false) return;
-    const step = updateGuide(guide, mode, { x: player.x, z: player.z, yaw, nearBuilding: !!current, riding: riding !== null, inStory: !!story });
+    const step = updateGuide(guide, { x: player.x, z: player.z, riding: riding !== null, inStory: !!story });
     if (!step) return endGuide(true);
     const show = !mission && !story && !tale;
     if (step !== guideStep || $('guide').hidden === show) {
       guideStep = step;
-      const all = GUIDE_STEPS[mode];
-      $('guide-n').textContent = `${all.indexOf(step) + 1}/${all.length}`;
-      $('guide-text').textContent = guideText(step, coarse, guide.building);
+      $('guide-n').textContent = `${GUIDE_STEPS.indexOf(step) + 1}/${GUIDE_STEPS.length}`;
+      $('guide-text').textContent = guideText(step, coarse);
       $('guide').hidden = !show;
     }
   }
   /** Where the yellow pin and line point during the guide. */
   function guideTarget(): [number, number] | null {
     if (!guide || mission || story || tale) return null;
-    if (guideStep === 'building') return guide.building?.door ?? null;
+    if (guideStep === 'chapter' && next) return stopSpot(next);
     if (guideStep !== 'scooter') return null;
     const s = [...scooters].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
     return [s.x, s.z];
@@ -1288,11 +1345,11 @@ function start(): void {
     if (story) {
       const lab = riding === null && !years && !harp.shown && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
       if (lab) return { label: lab, run: () => tickStory(true) };
-    } else if (mode === 'story' && !mission && riding === null) {
-      const c = chapterAt(player.x, player.z, storyDone);
-      if (c) return { label: T`${c.emoji} ${c.extra ? c.title : chapterLabel(c)} 시작`, run: () => beginChapter(c.key), start: true };
+    } else if (!mission && !tale && riding === null) {
+      const c = chapterAt(player.x, player.z);
+      if (c) return { label: T`${c.emoji} ${c.title} 시작`, run: () => beginChapter(c.key), start: true };
     }
-    if (!mission && !story && mode === 'tour') {
+    if (!mission && !story) {
       const m = markerAt(player.x, player.z);
       if (m) return { label: T`${m.emoji} ${m.title} 시작`, run: () => beginMission(m.key), start: true };
     }
@@ -1305,8 +1362,8 @@ function start(): void {
         if (taleStop()?.key === key) return { label: taleLabel(), run: () => openTrial(key) };
         return { label: T`${TRIALS.find((t) => t.key === key)!.emoji} 체험`, run: () => openTrial(key) };
       }
-      if (!mission && !story && !tale && mode === 'tour' && atDepot()) return { label: tr('🛵 배달 본부'), run: openDepot };
-      if (!mission && !story && !tale && mode === 'tour' && Math.hypot(player.x - BOARD_SPOT[0], player.z - BOARD_SPOT[1]) < BOARD_REACH)
+      if (!mission && !story && !tale && atDepot()) return { label: tr('🛵 배달 본부'), run: openDepot };
+      if (!mission && !story && !tale && Math.hypot(player.x - BOARD_SPOT[0], player.z - BOARD_SPOT[1]) < BOARD_REACH)
         return { label: tr('🏆 배달 대회 순위'), run: openRace };
       const s = nearestScooter(scooters, player.x, player.z);
       if (s) return { label: tr('🛴 타기'), run: () => mount(s) };
@@ -1383,7 +1440,7 @@ function start(): void {
     if (story) {
       const c = chapterDef(story.key);
       box.hidden = false;
-      box.innerHTML = `<span>${c.emoji} ${c.extra ? '' : `${chapterLabel(c)} `}${c.title}</span><span class="p" id="run-p"></span><span class="m" id="run-m" aria-hidden="true" hidden><small></small><i><b></b><em></em></i><small></small></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
+      box.innerHTML = `<span>${c.emoji} ${c.title}</span><span class="p" id="run-p"></span><span class="m" id="run-m" aria-hidden="true" hidden><small></small><i><b></b><em></em></i><small></small></span><span class="t" id="run-t"></span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
       $('run-p').textContent = storyHint();
       $('run-stop').addEventListener('click', () => {
         toast(tr('이야기를 멈췄어요. 보라색 표시에서 다시 시작할 수 있어요.'), 2200);
@@ -1397,7 +1454,7 @@ function start(): void {
       box.hidden = false;
       box.innerHTML = `<span>${tale === 'outage' ? tr('🚨 불 꺼진 밤') : tr('🧩 빈 지도를 채워라')}</span><span class="p">${l.emoji} ${l.place} · ${stop.hint}</span><span class="t">${taleStep() + 1}/${taleStops().length}</span><button type="button" id="run-stop">${tr('그만두기')}</button>`;
       $('run-stop').addEventListener('click', () => {
-        toast(tr('이야기를 멈췄어요. 왼쪽 위 단추로 이어서 할 수 있어요.'), 2200);
+        toast(tr('이야기를 멈췄어요. 왼쪽 놀거리에서 이어서 할 수 있어요.'), 2200);
         pauseTale();
         canvas.focus();
       });
@@ -1559,7 +1616,7 @@ function start(): void {
       toast(tr('☀️ 날이 밝는 중이에요…'), 2200);
     }
     bleatAt = playTime + 1.5;
-    banner('story', T`${chapterLabel(c)} · 이야기 여정`, `${c.emoji} ${c.title}`, c.intro, 4200);
+    banner('story', `${partName(key)} · ${chapterLabel(c)}`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
     track('world_story_started', key);
     renderQuest();
@@ -2206,12 +2263,17 @@ function start(): void {
       if (!storyDone.includes(ev.key)) storyDone.push(ev.key);
       save(STORY_KEY, storyDone);
       endStory(true);
-      const all = !c.extra && nextChapter(storyDone) === null;
       banner('ok', T`${chapterLabel(c)} 끝 · 모티브: ${c.motif}`, `${c.emoji} ${c.title}`, c.outro, 5200);
       window.portalBeacon?.trackAction();
-      if (all) window.setTimeout(() => toast(tr('📖 처음 이레부터 잔치까지, 이야기 여정을 모두 마쳤어요. 함께 걸어 줘서 고마워요!'), 6000), 5400);
-      else if (EXTRAS.every((e) => storyDone.includes(e.key)) && c.extra) window.setTimeout(() => toast(tr('📖 덧붙인 이야기 열세 편도 모두 만났어요. 고마워요!'), 5000), ev.key === 'star' ? 10400 : 5400);
-      else pointToNextChapter();
+      const wait = ev.key === 'star' ? 10400 : 5400;
+      pointToNext();
+      if (storyDone.length === ORDER.length) window.setTimeout(() => toast(tr('📖 처음 이레부터 물가의 아침까지 모두 걸었어요. 함께 걸어 줘서 고마워요!'), 6000), wait);
+      else if (next?.kind === 'project') {
+        const { key, link } = next;
+        window.setTimeout(() => {
+          if (next?.key === key && !story && !tale && !mission) toast(`${building(key).emoji} ${link}`, 5000);
+        }, wait);
+      }
     }
   }
   /** Whether E works right now, or whether what the step waits for has happened; undefined when it does not matter. */
@@ -2280,7 +2342,7 @@ function start(): void {
     const key = story?.key ?? linger?.key;
     speech.forEach((el, i) => {
       const h = babelV.speakers[i];
-      const p = mode === 'story' && key === 'babel' ? project(h.x, h.y, h.z, 60) : null;
+      const p = key === 'babel' ? project(h.x, h.y, h.z, 60) : null;
       el.style.display = p ? '' : 'none';
       if (!p) return;
       const building = story?.key === 'babel' && story.step === 0;
@@ -2706,16 +2768,15 @@ function start(): void {
       mctx.textBaseline = 'middle';
       mctx.fillText(text, pos[0], pos[1] + 1);
     };
-    if (!mission && mode === 'tour') for (const m of MISSIONS) if (Math.hypot(m.start[0] - player.x, m.start[1] - player.z) < MINI_R * 1.6) badge(clampRim(toMini(...m.start), 18), '#eab308', m.emoji, 13);
-    if (!story && mode === 'story') {
-      for (const k of openChapters(storyDone)) {
-        const c = chapterDef(k);
-        if (Math.hypot(c.start[0] - player.x, c.start[1] - player.z) < MINI_R * (c.extra ? 1 : 2.5)) badge(clampRim(toMini(...c.start), 18), '#7c3aed', c.emoji, 13);
-      }
+    if (!mission && !story && playShown()) for (const m of MISSIONS) if (Math.hypot(m.start[0] - player.x, m.start[1] - player.z) < MINI_R * 1.6) badge(clampRim(toMini(...m.start), 18), '#eab308', m.emoji, 13);
+    if (!story && !mission && !tale && next) {
+      // The next stop is always on the map, on the rim when it is farther off.
+      const at = clampRim(toMini(...stopSpot(next)), 18);
+      if (next.kind === 'story') badge(at, '#7c3aed', chapterDef(next.key).emoji, 13);
     }
     if (story?.key === 'home' && fatherMode !== 'wait') badge(clampRim(toMini(...father), 14), '#78716c', '🏠', 10);
     for (const l of LANDMARKS) badge(clampRim(toMini(l.x, l.z), 20), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no));
-    if (mode === 'tour' && Math.hypot(DEPOT.x - player.x, DEPOT.z - player.z) < MINI_R) badge(clampRim(toMini(DEPOT.x, DEPOT.z), 18), '#0d9488', '🛵', 13);
+    if (playShown() && Math.hypot(DEPOT.x - player.x, DEPOT.z - player.z) < MINI_R) badge(clampRim(toMini(DEPOT.x, DEPOT.z), 18), '#0d9488', '🛵', 13);
     // North marker on the rim.
     const nPos = clampRim(toMini(player.x, player.z - MINI_R * 3), 13);
     const nEl = $('map-n');
@@ -2772,10 +2833,12 @@ function start(): void {
       bctx.textBaseline = 'middle';
       bctx.fillText(text, pos[0], pos[1] + 1);
     };
-    if (mode === 'tour') for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
-    else for (const k of openChapters(storyDone)) dot(toBig(...chapterDef(k).start), '#7c3aed', chapterDef(k).emoji, 15);
+    // Every story is a small dot; only the next one stands out.
+    for (const c of ALL_CHAPTERS) dot(toBig(...c.start), storyDone.includes(c.key) ? '#6ee7b7' : '#c4b5fd', '', 7);
+    if (playShown()) for (const m of MISSIONS) dot(toBig(...m.start), '#eab308', m.emoji, 15);
     for (const l of LANDMARKS) dot(toBig(l.x, l.z), visited.has(l.key) ? '#059669' : '#4f46e5', String(l.no), 15);
-    if (mode === 'tour') dot(toBig(DEPOT.x, DEPOT.z), '#0d9488', '🛵', 13);
+    if (playShown()) dot(toBig(DEPOT.x, DEPOT.z), '#0d9488', '🛵', 13);
+    if (next?.kind === 'story') dot(toBig(...stopSpot(next)), '#7c3aed', chapterDef(next.key).emoji, 17);
     const [px, pz] = toBig(player.x, player.z);
     bctx.beginPath();
     bctx.arc(px, pz, 8, 0, Math.PI * 2);
@@ -2805,17 +2868,19 @@ function start(): void {
       if (Math.hypot(cx - x, cz - z) < 22) return goTo(l.key);
     }
     const [dx, dz] = toBig(DEPOT.x, DEPOT.z);
-    if (mode === 'tour' && Math.hypot(cx - dx, cz - dz) < 16) return walkToPoint(DEPOT.door[0], DEPOT.door[1], tr('🛵 배달 본부'));
-    if (mode === 'story') {
-      for (const k of openChapters(storyDone)) {
-        const c = chapterDef(k);
-        const [x, z] = toBig(...c.start);
-        if (Math.hypot(cx - x, cz - z) < 22 && !story) return walkToPoint(c.start[0], c.start[1], `${c.emoji} ${chapterLabel(c)} ${c.title}`);
+    if (playShown() && Math.hypot(cx - dx, cz - dz) < 16) return walkToPoint(DEPOT.door[0], DEPOT.door[1], tr('🛵 배달 본부'));
+    if (playShown() && !mission)
+      for (const m of MISSIONS) {
+        const [x, z] = toBig(...m.start);
+        if (Math.hypot(cx - x, cz - z) < 22) return walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
       }
-    }
-    for (const m of MISSIONS) {
-      const [x, z] = toBig(...m.start);
-      if (mode === 'tour' && Math.hypot(cx - x, cz - z) < 22 && !mission) return walkToPoint(m.start[0], m.start[1], `${m.emoji} ${m.title}`);
+    if (!story) {
+      const off = (c: (typeof ALL_CHAPTERS)[number]) => {
+        const [x, z] = toBig(...c.start);
+        return Math.hypot(cx - x, cz - z) - (next?.key === c.key ? 8 : 0);
+      };
+      const c = [...ALL_CHAPTERS].sort((a, b) => off(a) - off(b))[0];
+      if (off(c) < 14) return goToStop({ kind: 'story', key: c.key });
     }
     const wx = cx / BIG_K + MAP_X0;
     const wz = cz / BIG_K + MAP_Z0;
@@ -3108,46 +3173,41 @@ function start(): void {
     tickHarp();
     spring.tick(story, [player.x, player.z], storyDt);
     coinView.update(t, coinsTaken);
-    markers.visible = mode === 'tour';
+    markers.visible = !story;
     markers.update(t, mission?.key ?? (story ? 'delivery' : null));
     shapes.update(t, mission?.key === 'errors' ? mission.done : best.errors ? new Set([0, 1, 2, 3, 4]) : new Set(), mission?.key === 'errors');
     const next = racing ? RACE_GOAL : mission ? nextTarget(mission, village, player.x, player.z) : (storyPin() ?? taleTarget() ?? guideTarget());
     pin.place(next?.[0] ?? 0, next?.[1] ?? 0, !!next && mission?.key !== 'errors', t);
 
     // Story scenes.
-    const storyOn = mode === 'story';
-    breadV.visible = sheepV.visible = storyOn;
-    feastV.visible = storyOn && (fatherMode === 'feast' || storyDone.includes('home'));
-    storyMk.update(t, story || !storyOn ? new Set() : openChapters(storyDone));
+    tickNext();
+    feastV.visible = fatherMode === 'feast' || storyDone.includes('home');
+    storyMk.update(t, story || tale || mission ? new Set() : shownStories());
     seaV.update(t, dt);
-    creationV.visible = noahV.visible = canaV.visible = samV.visible = storyOn;
-    if (storyOn) {
-      creationV.update(t);
-      canaV.update(t);
-      noahV.update(t, dt, avatar.position);
-      if (followers.length) {
-        chainPos = followChain(chainPos, [player.x, player.z], 2.6);
-        followers.forEach((pi, k) => {
-          const pair = noahV.pairs[pi];
-          const [x, z] = chainPos[k];
-          const mv = Math.hypot(x - pair.position.x, z - pair.position.z);
-          if (mv > 1e-3) pair.rotation.y = Math.atan2(x - pair.position.x, z - pair.position.z);
-          pair.position.set(x, heightAt(x, z), z);
-          pair.animals.forEach((a) => a.animate(t, mv / Math.max(dt, 1e-3) / 4));
-        });
-      }
-      noahV.pairs.forEach((pair, i) => {
-        if (!followers.includes(i)) pair.animals.forEach((a) => a.animate(t, 0));
+    creationV.update(t);
+    canaV.update(t);
+    noahV.update(t, dt, avatar.position);
+    if (followers.length) {
+      chainPos = followChain(chainPos, [player.x, player.z], 2.6);
+      followers.forEach((pi, k) => {
+        const pair = noahV.pairs[pi];
+        const [x, z] = chainPos[k];
+        const mv = Math.hypot(x - pair.position.x, z - pair.position.z);
+        if (mv > 1e-3) pair.rotation.y = Math.atan2(x - pair.position.x, z - pair.position.z);
+        pair.position.set(x, heightAt(x, z), z);
+        pair.animals.forEach((a) => a.animate(t, mv / Math.max(dt, 1e-3) / 4));
       });
-      if (story?.key === 'samaritan' && donkeyAt) {
-        const before = donkeyAt;
-        donkeyAt = followChain([donkeyAt], [player.x, player.z], 2.2)[0];
-        const mv = Math.hypot(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
-        if (mv > 1e-3) donkeyHeading = Math.atan2(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
-        samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
-      } else samV.update(t, null, 0, 0);
     }
-    zacV.visible = waterV.visible = jonahV.visible = sowerV.visible = babelV.visible = josephV.visible = starV.visible = voiceV.visible = wallV.visible = harpV.visible = spring.group.visible = storyOn;
+    noahV.pairs.forEach((pair, i) => {
+      if (!followers.includes(i)) pair.animals.forEach((a) => a.animate(t, 0));
+    });
+    if (story?.key === 'samaritan' && donkeyAt) {
+      const before = donkeyAt;
+      donkeyAt = followChain([donkeyAt], [player.x, player.z], 2.2)[0];
+      const mv = Math.hypot(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
+      if (mv > 1e-3) donkeyHeading = Math.atan2(donkeyAt[0] - before[0], donkeyAt[1] - before[1]);
+      samV.update(t, donkeyAt, donkeyHeading, mv / Math.max(dt, 1e-3) / 4);
+    } else samV.update(t, null, 0, 0);
     if (linger && playTime > linger.until) {
       settleScene(linger.key, true);
       linger = null;
@@ -3162,23 +3222,21 @@ function start(): void {
         m.needsUpdate = true;
       }
     }
-    if (storyOn) {
-      zacV.update(t, dt);
-      waterV.update(t, dt, avatar.position, sunk);
-      jonahV.update(t, dt);
-      // In real time too, so what grows or walks is done when the wait is over.
-      sowerV.update(t, storyDt);
-      babelV.update(t, storyDt);
-      josephV.update(t, storyDt);
-      starV.update(t, storyDt, { me: [player.x, player.z], eye: camera.position, night: nightNow });
-      voiceV.update(t, storyDt, { me: [player.x, player.z], listening });
-      wallV.update(t, storyDt, [player.x, player.z]);
-      harpV.update(t, storyDt);
-      spring.update(t, storyDt, [player.x, player.z]);
-      breadV.update(t);
-      sheepV.update(t);
-    }
-    const fatherShown = storyOn && (story?.key === 'home' || fatherMode === 'feast');
+    zacV.update(t, dt);
+    waterV.update(t, dt, avatar.position, sunk);
+    jonahV.update(t, dt);
+    // In real time too, so what grows or walks is done when the wait is over.
+    sowerV.update(t, storyDt);
+    babelV.update(t, storyDt);
+    josephV.update(t, storyDt);
+    starV.update(t, storyDt, { me: [player.x, player.z], eye: camera.position, night: nightNow });
+    voiceV.update(t, storyDt, { me: [player.x, player.z], listening });
+    wallV.update(t, storyDt, [player.x, player.z]);
+    harpV.update(t, storyDt);
+    spring.update(t, storyDt, [player.x, player.z]);
+    breadV.update(t);
+    sheepV.update(t);
+    const fatherShown = story?.key === 'home' || fatherMode === 'feast';
     fatherV.visible = fatherShown;
     if (fatherShown) {
       const before = father;
@@ -3298,8 +3356,7 @@ function start(): void {
       const i = coins.findIndex((_, k) => !coinsTaken.has(k));
       return i < 0 ? null : [coins[i].x, coins[i].z];
     },
-    mode: () => mode,
-    setMode,
+    next: () => next?.key ?? null,
     story: () => (story ? { key: story.key, step: story.step } : null),
     storyDone: () => [...storyDone],
     storyTarget: () => {
@@ -3329,20 +3386,26 @@ function start(): void {
     trialsDone: () => [...trialsDone].filter(isTrial),
     race: () => racing && { phase: racing.phase, steps: racing.run.steps, heading: racing.run.scooter.heading, ranked: !!racing.ticket },
   };
-  document.querySelectorAll<HTMLButtonElement>('.mode-item').forEach((b) => {
-    b.setAttribute('aria-checked', String(b.dataset.mode === mode));
-    b.addEventListener('click', () => setMode(b.dataset.mode as Mode));
-  });
-
   document.querySelectorAll<HTMLButtonElement>('.pick-item').forEach((b) => {
     b.addEventListener('click', () => setCharacter(b.dataset.char as CharKind));
   });
   setCharacter(charKind);
   renderQuest();
+  // Every painted picture (signs, badges, ground) goes to the graphics card now. Handed over when first
+  // seen, it waits for whatever the page is still drawing, which can stop the view for a moment.
+  const sendPictures = () =>
+    scene.traverse((o) => {
+      const used = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const m of used ? [used].flat() : [])
+        for (const v of Object.values(m)) if (v instanceof THREE.CanvasTexture) renderer.initTexture(v);
+    });
+  sendPictures();
+  // The signs are painted again when the web font has come.
+  document.fonts?.ready.then(sendPictures).catch(() => undefined);
   requestAnimationFrame(frame);
   const enter = $<HTMLButtonElement>('enter');
   enter.disabled = false;
-  enter.textContent = tr('들어가기');
+  enter.textContent = storyDone.length && next ? T`이어서: ${stopLabel(next)}` : tr('들어가기');
   enter.focus();
   enter.addEventListener('click', () => {
     $('intro').hidden = true;
@@ -3353,23 +3416,20 @@ function start(): void {
     window.__world!.ready = true;
     track('world_language_used', LANG);
     window.portalBeacon?.trackAction();
-    if (mode === 'story') {
-      pointToNextChapter();
-      banner('story', tr('이야기 여정'), tr('📖 여덟 장면을 걸어요'), tr('보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.'), 4000);
-    } else if (!startLm) banner('region', 'WELCOME', tr('프로젝트 캠퍼스'), tr('스쿠터를 타고 섬을 둘러보세요 🛴'));
+    if (startLm) return;
+    pointToNext();
+    if (next) banner('story', next.kind === 'story' ? `${partName(next.key)} · ${chapterLabel(chapterDef(next.key))}` : tr('이어지는 프로젝트'), stopLabel(next), next.kind === 'story' ? tr('보라색 표시에서 E로 시작해요. 노란 선이 길을 알려줘요.') : next.link, 4000);
   });
   if (startLm) enter.click();
   // A dare from a friend, or a link to the race: the boards open at once.
   if (new URLSearchParams(location.search).get('race') === 'delivery') {
     dare = dareOf(location.search);
-    setMode('tour');
     enter.click();
     $('banner').hidden = true;
     openRace();
   }
   // A link from the portfolio's front page straight to the depot.
   if (new URLSearchParams(location.search).get('play') === 'delivery') {
-    setMode('tour');
     enter.click();
     visitDepot();
   }

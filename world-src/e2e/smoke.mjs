@@ -27,6 +27,10 @@ const rest = async (page, ms) => {
   await page.waitForTimeout(ms);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 };
+// Opens one of the folds of the panel (the stories, the projects, the things to play).
+const unfold = async (page, id) => {
+  if (!(await page.evaluate((k) => document.getElementById(k).open, id))) await page.click(`#${id} > summary`);
+};
 const errors = [];
 const strangers = new Set();
 function watch(page) {
@@ -48,12 +52,10 @@ async function storyPage(done) {
   await sp.goto(BASE, { waitUntil: 'domcontentloaded' });
   await sp.waitForFunction(() => window.__world, null, { timeout: 60000 });
   await sp.waitForSelector('#enter:not([disabled])');
-  await sp.click('.mode-item[data-mode="story"]');
   await sp.click('#enter');
-  if ((await sp.evaluate(() => window.__world.mode())) !== 'story') fail('story mode not chosen');
-  if (!(await sp.textContent('#side-list'))?.includes('홍해를 건너다')) fail('chapter list not shown');
-  if (!done.length && !(await sp.isDisabled('#side-list button[data-chapter="bread"]'))) fail('chapter 2 should be locked');
-  console.log('PASS choose the story journey');
+  const titles = await sp.locator('#road-list button').allTextContents();
+  if (titles.length !== 21 || !titles[2].includes('바벨탑') || !titles[20].includes('물가의 아침')) fail(`the road is out of order: ${titles.join(' | ')}`);
+  if ((await sp.textContent('#road-count')) !== `${done.length}/21`) fail('the stories played before are not counted');
   const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
     await sp.evaluate(([a, b]) => window.__world.warpTo(a, b), [x, z]);
@@ -143,6 +145,7 @@ try {
 
     // Quest list → auto-walk toward the control centre along the footpath.
     const before = await page.evaluate(() => window.__world.player());
+    await unfold(page, 'fold-projects');
     await page.click('#quest-list button[data-go="twin"]');
     await page.waitForFunction(
       (p) => {
@@ -212,9 +215,18 @@ try {
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => !window.__world.riding(), null, { timeout: 30000 });
-    if ((await guide()) !== null) fail('the guide should be over after building and scooter');
-    if ((await page.evaluate(() => localStorage.getItem('duduri97-world-guide'))) !== '1') fail('the guide would come back');
-    console.log('PASS ride the scooter and step off, guide finished');
+    if ((await guide()) !== '2/3') fail('the guide should wait for the first story');
+    // The first story is the one big thing in the panel; started and left again, the guide is over.
+    if (!(await page.textContent('#road-next'))?.includes('처음 이레')) fail('the road does not begin with the first seven days');
+    await page.evaluate(() => window.__world.warpTo(0, -8));
+    await wait(300);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.__world.story()?.key === 'creation', null, { timeout: 30000 });
+    await page.waitForFunction(() => localStorage.getItem('duduri97-world-guide') === '1', null, { timeout: 30000 });
+    await page.click('#run-stop');
+    await page.waitForFunction(() => !window.__world.story());
+    if ((await guide()) !== null) fail('the guide should be over after the story and the scooter');
+    console.log('PASS ride the scooter and step off, begin the first story, guide finished');
 
     // Talk to a villager.
     await page.evaluate(() => window.__world.warpTo(11, 22));
@@ -283,7 +295,12 @@ try {
       await sw(2500);
       await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-creation.png` });
     }
-    console.log('PASS opening chapter: seven days by the fountain');
+    // The road goes on to Noah, far away: one button in the panel takes the walker to its marker.
+    const next = (key) => sp.waitForFunction((k) => window.__world.next() === k, key, { timeout: 30000 });
+    await next('noah');
+    await sp.click('#road-next [data-hop]');
+    await sp.waitForFunction(() => Math.hypot(window.__world.player().x - 18, window.__world.player().z - 384) < 1, null, { timeout: 30000 });
+    console.log('PASS opening chapter: seven days by the fountain, then straight to the next story');
 
     // 1. 노아: seven pairs follow the walker to the ark, then the rainbow.
     await startAt(18, 384, 'noah');
@@ -319,7 +336,13 @@ try {
     if (process.env.E2E_SHOTS) await sp.screenshot({ path: `${process.env.E2E_SHOTS}/story-sea.png` });
     await toTarget();
     await finished('sea');
-    console.log('PASS chapter 2: the sea parts and the walker crosses');
+    // Its project comes next; once seen, the road goes on to Ruth. Passed by, it does the same.
+    await next('twin');
+    if (!(await sp.textContent('#road-next'))?.includes('밸브')) fail('the panel does not say why the project follows');
+    await sp.click('#road-next [data-hop]');
+    await sp.waitForFunction(() => window.__world.nearby() === 'twin', null, { timeout: 30000 });
+    await next('ruth');
+    console.log('PASS chapter 2: the sea parts and the walker crosses, the project after it, on to the next story');
 
     // 3. 가나: water from the pond into six jars, then the steward tastes it.
     await startAt(-52, 645, 'cana');
@@ -389,7 +412,7 @@ try {
     await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
     await toTarget();
     await finished('home');
-    if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('journey count');
+    if ((await sp.textContent('#road-count')) !== '8/21') fail('journey count');
     if (process.env.E2E_SHOTS) {
       await at(0, 578);
       await sw(2500);
@@ -578,8 +601,7 @@ try {
     }
     await finished('joseph');
     await shot('extra-joseph');
-    if (!(await sp.textContent('#side-count'))?.includes('8/8')) fail('the eight chapters are counted apart');
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('6/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '14/21') fail('story count');
     console.log('PASS extra story: seven good years kept, seven lean ones shared');
     await sp.close();
   }
@@ -623,7 +645,7 @@ try {
     }
     await finished('star');
     await shot('extra-star', 4000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('7/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '15/21') fail('story count');
     console.log('PASS extra story: following the star without a map, gifts at the stable');
 
     // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
@@ -641,7 +663,7 @@ try {
     await press();
     await finished('elijah');
     await shot('extra-elijah');
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('8/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '16/21') fail('story count');
     console.log('PASS extra story: a small voice after wind, quake and fire');
 
     // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
@@ -676,7 +698,7 @@ try {
     }
     await finished('nehemiah');
     await shot('extra-nehemiah', 4000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('9/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '17/21') fail('story count');
     console.log('PASS extra story: a wall rebuilt one gap at a time');
 
     // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
@@ -707,7 +729,7 @@ try {
     await press();
     await finished('david');
     await shot('extra-david', 3000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('10/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '18/21') fail('story count');
     console.log('PASS extra story: three songs for the king');
     await sp.close();
   }
@@ -756,7 +778,7 @@ try {
     await toTarget();
     await finished('emmaus');
     await shot('extra-emmaus');
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('11/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '19/21') fail('story count');
     console.log('PASS extra story: side by side with the light');
 
     // 물가의 아침: twice nothing on the left, nothing there a third time, then the full net.
@@ -795,7 +817,7 @@ try {
     await press();
     await finished('shore');
     await shot('extra-shore', 3000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('12/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '20/21') fail('story count');
     console.log('PASS extra story: a net that must not tear, and breakfast on the shore');
 
     // 룻의 이삭: at the heels of the reapers nothing goes on; behind them the basket fills.
@@ -814,7 +836,7 @@ try {
     await press();
     await finished('ruth');
     await shot('extra-ruth', 3000);
-    if (!(await sp.textContent('#side-list .story-more'))?.includes('13/13')) fail('extra story count');
+    if ((await sp.textContent('#road-count')) !== '21/21') fail('story count');
     console.log('PASS extra story: gleaning behind the reapers');
     await sp.close();
   }
@@ -861,7 +883,6 @@ try {
     };
     if ((await en.getAttribute('html', 'lang')) !== 'en' || (await en.textContent('#intro h1')) !== 'Portfolio World') fail('no English first screen');
     await english('on the first screen');
-    await en.click('[data-mode="story"]');
     await en.click('#enter');
     await rest(en, 800);
     await english('in the story list');
@@ -906,6 +927,7 @@ try {
     const jNear = (key) => jp.waitForFunction((k) => window.__world.nearby() === k && !!document.querySelector('#card [data-try]'), key, { timeout: 60_000 });
     const jAct = (i = 0) => jp.locator('#room .room-acts > *').nth(i).click();
     await jEnter();
+    await unfold(jp, 'fold-play');
     await jp.click('#journey-btn');
     await jStep(0);
     await jNear('map');
@@ -921,6 +943,7 @@ try {
     // Closed and opened again, it goes on from the same building.
     await jEnter();
     if ((await jp.textContent('#journey-go')) !== '이어서 4/6') fail('the story of the map lost its place');
+    await unfold(jp, 'fold-play');
     await jp.click('#journey-btn');
     await jStep(3);
     await jNear('api');
@@ -990,6 +1013,7 @@ try {
     };
     const power = () => op.evaluate(() => window.__world.power());
     await oEnter();
+    await unfold(op, 'fold-play');
     await op.click('#outage-btn');
     await op.waitForFunction(() => window.__world.night() > 0.95 && Object.values(window.__world.power()).every((p) => p < 0.1), null, { timeout: 90_000 });
     if (await op.isVisible('#outage-btn')) fail('a story can be started twice');
@@ -1025,6 +1049,7 @@ try {
     // Closed and opened again: the same place, the same night.
     await oEnter();
     if ((await op.textContent('#outage-go')) !== '이어서 3/6') fail('the night lost its place');
+    await unfold(op, 'fold-play');
     await op.click('#outage-btn');
     await oOpen(2, 'map');
     await oAct();
@@ -1235,11 +1260,13 @@ try {
     if (!(await rp.textContent('#race-go')).includes(time)) fail('the best time is not remembered');
 
     // Stopped with Esc, then off the boards again.
+    await unfold(rp, 'fold-play');
     await rp.click('#race-btn');
     await rp.click('#race-room .btn-primary');
     await rp.waitForFunction(() => window.__world.race()?.phase === 'run', null, { timeout: 30_000 });
     await rp.keyboard.press('Escape');
     await rp.waitForFunction(() => !window.__world.race() && !window.__world.riding());
+    await unfold(rp, 'fold-play');
     await rp.click('#race-btn');
     await rp.click('#race-room .race-drop');
     await rp.click('#race-room .race-drop');

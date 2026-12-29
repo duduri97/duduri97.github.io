@@ -49,8 +49,26 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 }
 .hud-quest { top: 14px; left: 14px; width: 270px; padding: 12px 12px 8px; border-radius: var(--d-r-card); max-height: calc(100% - 84px); overflow-y: auto; scrollbar-width: thin; }
 .quest-head { display: grid; gap: 2px; margin-bottom: 8px; }
-.quest-head strong { font-size: 15px; }
-.quest-head b { color: var(--d-accent); margin-left: 4px; }
+/* The one thing to do next. Everything else waits in the folds below it. */
+.road-next { display: grid; gap: 3px; padding: 12px; border-radius: 14px; background: #f5f3ff; border: 1.5px solid #c4b5fd; }
+.road-next[hidden] { display: none; }
+.road-next small { font-size: 11px; font-weight: 700; color: #6d28d9; }
+.road-next strong { font-size: 17px; letter-spacing: -0.01em; }
+.road-next > span { font-size: 12px; line-height: 1.45; color: var(--d-ink-2); }
+.road-next .acts { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.road-next .btn-primary { padding: 7px 16px; font-size: 13px; background: #6d28d9; border-color: #6d28d9; }
+.road-next .btn-primary:hover { background: #5b21b6; border-color: #5b21b6; }
+.road-next .link { border: 0; background: none; padding: 6px 0; font-size: 12px; color: #6d28d9; }
+.road-next .link:hover, .road-next .link:focus-visible { text-decoration: underline; outline: none; }
+.folds { margin-top: 6px; }
+.fold + .fold { border-top: 1px solid var(--d-line); }
+.fold summary { display: flex; align-items: center; gap: 8px; padding: 8px 4px; font-size: 13px; font-weight: 600; color: var(--d-ink-2); cursor: pointer; list-style: none; border-radius: 8px; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: '▾'; font-size: 11px; color: var(--d-muted); }
+.fold[open] summary::after { content: '▴'; }
+.fold summary:hover, .fold summary:focus-visible { color: var(--d-accent); outline: none; }
+.fold summary small { margin-left: auto; font: 700 11px var(--d-mono); color: var(--d-muted); }
+.more-btn { display: none; }
 .quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .quest-list button {
   width: 100%;
@@ -89,8 +107,6 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .coin-count, .clock { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--d-r-pill); background: var(--d-surface-2); font: 700 12px var(--d-mono); color: var(--d-ink-2); }
 .coin-count.bump { animation: bump 0.35s ease-out; }
 @keyframes bump { 40% { transform: scale(1.18); background: #fde68a; } }
-.side-head { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 2px 4px; padding-top: 8px; border-top: 1px dashed var(--d-line); font-size: 13px; }
-.side-head small { font: 700 12px var(--d-mono); color: var(--d-muted); }
 .side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .side-list button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 0; border-radius: 10px; background: none; color: var(--d-ink-2); font-size: 13px; text-align: left; }
 .side-list button:hover, .side-list button:focus-visible { background: var(--d-surface-2); outline: none; }
@@ -136,21 +152,13 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 .pick-item:hover { transform: translateY(-2px); border-color: var(--d-accent); }
 .pick-item[aria-checked='true'] { border-color: var(--d-accent); background: var(--d-accent-soft); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
 .pick-face { font-size: 34px; line-height: 1.1; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.mode-item { display: grid; gap: 2px; padding: 9px 10px; border-radius: 14px; border: 1.5px solid var(--d-line); background: var(--d-surface); color: var(--d-ink); text-align: left; transition: border-color 0.15s, background 0.15s; }
-.mode-item:hover { border-color: var(--d-accent); }
-.mode-item[aria-checked='true'] { border-color: var(--d-accent); background: var(--d-accent-soft); }
-.mode-item[data-mode='story'][aria-checked='true'] { border-color: #7c3aed; background: #f3e8ff; }
-.mode-item b { font-size: 13px; }
-.mode-item small { font-size: 11px; color: var(--d-muted); }
-.mode-switch { margin-left: 8px; border: 0; background: none; padding: 0; font-size: 11px; color: var(--d-accent); white-space: nowrap; }
-.mode-switch:hover, .mode-switch:focus-visible { text-decoration: underline; outline: none; }
-.side-head strong { margin-right: auto; }
 .side-list .story .stars { color: #7c3aed; letter-spacing: 0; font-size: 11px; }
 .side-list .story.done .stars { color: var(--d-muted); }
-.side-list .story.locked button { color: var(--d-muted); }
-.side-list .story-more { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; padding: 6px 6px 2px; border-top: 1px dashed var(--d-line); font-size: 12px; font-weight: 700; color: #6d28d9; }
-.side-list .story-more small { font-size: 11px; font-weight: 500; color: var(--d-muted); }
+.road-list .part { padding: 6px 6px 2px; font-size: 11px; font-weight: 700; color: #6d28d9; }
+.road-list .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--d-line); font-size: 11px; font-weight: 700; color: var(--d-muted); flex: none; }
+.road-list .done .n { background: var(--d-ok); border-color: var(--d-ok); color: #fff; }
+.road-list .now button { background: #f5f3ff; font-weight: 600; }
+.road-list .now .n { border-color: #7c3aed; color: #6d28d9; }
 .hud-run.story { border: 1.5px solid #c4b5fd; }
 .hud-run.story { width: max-content; max-width: min(700px, calc(100% - 40px)); }
 .hud-run.story > span:first-child, .hud-run button { white-space: nowrap; }
@@ -240,22 +248,26 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2p
 
 @media (max-width: 760px) {
   .hud-quest { top: 10px; left: 10px; width: auto; right: 104px; padding: 8px 10px 6px; }
-  .hud-quest .quest-list { display: none; }
-  .hud-quest.open .quest-list { display: grid; }
-  .quest-head strong { font-size: 13px; }
+  .hud-quest .folds { display: none; }
+  .hud-quest.open .folds { display: block; }
+  .hud-quest.open { max-height: calc(100% - 190px); }
+  .hud-quest.open ~ .hud-run.guide { display: none; }
+  .road-next { padding: 8px 10px; gap: 1px; }
+  .road-next strong { font-size: 15px; }
+  .road-next .acts { margin-top: 3px; }
+  .more-btn { display: block; width: 100%; padding: 6px 0 2px; border: 0; background: none; font-size: 12px; color: var(--d-muted); }
+  .more-btn::after { content: ' ▾'; }
+  .hud-quest.open .more-btn::after { content: ' ▴'; }
   .hud-map { top: 10px; right: 10px; bottom: auto; width: 92px; height: 92px; border-width: 2px; }
   .map-region { display: none; }
   .map-n { width: 14px; height: 14px; margin: -7px 0 0 -7px; font-size: 8px; }
   .hud-stats { margin: 0; }
-  .side-head, .side-list { display: none; }
   .journey-btn { padding: 4px 8px; margin: 3px 0 0; }
   .journey-btn small { display: none; }
-  .hud-quest.open .side-head { display: flex; }
-  .hud-quest.open .side-list { display: grid; }
   .prompt { bottom: 176px; }
   .talk { bottom: 158px; }
   .hud-run { top: 108px; font-size: 13px; white-space: nowrap; }
-  .hud-quest:has(.journey-btn:not([hidden])) ~ .hud-run.guide { top: 190px; }
+  .hud-quest:has(.road-next:not([hidden])) ~ .hud-run.guide { top: 226px; }
   /* Story: the title, time and stop button on one line, the hint below, so nothing runs off the screen. */
   .hud-run.story { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; width: calc(100% - 20px); border-radius: 16px; }
   .hud-run.story[hidden] { display: none; }
