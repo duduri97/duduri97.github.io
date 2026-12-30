@@ -28,7 +28,7 @@ const walk = (from: Point, to: Point, reach: number) => {
 describe('사도행전에서 요한계시록까지', () => {
   it('goes on after the lake and ends the road where it began', () => {
     expect(ACT_KEYS).toEqual(['pentecost', 'freed', 'newcity']);
-    expect(ORDER.slice(-4)).toEqual(['shore', ...ACT_KEYS]);
+    expect(ORDER.slice(-6).filter((k) => k === 'shore' || ACT_KEYS.includes(k))).toEqual(['shore', ...ACT_KEYS]);
     expect(gap(chapterDef('newcity').start, chapterDef('creation').start)).toBeLessThan(24);
   });
 

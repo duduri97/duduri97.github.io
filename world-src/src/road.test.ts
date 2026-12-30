@@ -13,8 +13,8 @@ describe('the road through the stories', () => {
   it('walks the Bible in its order, from the first seven days to the city without night', () => {
     expect(ORDER).toEqual([
       'creation', 'noah', 'babel', 'joseph', 'sea', 'ruth', 'david', 'elijah', 'jonah', 'nehemiah',
-      'star', 'cana', 'sower', 'bread', 'water', 'samaritan', 'sheep', 'home', 'zacchaeus', 'emmaus', 'shore',
-      'pentecost', 'freed', 'newcity',
+      'star', 'cana', 'roof', 'sower', 'bread', 'water', 'samaritan', 'sheep', 'home', 'zacchaeus', 'emmaus', 'shore',
+      'pentecost', 'damascus', 'freed', 'voyage', 'newcity',
     ]);
     expect(ORDER.filter((k) => partOf(k) === 'old')).toHaveLength(10);
     expect(partOf('nehemiah')).toBe('old');
@@ -27,13 +27,13 @@ describe('the road through the stories', () => {
     expect(ORDER).not.toContain('dawn');
     expect(partOf('dawn')).toBe('new');
     expect(chapterLabel(chapterDef('dawn'))).toBe('쉬어 가는 장면');
-    expect(storyCount([...ORDER, 'dawn'])).toBe(24);
+    expect(storyCount([...ORDER, 'dawn'])).toBe(27);
     // Whoever walked them all before it existed is still offered it.
     expect(nextStop([...ORDER], all)).toEqual({ kind: 'story', key: 'dawn' });
   });
 
   it('meets each of the five projects once, right after its story', () => {
-    expect(ROAD).toHaveLength(30);
+    expect(ROAD).toHaveLength(33);
     const projects = ROAD.filter((s) => s.kind === 'project').map((s) => s.key);
     expect(projects).toEqual(['api', 'twin', 'sql', 'map', 'qa']);
     for (const [story, p] of Object.entries(PROJECT_AFTER)) expect(ROAD[ROAD.indexOf(p) - 1]).toEqual({ kind: 'story', key: story });
@@ -64,8 +64,11 @@ describe('the road through the stories', () => {
     const eight: ChapterKey[] = ['creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home'];
     expect(nextStop(eight, all)?.key).toBe('zacchaeus');
     expect(nextStop([...eight, 'zacchaeus', 'emmaus', 'shore'], all)?.key).toBe('pentecost');
-    // Whoever had walked all 21 and the quiet scene is led on to the three new ones.
-    expect(nextStop([...ORDER.filter((k) => !['pentecost', 'freed', 'newcity'].includes(k)), 'dawn'], all)?.key).toBe('pentecost');
+    // Whoever had walked all 24 is led to the three that came later, in their order.
+    const old = [...ORDER.filter((k) => !['roof', 'damascus', 'voyage', 'newcity'].includes(k)), 'dawn', 'newcity'] as ChapterKey[];
+    expect(nextStop(old, all)?.key).toBe('roof');
+    expect(nextStop([...old, 'roof'], all)?.key).toBe('damascus');
+    expect(nextStop([...old, 'roof', 'damascus'], all)?.key).toBe('voyage');
   });
 });
 

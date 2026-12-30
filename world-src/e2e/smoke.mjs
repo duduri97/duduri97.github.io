@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 // One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
-const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'acts-1', 'acts-2', 'acts-3', 'pages', 'outage', 'depot', 'race'];
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'acts-1', 'acts-2', 'acts-3', 'ways-1', 'ways-2', 'ways-3', 'pages', 'outage', 'depot', 'race'];
 const only = process.argv[2];
 if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
 const part = (name) => !only || only === name;
@@ -54,8 +54,8 @@ async function storyPage(done) {
   await sp.waitForSelector('#enter:not([disabled])');
   await sp.click('#enter');
   const titles = await sp.locator('#road-list button').allTextContents();
-  if (titles.length !== 25 || !titles[2].includes('바벨탑') || !titles[19].includes('고요한 새벽') || !titles[21].includes('물가의 아침') || !titles[24].includes('새 하늘과 새 땅')) fail(`the road is out of order: ${titles.join(' | ')}`);
-  if ((await sp.textContent('#road-count')) !== `${done.filter((k) => k !== 'dawn').length}/24`) fail('the stories played before are not counted');
+  if (titles.length !== 28 || !titles[2].includes('바벨탑') || !titles[12].includes('지붕을 연 친구들') || !titles[20].includes('고요한 새벽') || !titles[22].includes('물가의 아침') || !titles[27].includes('새 하늘과 새 땅')) fail(`the road is out of order: ${titles.join(' | ')}`);
+  if ((await sp.textContent('#road-count')) !== `${done.filter((k) => k !== 'dawn').length}/27`) fail('the stories played before are not counted');
   const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
     await sp.evaluate(([a, b]) => window.__world.warpTo(a, b), [x, z]);
@@ -412,7 +412,7 @@ try {
     await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
     await toTarget();
     await finished('home');
-    if ((await sp.textContent('#road-count')) !== '8/24') fail('journey count');
+    if ((await sp.textContent('#road-count')) !== '8/27') fail('journey count');
     if (process.env.E2E_SHOTS) {
       await at(0, 578);
       await sw(2500);
@@ -601,7 +601,7 @@ try {
     }
     await finished('joseph');
     await shot('extra-joseph');
-    if ((await sp.textContent('#road-count')) !== '14/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '14/27') fail('story count');
     console.log('PASS extra story: seven good years kept, seven lean ones shared');
     await sp.close();
   }
@@ -645,7 +645,7 @@ try {
     }
     await finished('star');
     await shot('extra-star', 4000);
-    if ((await sp.textContent('#road-count')) !== '15/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '15/27') fail('story count');
     console.log('PASS extra story: following the star without a map, gifts at the stable');
 
     // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
@@ -663,7 +663,7 @@ try {
     await press();
     await finished('elijah');
     await shot('extra-elijah');
-    if ((await sp.textContent('#road-count')) !== '16/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '16/27') fail('story count');
     console.log('PASS extra story: a small voice after wind, quake and fire');
 
     // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
@@ -698,7 +698,7 @@ try {
     }
     await finished('nehemiah');
     await shot('extra-nehemiah', 4000);
-    if ((await sp.textContent('#road-count')) !== '17/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '17/27') fail('story count');
     console.log('PASS extra story: a wall rebuilt one gap at a time');
 
     // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
@@ -729,7 +729,7 @@ try {
     await press();
     await finished('david');
     await shot('extra-david', 3000);
-    if ((await sp.textContent('#road-count')) !== '18/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '18/27') fail('story count');
     console.log('PASS extra story: three songs for the king');
     await sp.close();
   }
@@ -769,7 +769,7 @@ try {
     await shot('extra-dawn', 3500);
     await toTarget();
     await finished('dawn');
-    if ((await sp.textContent('#road-count')) !== '18/24') fail('the quiet scene was counted as a story');
+    if ((await sp.textContent('#road-count')) !== '18/27') fail('the quiet scene was counted as a story');
     if ((await sp.evaluate(() => window.__world.next())) !== 'emmaus') fail('the road does not go on to Emmaus');
     if ((await sp.evaluate(() => window.__world.roadLit())) !== lit) fail('the quiet scene lit stars of the road');
     console.log('PASS quiet scene: a night in the garden, and the stone rolled aside');
@@ -795,7 +795,7 @@ try {
     await toTarget();
     await finished('emmaus');
     await shot('extra-emmaus');
-    if ((await sp.textContent('#road-count')) !== '19/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '19/27') fail('story count');
     console.log('PASS extra story: side by side with the light');
 
     // 물가의 아침: twice nothing on the left, nothing there a third time, then the full net.
@@ -834,7 +834,7 @@ try {
     await press();
     await finished('shore');
     await shot('extra-shore', 3000);
-    if ((await sp.textContent('#road-count')) !== '20/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '20/27') fail('story count');
     console.log('PASS extra story: a net that must not tear, and breakfast on the shore');
 
     // 룻의 이삭: at the heels of the reapers nothing goes on; behind them the basket fills.
@@ -853,7 +853,7 @@ try {
     await press();
     await finished('ruth');
     await shot('extra-ruth', 3000);
-    if ((await sp.textContent('#road-count')) !== '21/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '21/27') fail('story count');
     if ((await sp.evaluate(() => window.__world.roadLit())) <= lit) fail('the finished stories did not light the road');
     console.log('PASS extra story: gleaning behind the reapers');
     await sp.close();
@@ -865,7 +865,7 @@ try {
   ];
   if (part('acts-1')) {
     const { sp, toTarget, step, finished, startAt, shot, press } = await storyPage(TO_SHORE);
-    if ((await sp.evaluate(() => window.__world.next())) !== 'pentecost') fail('whoever finished all 21 is not led on');
+    if ((await sp.evaluate(() => window.__world.next())) !== 'pentecost') fail('whoever comes from the lake is not led on');
     const hint = (re) => sp.waitForFunction((r) => new RegExp(r).test(document.getElementById('run-p')?.textContent ?? ''), re, { timeout: 60000 });
 
     // 오순절 아침: the wind, the little lights, then five greetings at the right moment.
@@ -906,7 +906,7 @@ try {
     await press();
     await finished('pentecost');
     await shot('acts-table', 3000);
-    if ((await sp.textContent('#road-count')) !== '22/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '22/27') fail('story count');
     console.log('PASS story: five neighbours understood');
     await sp.close();
   }
@@ -954,12 +954,12 @@ try {
     await press();
     await finished('freed');
     await shot('acts-home', 2600);
-    if ((await sp.textContent('#road-count')) !== '23/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '23/27') fail('story count');
     console.log('PASS story: past the sleepers and home');
     await sp.close();
   }
   if (part('acts-3')) {
-    const { sp, sw, at, toTarget, step, finished, startAt, shot, press } = await storyPage([...TO_SHORE, 'pentecost', 'freed']);
+    const { sp, sw, at, toTarget, step, finished, startAt, shot, press } = await storyPage([...TO_SHORE, 'roof', 'pentecost', 'damascus', 'freed', 'voyage']);
     // 새 하늘과 새 땅: round the twelve gates, the water, three leaves, and the night is over.
     await startAt(-9, 11, 'newcity');
     await shot('acts-gates', 3500);
@@ -982,10 +982,180 @@ try {
     await sp.evaluate(() => window.__world.lookAt(0, 0));
     await sp.waitForFunction(() => window.__world.night() < 0.05, null, { timeout: 60000 });
     await shot('acts-day', 3000);
-    if ((await sp.textContent('#road-count')) !== '24/24') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '27/27') fail('story count');
     await sp.waitForFunction(() => /새 하늘과 새 땅까지 모두 걸었어요/.test(document.getElementById('toast').textContent), null, { timeout: 60000 });
     await sw(0);
     console.log('PASS story: a city without night, and the road is walked');
+    await sp.close();
+  }
+
+  // The three that came last: over the roof, by ear, and through the storm.
+  if (part('ways-1')) {
+    const { sp, toTarget, step, finished, startAt, shot, press } = await storyPage(TO_SHORE);
+    // 지붕을 연 친구들: carried to a full door, up on the roof, and down again on four ropes.
+    await startAt(-78, 706, 'roof');
+    await shot('ways-mat', 1500);
+    await toTarget();
+    await press();
+    await step('roof', 1);
+    await shot('ways-carry', 1500);
+    await toTarget();
+    await step('roof', 2);
+    await shot('ways-packed', 1500);
+    await toTarget();
+    await press();
+    await step('roof', 3);
+    await sp.waitForFunction(() => window.__world.player().y > window.__world.camera().y - 14 && window.__world.storyTarget() === null || window.__world.player().y > 3, null, { timeout: 30000 });
+    await shot('ways-roof', 2000);
+    for (let i = 0; i < 3; i++) await press();
+    await step('roof', 4);
+    await sp.waitForSelector('#ropes:not([hidden])');
+    await shot('ways-ropes', 1500);
+    // The same rope twice would tip him: refused, and after two refusals the right one is shown.
+    for (let i = 0; i < 3; i++) await sp.keyboard.press('Digit1');
+    if (!/기울어요/.test(await sp.textContent('#rope-say'))) fail('a rope let out too far was not refused');
+    if ((await sp.locator('#ropes button.help').count()) !== 1) fail('no help after two refusals');
+    await shot('ways-tilt', 300);
+    for (let i = 0; i < 40; i++) {
+      const k = await sp.evaluate(() => window.__world.rope());
+      if (k === null || (await sp.evaluate(() => window.__world.story()?.step)) !== 4) break;
+      // Half by key, half by tap.
+      if (i % 2) await sp.keyboard.press(`Digit${k + 1}`);
+      else await sp.evaluate((n) => document.querySelectorAll('#ropes button')[n].click(), k);
+      if (i === 8) await shot('ways-half', 700);
+    }
+    await step('roof', 5);
+    if (await sp.isVisible('#ropes')) fail('the ropes stayed on the screen');
+    await shot('ways-up', 1300);
+    await sp.waitForFunction(() => window.__world.player().x > -87, null, { timeout: 60000 });
+    await toTarget();
+    await press();
+    await finished('roof');
+    await shot('ways-walks', 2500);
+    if ((await sp.textContent('#road-count')) !== '22/27') fail('story count');
+    if ((await sp.evaluate(() => window.__world.next())) !== 'pentecost') fail('the road does not go on past what is done');
+    console.log('PASS story: four friends and a roof');
+    await sp.close();
+  }
+  if (part('ways-2')) {
+    const { sp, sw, toTarget, step, finished, startAt, shot, press } = await storyPage([...TO_SHORE, 'pentecost']);
+    const hint = (re) => sp.waitForFunction((r) => new RegExp(r).test(document.getElementById('run-p')?.textContent ?? ''), re, { timeout: 60000 });
+    if ((await sp.evaluate(() => window.__world.next())) !== 'damascus') fail('the road does not go on to the bright light');
+    // 눈부신 길: white all round, and the voice says where to go.
+    await startAt(84, 651, 'damascus');
+    await shot('ways-road', 1500);
+    await toTarget();
+    await step('damascus', 1);
+    await sp.waitForFunction(() => Number(document.getElementById('glare').style.opacity) > 0.95, null, { timeout: 30000 });
+    if (await sp.evaluate(() => getComputedStyle(document.querySelector('.hud-map')).visibility) !== 'hidden') fail('the map still shows the way');
+    await shot('ways-glare', 1200);
+    const turned = (dx, dz) => sp.evaluate(([a, b]) => {
+      const { x, z } = window.__world.player();
+      const [tx, tz] = window.__world.storyTarget();
+      const [vx, vz] = [tx - x, tz - z];
+      window.__world.lookAt(x + vx * a - vz * b, z + vz * a + vx * b);
+    }, [dx, dz]);
+    await turned(-1, 0);
+    await hint('뒤에서');
+    await turned(0, -1);
+    await hint('오른쪽에서');
+    await turned(0, 1);
+    await hint('왼쪽에서');
+    await shot('ways-ear', 500);
+    // Walk to the voice with the keys, turning toward it, all the way to the house.
+    await sp.setViewportSize({ width: 640, height: 400 });
+    await turned(1, 0);
+    await hint('앞에서');
+    await sp.keyboard.down('KeyW');
+    const until = Date.now() + 150000;
+    while ((await sp.evaluate(() => window.__world.story().step)) === 1) {
+      if (Date.now() > until) fail('never led to the house');
+      await turned(1, 0);
+      await sp.waitForTimeout(80);
+    }
+    await sp.keyboard.up('KeyW');
+    await sp.setViewportSize({ width: 1280, height: 800 });
+    await step('damascus', 2);
+    await toTarget();
+    await press();
+    await step('damascus', 3);
+    await shot('ways-visitor', 5200);
+    await press();
+    await step('damascus', 4);
+    await sp.waitForFunction(() => document.getElementById('glare').hidden, null, { timeout: 30000 });
+    await shot('ways-sees', 400);
+    for (let i = 0; i < 3; i++) {
+      await toTarget();
+      if (!i) await shot('ways-wary', 1200);
+      await press();
+    }
+    await finished('damascus');
+    await shot('ways-named', 2500);
+    if ((await sp.textContent('#road-count')) !== '23/27') fail('story count');
+    await sw(0);
+    console.log('PASS story: led by a voice');
+    await sp.close();
+  }
+  if (part('ways-3')) {
+    const { sp, sw, toTarget, step, finished, startAt, shot, press, here } = await storyPage([...TO_SHORE, 'pentecost', 'damascus', 'freed']);
+    if ((await sp.evaluate(() => window.__world.next())) !== 'voyage') fail('the road does not go on to the ship');
+    // 바울의 배: aboard, through the storm at the helm, bread, and everyone ashore by the fire.
+    await startAt(139, 630, 'voyage');
+    await toTarget();
+    await shot('ways-pier', 1500);
+    await press();
+    await step('voyage', 1);
+    if ((await here()).r !== '폭풍 속의 배') fail('not on the ship');
+    await shot('ways-aboard', 1800);
+    await toTarget();
+    await press();
+    await step('voyage', 2);
+    await shot('ways-gale', 3500);
+    await sp.setViewportSize({ width: 640, height: 400 });
+    // Holding one side lets the waves over, and loses nothing.
+    await sp.keyboard.down('KeyD');
+    await sp.waitForFunction(() => /파도가 넘어왔어요/.test(document.getElementById('toast').textContent), null, { timeout: 60000 });
+    await sp.keyboard.up('KeyD');
+    if ((await sp.evaluate(() => window.__world.story().step)) !== 2) fail('the storm ended by itself');
+    await sp.evaluate(() => new Promise((done, late) => {
+      setTimeout(() => late(new Error('still in the storm after 150 s')), 150000);
+      const press = (type, code) => document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+      let held = null;
+      const go = () => {
+        const w = window.__world;
+        const m = w.story()?.step === 2 ? w.meter() : null;
+        const want = !m ? null : m.at > 0.56 ? 'KeyA' : m.at < 0.44 ? 'KeyD' : null;
+        if (want !== held) {
+          if (held) press('keyup', held);
+          if (want) press('keydown', want);
+          held = want;
+        }
+        if (w.story()?.step !== 2) return done();
+        requestAnimationFrame(go);
+      };
+      go();
+    }));
+    await step('voyage', 3);
+    await sp.setViewportSize({ width: 1280, height: 800 });
+    await shot('ways-calm', 2500);
+    await toTarget();
+    await press();
+    await step('voyage', 4);
+    if ((await here()).p.z > 420) fail('not ashore on the city island');
+    await shot('ways-swim', 3500);
+    for (let i = 0; i < 4; i++) {
+      await toTarget();
+      await press();
+      if (i === 1) await shot('ways-hand', 400);
+    }
+    await step('voyage', 5);
+    await toTarget();
+    for (let i = 0; i < 3; i++) await press();
+    await finished('voyage');
+    await shot('ways-fire', 3000);
+    if ((await sp.textContent('#road-count')) !== '25/27') fail('story count');
+    await sw(0);
+    console.log('PASS story: held through the storm, and nobody lost');
     await sp.close();
   }
 

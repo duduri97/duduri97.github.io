@@ -128,13 +128,13 @@ export const SEA_FLOOR = SEA_LEVEL + 0.3;
 
 /**
  * Places out at sea that exist only while a story is played there: the water the walker crosses
- * toward the light, the deck of the ship, the inside of the great fish and the fishing boat. At most one is open,
+ * toward the light, the deck of the ship, the inside of the great fish, the fishing boat and the ship in the gale. At most one is open,
  * and none touches the land, so nobody can stroll out to sea or drift ashore. The outer 2.5 units
  * of each rectangle are out of reach (the same shore margin as on land).
  */
-export type ZoneKey = 'water' | 'ship' | 'belly' | 'lake';
+export type ZoneKey = 'water' | 'ship' | 'belly' | 'lake' | 'gale';
 export interface StoryZone {
-  name: '물 위' | '배 위' | '물고기 뱃속' | '고기잡이배';
+  name: '물 위' | '배 위' | '물고기 뱃속' | '고기잡이배' | '폭풍 속의 배';
   x: number;
   z: number;
   hx: number;
@@ -149,6 +149,7 @@ export const ZONES: Record<ZoneKey, StoryZone> = {
   ship: { name: '배 위', x: 486, z: -150, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [482, -150] },
   belly: { name: '물고기 뱃속', x: 420, z: 668, hx: 21, hz: 7.5, y: SEA_LEVEL + 0.6, spawn: [404, 668] },
   lake: { name: '고기잡이배', x: 152, z: 742, hx: 8.5, hz: 5, y: SEA_LEVEL + 1.2, spawn: [154.5, 742] },
+  gale: { name: '폭풍 속의 배', x: 250, z: 545, hx: 8.5, hz: 4.6, y: SEA_LEVEL + 2, spawn: [250, 545] },
 };
 let openZone: ZoneKey | null = null;
 export function setStoryZone(key: ZoneKey | null): void {

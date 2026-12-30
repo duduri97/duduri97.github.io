@@ -103,7 +103,8 @@ describe('the three later stories', () => {
     const spots = [
       ...placeCoins(village, (x, z) => !blocked(x, z, index)).map((c) => [c.x, c.z]),
       ...SCOOTER_SPOTS.map((s) => [s[0], s[1]]),
-      ...ALL_CHAPTERS.flatMap((c) => [c.start, ...c.steps.flatMap((s) => [...s.targets.filter((t) => t !== 'father'), ...(s.others ?? []).map((o) => o.at)])] as [number, number][]),
+      // The hole in the roof is over the house, not on the ground.
+      ...ALL_CHAPTERS.filter((c) => c.key !== 'roof').flatMap((c) => [c.start, ...c.steps.flatMap((s) => [...s.targets.filter((t) => t !== 'father'), ...(s.others ?? []).map((o) => o.at)])] as [number, number][]),
     ];
     for (const [x, z] of spots) if (!blocked(x, z, index)) expect(blocked(x, z, solid), `${x},${z}`).toBe(false);
   });

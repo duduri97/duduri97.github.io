@@ -24,11 +24,11 @@ const gap = (p: { x: number; z: number }, t: readonly number[]) => Math.hypot(p.
 
 afterEach(() => setStoryZone(null));
 
-describe('the other sixteen stories', () => {
-  it('adds sixteen stories without touching the eight chapters', () => {
+describe('the other nineteen stories', () => {
+  it('adds nineteen stories without touching the eight chapters', () => {
     expect(CHAPTERS).toHaveLength(8);
-    expect(EXTRAS.map((c) => c.key)).toEqual(['zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david', 'emmaus', 'shore', 'ruth', 'pentecost', 'freed', 'newcity']);
-    expect(ALL_CHAPTERS).toHaveLength(24);
+    expect(EXTRAS.map((c) => c.key)).toEqual(['zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david', 'emmaus', 'shore', 'ruth', 'pentecost', 'freed', 'newcity', 'roof', 'damascus', 'voyage']);
+    expect(ALL_CHAPTERS).toHaveLength(27);
     for (const c of EXTRAS) {
       expect(c.motif).toMatch(/\d+장$/);
       expect(chapterDef(c.key)).toBe(c);
@@ -41,10 +41,10 @@ describe('the other sixteen stories', () => {
 
   it('numbers every story by its place on the road, and lets any of them start at once', () => {
     expect(ALL_CHAPTERS.map((c) => c.key)).toEqual(ORDER);
-    expect(new Set(ORDER).size).toBe(24);
+    expect(new Set(ORDER).size).toBe(27);
     expect(chapterLabel(ALL_CHAPTERS[0])).toBe('1번째 이야기');
     expect(chapterLabel(chapterDef('babel'))).toBe('3번째 이야기');
-    expect(chapterLabel(chapterDef('shore'))).toBe('21번째 이야기');
+    expect(chapterLabel(chapterDef('shore'))).toBe('22번째 이야기');
     for (const c of ALL_CHAPTERS) expect(chapterAt(...c.start)?.key).toBe(c.key);
   });
 

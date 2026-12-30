@@ -37,6 +37,9 @@ import { harpMesh, harpView } from './story-harp';
 import { springStories, together, type SpringHooks } from './spring';
 import { actsStories } from './acts';
 import { ACT_KEYS } from './story-acts';
+import { waysStories } from './ways';
+import { WAY_KEYS } from './story-ways';
+import { createRopePanel } from './rope-panel';
 import { storySound } from './story-sound';
 import { createHarp } from './harp';
 import {
@@ -110,6 +113,8 @@ declare global {
       /** What passes the cave (3 = quiet) and the seconds stood still; the harp string to pluck next. */
       listening(): { phase: number; still: number } | null;
       harp(): number | null;
+      /** The key (0 … 3) of the rope to let out next, while the four are on the screen. */
+      rope(): number | null;
       /** Spring stories: the bar in the story line (beside the light, the net, behind the reapers). */
       meter(): { at: number; ok: boolean } | null;
       /** The story of the blank map: the stop to do next, or null when it is not being played. */
@@ -383,6 +388,7 @@ function start(): void {
     },
   });
   /** The three spring stories and the three after the lake keep what happens in them to themselves. */
+  const ropes = createRopePanel($('ropes'));
   const hooks: SpringHooks = {
     carry,
     sound,
@@ -395,10 +401,13 @@ function start(): void {
     wave: () => setEmote(1),
     look: (at) => (yaw = yawToward([player.x, player.z], at)),
     place: (at, toward) => placeAt(...at, toward),
+    yaw: () => yaw,
+    rain: (on) => noahV.setRain(on),
+    ropes,
   };
-  const spring = together([springStories(hooks), actsStories(hooks)]);
+  const spring = together([springStories(hooks), actsStories(hooks), waysStories(hooks)]);
   /** The visit counter only knows the first 21 by name. */
-  const counted = (key: ChapterKey) => key !== 'dawn' && !ACT_KEYS.includes(key);
+  const counted = (key: ChapterKey) => key !== 'dawn' && !ACT_KEYS.includes(key) && !WAY_KEYS.includes(key);
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
   const roadV = roadView(village.lanes);
@@ -1381,7 +1390,7 @@ function start(): void {
     if (racing) return null;
     if (talking) return { label: tr('다음'), run: nextLine };
     if (story) {
-      const lab = riding === null && !years && !harp.shown && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
+      const lab = riding === null && !years && !harp.shown && !ropes.shown && playTime >= craneReady ? storyActAt(story, player.x, player.z, storyTime) : null;
       if (lab) return { label: lab, run: () => tickStory(true) };
     } else if (!mission && !tale && riding === null) {
       const c = chapterAt(player.x, player.z);
@@ -1562,11 +1571,12 @@ function start(): void {
     first = true;
   }
   /** Opens the place out at sea a step is played in, or brings the walker back ashore. */
-  function enterZone(c: ReturnType<typeof chapterDef>, zone: ReturnType<typeof storyZone>): void {
+  function enterZone(c: ReturnType<typeof chapterDef>, zone: ReturnType<typeof storyZone>, ashore?: [number, number]): void {
     if (storyZone() === zone) return;
     setStoryZone(zone);
     sunk = 0;
     if (zone) placeAt(...ZONES[zone].spawn, zone === 'water' ? SEA_LIGHT : [ZONES[zone].x + (zone === 'lake' ? -200 : 200), ZONES[zone].z]);
+    else if (ashore) placeAt(...ashore, [ashore[0], ashore[1] + 40]);
     else placeAt(...c.start, c.key === 'shore' ? NET_SPOT : [0, c.start[1]]);
   }
   /** Puts a chapter's scene back the way it was before it started (or as it ended, if done before). */
@@ -2320,7 +2330,7 @@ function start(): void {
       default:
         if (spring.owns(ev.key)) spring.apply(ev);
     }
-    if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null);
+    if (ev.kind === 'step' && story && c.extra) enterZone(c, currentStep(story).zone ?? null, c.ashore);
     if (ev.kind === 'done') {
       if (!storyDone.includes(ev.key)) storyDone.push(ev.key);
       save(STORY_KEY, storyDone);
@@ -2472,9 +2482,9 @@ function start(): void {
       else if (e.code === 'Space') e.preventDefault();
       return;
     }
-    const string = harp.shown ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : null;
+    const string = harp.shown || ropes.shown ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code) : null;
     if (string) {
-      if (!e.repeat) harp.press(Number(string[1]) - 1);
+      if (!e.repeat) (ropes.shown ? ropes : harp).press(Number(string[1]) - 1);
       return;
     }
     const k = KEYMAP[e.code];
@@ -3095,6 +3105,18 @@ function start(): void {
     return [((tmp.x + 1) / 2) * canvas.clientWidth, ((1 - tmp.y) / 2) * canvas.clientHeight];
   }
 
+  /** Too bright to see: only a small round around the walker stays clear. */
+  const glareEl = $('glare');
+  function renderGlare(): void {
+    const k = spring.glare?.() ?? 0;
+    glareEl.hidden = k < 0.01;
+    $('stage').classList.toggle('glared', k > 0.5);
+    if (glareEl.hidden) return;
+    const at = project(player.x, player.y + 1.4, player.z, 99);
+    glareEl.style.opacity = String(Math.min(1, k));
+    if (at) glareEl.style.setProperty('--at', `${at[0].toFixed(0)}px ${at[1].toFixed(0)}px`);
+  }
+
   let lastPrompt = '';
   function frame(): void {
     const rawDt = clock.getDelta();
@@ -3113,7 +3135,7 @@ function start(): void {
       dayClock = Math.min(clockTarget, dayClock + Math.min(1, rawDt) * DAY_LENGTH * (vigil === 'morning' ? 0.018 : vigil ? 0.05 : 0.12));
       if (dayClock >= clockTarget) clockTarget = null;
     } else if (!reduceMotion && !holdNight() && !holdDusk()) dayClock += dt;
-    gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : 0) - gloom) * Math.min(1, dt * 1.5);
+    gloom += ((story?.key === 'jonah' && storyZone() === 'ship' ? 1 : (spring.gloom?.() ?? 0)) - gloom) * Math.min(1, dt * 1.5);
     nightNow = applyDaylight(storyDt);
 
     if (keys.has('q')) yaw += dt * 1.8;
@@ -3121,6 +3143,9 @@ function start(): void {
     const still = posing !== null ? 0 : 1;
     const fwd = still * ((keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + joy.y);
     const right = still * ((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + joy.x);
+
+    spring.steer?.(Math.max(-1, Math.min(1, right)));
+    const perch = story && riding === null ? spring.perch?.(story) : null;
 
     let speed = 0;
     if (racing) {
@@ -3146,6 +3171,11 @@ function start(): void {
         const diff = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
         yaw += diff * Math.min(1, dt * 2.5);
       }
+    } else if (perch) {
+      const k = first ? 1 : 1 - Math.exp(-dt * 9);
+      player = { ...player, x: player.x + (perch.x - player.x) * k, z: player.z + (perch.z - player.z) * k, y: player.y + (perch.y - player.y) * k, vy: 0, grounded: true, moving: false, heading: perch.heading };
+      jumpQueued = false;
+      target = null;
     } else if (bough !== null) {
       // Up in the tree: hop to the bough and stay until E takes the walker down.
       const [bx, up, bz] = BOUGHS[bough];
@@ -3411,6 +3441,7 @@ function start(): void {
     });
 
     renderSpeech();
+    renderGlare();
 
     miniClock += dt;
     if (miniClock > 0.06) {
@@ -3468,6 +3499,7 @@ function start(): void {
     starlight: () => (search?.shown ?? 0) > 0,
     listening: () => listening && { phase: listening.phase, still: listening.still },
     harp: () => harp.next(),
+    rope: () => ropes.next(),
     journey: () => (tale === 'atlas' ? journey.step : null),
     outage: () => (tale === 'outage' ? outage.step : null),
     delivered: () => delivered,

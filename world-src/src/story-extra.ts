@@ -26,7 +26,7 @@ export function glow(color: string, size: number, opacity = 1): THREE.Sprite {
 /** A rounded swell with a white crest, lit a little by itself so it reads at night. */
 const swellMat = new THREE.MeshPhongMaterial({ color: '#3a7ba6', emissive: '#143a57', shininess: 70, specular: '#9fc7e6' });
 const crestMat = new THREE.MeshLambertMaterial({ color: '#e0f2fe', emissive: '#5b7f97' });
-function swell(size: number): THREE.Group {
+export function swell(size: number): THREE.Group {
   const w = new THREE.Group();
   const body = mesh(new THREE.SphereGeometry(1, 16, 10), swellMat, false);
   body.scale.set(1.5 * size, 0.95 * size, 4.6 * size);

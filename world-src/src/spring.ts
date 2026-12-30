@@ -12,6 +12,7 @@ import {
 import { emmausView, gleanBasket, ruthView, shoreView } from './spring-view';
 import { EMMAUS_BOARD, EMMAUS_ROAD, EMMAUS_TABLE, FIELD, SIDES, type ChapterKey, type StoryEvent, type StoryRun } from './story';
 import type { StorySound } from './story-sound';
+import type { RopePanel } from './rope-panel';
 import { lambert, mesh } from './story-view';
 
 type Point = [number, number];
@@ -31,6 +32,11 @@ export interface SpringHooks {
   look(at: Point): void;
   /** Puts the walker somewhere, looking toward a place. */
   place(at: Point, toward: Point): void;
+  /** Where the view looks (see yawToward). */
+  yaw(): number;
+  rain(on: boolean): void;
+  /** The four ropes on the screen. */
+  ropes: RopePanel;
 }
 /** Words over somebody's head. */
 export interface Said {
@@ -65,6 +71,13 @@ export interface Spring {
   view(run: StoryRun, me: Point, back: number): { eye: [number, number, number]; at: [number, number, number] } | null;
   /** What is said in the story being told, or just finished. */
   says(key: ChapterKey): Said[];
+  /** Where the walker is held in this step instead of walking: on a roof, at a helm. */
+  perch?(run: StoryRun): { x: number; y: number; z: number; heading: number } | null;
+  /** What the walking keys or the stick say to the right (-1 … 1), also while held. */
+  steer?(right: number): void;
+  /** How far everything is lost in white light, and how dark a storm has made it (0 … 1). */
+  glare?(): number;
+  gloom?(): number;
   tick(run: StoryRun | null, me: Point, dt: number): void;
   update(t: number, dt: number, me: Point): void;
 }
@@ -389,6 +402,10 @@ export function together(all: Spring[]): Spring {
     stride: (run, fast) => of(run.key)?.stride(run, fast) ?? null,
     view: (run, me, back) => of(run.key)?.view(run, me, back) ?? null,
     says: (key) => of(key)?.says(key) ?? [],
+    perch: (run) => of(run.key)?.perch?.(run) ?? null,
+    steer: (right) => all.forEach((s) => s.steer?.(right)),
+    glare: () => Math.max(...all.map((s) => s.glare?.() ?? 0)),
+    gloom: () => Math.max(...all.map((s) => s.gloom?.() ?? 0)),
     tick: (run, me, dt) => all.forEach((s) => s.tick(run, me, dt)),
     update: (t, dt, me) => all.forEach((s) => s.update(t, dt, me)),
   };

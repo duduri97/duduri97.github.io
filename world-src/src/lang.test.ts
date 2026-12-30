@@ -53,7 +53,7 @@ describe('English', () => {
   });
   it('leaves only names the code compares, and the signs in the village, outside tr()', () => {
     expect([...bare].sort()).toEqual(
-      ['물 위', '배 위', '물고기 뱃속', '고기잡이배', '프로젝트 캠퍼스', '샘플시 도심', '전망 언덕', '바닷가', '돌다리', '바닷길', '한옥 마을', '바다', '한국어', '안녕!'].sort(),
+      ['물 위', '배 위', '물고기 뱃속', '고기잡이배', '폭풍 속의 배', '프로젝트 캠퍼스', '샘플시 도심', '전망 언덕', '바닷가', '돌다리', '바닷길', '한옥 마을', '바다', '한국어', '안녕!'].sort(),
     );
     for (const k of bare) if (!['한국어'].includes(k)) expect(EN[k], k).toBeTruthy();
   });
