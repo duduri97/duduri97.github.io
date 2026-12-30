@@ -18,19 +18,19 @@ import { ease, handLantern, lambert, mesh } from './story-view';
 
 type Point = [number, number];
 const clamp = (k: number) => Math.min(1, Math.max(0, k));
-const toward = (from: number, goal: number, by: number) => from + Math.max(-by, Math.min(by, goal - from));
+export const toward = (from: number, goal: number, by: number) => from + Math.max(-by, Math.min(by, goal - from));
 /** The sea is a see-through sheet, so whatever glows is drawn after it. */
-function late<T extends THREE.Object3D>(o: T): T {
+export function late<T extends THREE.Object3D>(o: T): T {
   o.traverse((c) => (c.renderOrder = 2));
   return o;
 }
 
-interface Light extends THREE.Group {
+export interface Light extends THREE.Group {
   /** 0 out … 1 as bright as it walks along … more when it flares up. */
   shine(k: number, t: number): void;
 }
 /** A warm light at the height of a face, with its glow on the ground. */
-function warmLight(size = 1): Light {
+export function warmLight(size = 1): Light {
   const l = new THREE.Group() as Light;
   const core = glow('#fff6d6', 3.4 * size);
   const halo = glow('#fbbf24', 9 * size, 0.42);
@@ -55,7 +55,7 @@ function warmLight(size = 1): Light {
 }
 
 /** Small lights that rise and go out. */
-function sparks(n: number): THREE.Group & { burst(at: THREE.Vector3): void; step(dt: number): void } {
+export function sparks(n: number): THREE.Group & { burst(at: THREE.Vector3): void; step(dt: number): void } {
   const g = new THREE.Group() as THREE.Group & { burst(at: THREE.Vector3): void; step(dt: number): void };
   const all = Array.from({ length: n }, () => {
     const s = glow('#ffe7a3', 0.7, 0);
@@ -83,7 +83,7 @@ function sparks(n: number): THREE.Group & { burst(at: THREE.Vector3): void; step
   return g;
 }
 
-function bread(r = 0.26): THREE.Mesh {
+export function bread(r = 0.26): THREE.Mesh {
   const b = mesh(new THREE.SphereGeometry(r, 12, 8), lambert('#d99a4e'));
   b.scale.y = 0.55;
   return b;

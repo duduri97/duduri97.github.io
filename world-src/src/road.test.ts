@@ -10,10 +10,11 @@ const none = new Set<LandmarkKey>();
 const all = new Set<LandmarkKey>(LANDMARKS.map((l) => l.key));
 
 describe('the road through the stories', () => {
-  it('walks the Bible in its order, from the first seven days to the morning by the lake', () => {
+  it('walks the Bible in its order, from the first seven days to the city without night', () => {
     expect(ORDER).toEqual([
       'creation', 'noah', 'babel', 'joseph', 'sea', 'ruth', 'david', 'elijah', 'jonah', 'nehemiah',
       'star', 'cana', 'sower', 'bread', 'water', 'samaritan', 'sheep', 'home', 'zacchaeus', 'emmaus', 'shore',
+      'pentecost', 'freed', 'newcity',
     ]);
     expect(ORDER.filter((k) => partOf(k) === 'old')).toHaveLength(10);
     expect(partOf('nehemiah')).toBe('old');
@@ -26,13 +27,13 @@ describe('the road through the stories', () => {
     expect(ORDER).not.toContain('dawn');
     expect(partOf('dawn')).toBe('new');
     expect(chapterLabel(chapterDef('dawn'))).toBe('쉬어 가는 장면');
-    expect(storyCount([...ORDER, 'dawn'])).toBe(21);
-    // Whoever walked all 21 before it existed is still offered it.
+    expect(storyCount([...ORDER, 'dawn'])).toBe(24);
+    // Whoever walked them all before it existed is still offered it.
     expect(nextStop([...ORDER], all)).toEqual({ kind: 'story', key: 'dawn' });
   });
 
   it('meets each of the five projects once, right after its story', () => {
-    expect(ROAD).toHaveLength(27);
+    expect(ROAD).toHaveLength(30);
     const projects = ROAD.filter((s) => s.kind === 'project').map((s) => s.key);
     expect(projects).toEqual(['api', 'twin', 'sql', 'map', 'qa']);
     for (const [story, p] of Object.entries(PROJECT_AFTER)) expect(ROAD[ROAD.indexOf(p) - 1]).toEqual({ kind: 'story', key: story });
@@ -52,7 +53,7 @@ describe('the road through the stories', () => {
 
   it('goes on from the story finished last, and comes back for the ones left out', () => {
     expect(nextStop(['bread'], none)).toEqual({ kind: 'story', key: 'water' });
-    expect(nextStop(['shore'], none)).toEqual({ kind: 'story', key: 'creation' });
+    expect(nextStop(['newcity'], none)).toEqual({ kind: 'story', key: 'creation' });
     expect(nextStop(['noah', 'creation'], none)?.key).toBe('babel');
     // A project already seen is not asked for again.
     expect(nextStop(['joseph'], none)?.key).toBe('api');
@@ -62,7 +63,9 @@ describe('the road through the stories', () => {
   it('keeps what was played before the road existed', () => {
     const eight: ChapterKey[] = ['creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home'];
     expect(nextStop(eight, all)?.key).toBe('zacchaeus');
-    expect(nextStop([...eight, 'zacchaeus', 'emmaus', 'shore'], all)?.key).toBe('babel');
+    expect(nextStop([...eight, 'zacchaeus', 'emmaus', 'shore'], all)?.key).toBe('pentecost');
+    // Whoever had walked all 21 and the quiet scene is led on to the three new ones.
+    expect(nextStop([...ORDER.filter((k) => !['pentecost', 'freed', 'newcity'].includes(k)), 'dawn'], all)?.key).toBe('pentecost');
   });
 });
 

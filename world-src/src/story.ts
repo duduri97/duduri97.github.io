@@ -1,5 +1,5 @@
 /**
- * Twenty-one short chapters inspired by well-known Bible stories, retold on the two islands and
+ * Twenty-four short chapters inspired by well-known Bible stories, retold on the two islands and
  * numbered in the order they are told (ORDER). Any of them can be played at any time.
  * Plain state machines like missions.ts, so they are unit-tested without WebGL; main.ts
  * draws the scenes and feeds in the walker position, E presses and the father's position.
@@ -10,11 +10,12 @@
 import { LANG, T, tr } from './lang';
 import { BRIDGE, SEA_PATH, type ZoneKey } from './island';
 import { HEAVES } from './spring-play';
+import { ACTS, YARD_BOXES } from './story-acts';
 import { GATE_Z } from './village';
 
 export { SEA_PATH, ZONES, isSeaPathOpen, seaPathInside, setSeaPathOpen, setStoryZone, storyZone } from './island';
 
-export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david' | 'emmaus' | 'shore' | 'ruth' | 'dawn';
+export type ChapterKey = 'creation' | 'noah' | 'sea' | 'cana' | 'bread' | 'samaritan' | 'sheep' | 'home' | 'zacchaeus' | 'water' | 'jonah' | 'sower' | 'babel' | 'joseph' | 'star' | 'elijah' | 'nehemiah' | 'david' | 'emmaus' | 'shore' | 'ruth' | 'dawn' | 'pentecost' | 'freed' | 'newcity';
 export type StoryEffect =
   | 'create' | 'rest'
   | 'gather' | 'rainbow'
@@ -37,7 +38,10 @@ export type StoryEffect =
   | 'vigil' | 'daybreak' | 'empty'
   | 'set-out' | 'evening' | 'come-in' | 'known' | 'told'
   | 'cast-off' | 'empty' | 'stranger' | 'catch' | 'heave' | 'landed' | 'fish' | 'breakfast'
-  | 'ask' | 'gleaned' | 'beat' | 'measure' | 'home';
+  | 'ask' | 'gleaned' | 'beat' | 'measure' | 'home'
+  | 'flames' | 'greet' | 'all-hear' | 'one-table'
+  | 'unchained' | 'gate-opens' | 'light-gone' | 'rap' | 'come-out'
+  | 'pearl' | 'gates-open' | 'river' | 'leaf' | 'no-night';
 type Point = [number, number];
 
 export interface StoryStep {
@@ -364,7 +368,7 @@ export const FIELD: Point[] = [
 export const FOREMAN: Point = [-72, 57];
 export const THRESH: Point = [-39, 54];
 export const NAOMI: Point = [-68, 34];
-/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the king's pavilion, the wall, the garden's hill, a house and its table. */
+/** Solid only while the story journey is on: tower, storehouse, stable, manger, lone tree, cave, the king's pavilion, the wall, the garden's hill, a house and its table, the walled yard. */
 export const STORY_BOXES = [
   { x: -150, z: 402, hx: 4.9, hz: 4.9 },
   { x: 120, z: 382, hx: 5.6, hz: 3.2 },
@@ -378,6 +382,7 @@ export const STORY_BOXES = [
   { x: TOMB[0], z: TOMB[1], hx: 3.6, hz: 4.8 },
   { x: RAMPART.x, z: (RAMPART.z0 + RAMPART.gate - RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.gate - RAMPART.open - RAMPART.z0) / 2 },
   { x: RAMPART.x, z: (RAMPART.z1 + RAMPART.gate + RAMPART.open) / 2, hx: 0.6, hz: (RAMPART.z1 - RAMPART.gate - RAMPART.open) / 2 },
+  ...YARD_BOXES,
 ];
 /** 요셉의 창고: the storehouse on the south-east shore, the scale and the bell in front, the brothers. */
 export const STOREHOUSE: Point = [120, 382];
@@ -557,16 +562,18 @@ export const EXTRAS: ChapterDef[] = [
       { targets: [NAOMI], reach: 2.8, act: tr('🧺 보여 드리기'), hint: tr('기다리는 나오미에게 가져가요'), effect: 'home' },
     ],
   },
+  ...ACTS,
 ];
 /** The road: every story in the order of the Bible (Jonah by its time, the parables where Luke and Matthew tell them). */
 export const ORDER: ChapterKey[] = [
   'creation', 'noah', 'babel', 'joseph', 'sea', 'ruth', 'david', 'elijah', 'jonah', 'nehemiah',
   'star', 'cana', 'sower', 'bread', 'water', 'samaritan', 'sheep', 'home', 'zacchaeus', 'emmaus', 'shore',
+  'pentecost', 'freed', 'newcity',
 ];
-/** All 21 stories, in the order of the road. */
+/** All 24 stories, in the order of the road. */
 export const ALL_CHAPTERS: ChapterDef[] = ORDER.map((k) => [...CHAPTERS, ...EXTRAS].find((c) => c.key === k)!);
 
-/** The quiet scene between Zacchaeus and Emmaus: played like a story, but not one of the 21 and not counted. */
+/** The quiet scene between Zacchaeus and Emmaus: played like a story, but not one of the 24 and not counted. */
 export const DAWN: ChapterDef = {
   key: 'dawn', emoji: '🌅', title: tr('고요한 새벽'), motif: tr('누가복음 23~24장'), time: 'dusk', extra: true,
   start: [12, 643],
@@ -578,15 +585,15 @@ export const DAWN: ChapterDef = {
     { targets: [DAWN_DOOR], reach: 2.6, held: true, hint: tr('열린 문 안을 들여다봐요'), effect: 'empty' },
   ],
 };
-/** Everything that starts at a purple marker: the 21 stories and the quiet scene. */
+/** Everything that starts at a purple marker: the 24 stories and the quiet scene. */
 export const SCENES: ChapterDef[] = [...ALL_CHAPTERS, DAWN];
 
 export const CHAPTER_REACH = 3;
 
-/** 1..21: its place on the road; 0 for the quiet scene. */
+/** 1..24: its place on the road; 0 for the quiet scene. */
 export const chapterNo = (key: ChapterKey): number => ORDER.indexOf(key) + 1;
 export const chapterLabel = (c: ChapterDef): string => (c.key === 'dawn' ? tr('쉬어 가는 장면') : T`${chapterNo(c.key)}번째 이야기`);
-/** How many of the 21 are finished. */
+/** How many of the 24 are finished. */
 export const storyCount = (done: readonly ChapterKey[]): number => ORDER.filter((k) => done.includes(k)).length;
 
 export function chapterDef(key: ChapterKey): ChapterDef {

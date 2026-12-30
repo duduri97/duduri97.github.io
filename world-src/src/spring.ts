@@ -29,6 +29,13 @@ export interface SpringHooks {
   busy(seconds: number): void;
   wave(): void;
   look(at: Point): void;
+  /** Puts the walker somewhere, looking toward a place. */
+  place(at: Point, toward: Point): void;
+}
+/** Words over somebody's head. */
+export interface Said {
+  at: [number, number, number];
+  text: string;
 }
 /** Where the walker stands between too little and too much. */
 export interface Meter {
@@ -53,9 +60,11 @@ export interface Spring {
   pin(run: StoryRun, me: Point): Point | null | undefined;
   hint(run: StoryRun): string | null;
   meter(run: StoryRun): Meter | null;
-  /** Walking beside the light nobody strides off by accident: the fastest walk, or null. */
-  stride(run: StoryRun): number | null;
+  /** Walking beside the light nobody strides off by accident: the fastest walk, or null. `fast`: the run key is held. */
+  stride(run: StoryRun, fast: boolean): number | null;
   view(run: StoryRun, me: Point, back: number): { eye: [number, number, number]; at: [number, number, number] } | null;
+  /** What is said in the story being told, or just finished. */
+  says(key: ChapterKey): Said[];
   tick(run: StoryRun | null, me: Point, dt: number): void;
   update(t: number, dt: number, me: Point): void;
 }
@@ -311,7 +320,8 @@ export function springStories(h: SpringHooks): Spring {
       }
       return null;
     },
-    stride: (run) => (isStep(run, 'emmaus', 1) && walk.near ? Math.max(2, pace(walk.s, walk.rested) + 1.2) : null),
+    says: () => [],
+    stride: (run, fast) => (!fast && isStep(run, 'emmaus', 1) && walk.near ? Math.max(2, pace(walk.s, walk.rested) + 1.2) : null),
     view(run, me, back) {
       const tableSoon = isStep(run, 'emmaus', 3);
       const flash = isStep(run, 'emmaus', 4) && known < 3.2;
@@ -357,4 +367,29 @@ export function springStories(h: SpringHooks): Spring {
     },
   };
   return spring;
+}
+
+/** Several of them as one: each story is answered by whoever owns it. */
+export function together(all: Spring[]): Spring {
+  const group = new THREE.Group();
+  group.add(...all.map((s) => s.group));
+  const of = (key: ChapterKey) => all.find((s) => s.owns(key));
+  return {
+    group,
+    owns: (key) => all.some((s) => s.owns(key)),
+    settle: (key, done) => of(key)?.settle(key, done),
+    begin: (key) => of(key)?.begin(key),
+    drop: () => all.forEach((s) => s.drop()),
+    apply: (ev) => of(ev.key)?.apply(ev),
+    ok: (run) => of(run.key)?.ok(run),
+    moving: (run) => of(run.key)?.moving(run) ?? null,
+    pin: (run, me) => of(run.key)?.pin(run, me),
+    hint: (run) => of(run.key)?.hint(run) ?? null,
+    meter: (run) => of(run.key)?.meter(run) ?? null,
+    stride: (run, fast) => of(run.key)?.stride(run, fast) ?? null,
+    view: (run, me, back) => of(run.key)?.view(run, me, back) ?? null,
+    says: (key) => of(key)?.says(key) ?? [],
+    tick: (run, me, dt) => all.forEach((s) => s.tick(run, me, dt)),
+    update: (t, dt, me) => all.forEach((s) => s.update(t, dt, me)),
+  };
 }

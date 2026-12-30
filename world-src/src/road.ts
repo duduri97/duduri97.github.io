@@ -1,5 +1,5 @@
 /**
- * The one road through the world: the 21 Bible stories in their order, with the five project
+ * The one road through the world: the 24 Bible stories in their order, with the five project
  * buildings at the stories they belong to and one quiet scene between Zacchaeus and Emmaus. It only says what comes next. Nothing is locked: a
  * visitor may start anywhere, and the road goes on from there. Pure rules, no three.js.
  */

@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 // One part of the test, or all of them one after another: node e2e/smoke.mjs [part]. On GitHub the parts run side by side.
-const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'pages', 'outage', 'depot', 'race'];
+const PARTS = ['tour', 'chapters', 'extras-1', 'extras-2', 'extras-3', 'spring', 'acts-1', 'acts-2', 'acts-3', 'pages', 'outage', 'depot', 'race'];
 const only = process.argv[2];
 if (only && !PARTS.includes(only)) throw new Error(`no part ${only}: ${PARTS.join(', ')}`);
 const part = (name) => !only || only === name;
@@ -54,8 +54,8 @@ async function storyPage(done) {
   await sp.waitForSelector('#enter:not([disabled])');
   await sp.click('#enter');
   const titles = await sp.locator('#road-list button').allTextContents();
-  if (titles.length !== 22 || !titles[2].includes('바벨탑') || !titles[19].includes('고요한 새벽') || !titles[21].includes('물가의 아침')) fail(`the road is out of order: ${titles.join(' | ')}`);
-  if ((await sp.textContent('#road-count')) !== `${done.length}/21`) fail('the stories played before are not counted');
+  if (titles.length !== 25 || !titles[2].includes('바벨탑') || !titles[19].includes('고요한 새벽') || !titles[21].includes('물가의 아침') || !titles[24].includes('새 하늘과 새 땅')) fail(`the road is out of order: ${titles.join(' | ')}`);
+  if ((await sp.textContent('#road-count')) !== `${done.filter((k) => k !== 'dawn').length}/24`) fail('the stories played before are not counted');
   const sw = (ms) => rest(sp, ms);
   const at = async (x, z) => {
     await sp.evaluate(([a, b]) => window.__world.warpTo(a, b), [x, z]);
@@ -412,7 +412,7 @@ try {
     await sp.waitForFunction(() => window.__world.story()?.step === 2, null, { timeout: 60000 });
     await toTarget();
     await finished('home');
-    if ((await sp.textContent('#road-count')) !== '8/21') fail('journey count');
+    if ((await sp.textContent('#road-count')) !== '8/24') fail('journey count');
     if (process.env.E2E_SHOTS) {
       await at(0, 578);
       await sw(2500);
@@ -601,7 +601,7 @@ try {
     }
     await finished('joseph');
     await shot('extra-joseph');
-    if ((await sp.textContent('#road-count')) !== '14/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '14/24') fail('story count');
     console.log('PASS extra story: seven good years kept, seven lean ones shared');
     await sp.close();
   }
@@ -645,7 +645,7 @@ try {
     }
     await finished('star');
     await shot('extra-star', 4000);
-    if ((await sp.textContent('#road-count')) !== '15/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '15/24') fail('story count');
     console.log('PASS extra story: following the star without a map, gifts at the stable');
 
     // 엘리야와 작은 소리: wind, quake and fire pass by, then standing still is all there is to do.
@@ -663,7 +663,7 @@ try {
     await press();
     await finished('elijah');
     await shot('extra-elijah');
-    if ((await sp.textContent('#road-count')) !== '16/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '16/24') fail('story count');
     console.log('PASS extra story: a small voice after wind, quake and fire');
 
     // 느헤미야의 성벽: E turns the stone of each gap until it fits; a wrong turn costs nothing.
@@ -698,7 +698,7 @@ try {
     }
     await finished('nehemiah');
     await shot('extra-nehemiah', 4000);
-    if ((await sp.textContent('#road-count')) !== '17/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '17/24') fail('story count');
     console.log('PASS extra story: a wall rebuilt one gap at a time');
 
     // 다윗의 수금: three songs by ear, by eye (the strings light up) or with help after two misses.
@@ -729,7 +729,7 @@ try {
     await press();
     await finished('david');
     await shot('extra-david', 3000);
-    if ((await sp.textContent('#road-count')) !== '18/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '18/24') fail('story count');
     console.log('PASS extra story: three songs for the king');
     await sp.close();
   }
@@ -757,7 +757,7 @@ try {
         [n, side],
       );
 
-    // 고요한 새벽: the night passes by itself, the stone rolls, and the garden is in flower. It is not one of the 21.
+    // 고요한 새벽: the night passes by itself, the stone rolls, and the garden is in flower. It is not one of the 24.
     const lit = await sp.evaluate(() => window.__world.roadLit());
     await startAt(12, 643, 'dawn');
     await toTarget();
@@ -769,7 +769,7 @@ try {
     await shot('extra-dawn', 3500);
     await toTarget();
     await finished('dawn');
-    if ((await sp.textContent('#road-count')) !== '18/21') fail('the quiet scene was counted as a story');
+    if ((await sp.textContent('#road-count')) !== '18/24') fail('the quiet scene was counted as a story');
     if ((await sp.evaluate(() => window.__world.next())) !== 'emmaus') fail('the road does not go on to Emmaus');
     if ((await sp.evaluate(() => window.__world.roadLit())) !== lit) fail('the quiet scene lit stars of the road');
     console.log('PASS quiet scene: a night in the garden, and the stone rolled aside');
@@ -795,7 +795,7 @@ try {
     await toTarget();
     await finished('emmaus');
     await shot('extra-emmaus');
-    if ((await sp.textContent('#road-count')) !== '19/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '19/24') fail('story count');
     console.log('PASS extra story: side by side with the light');
 
     // 물가의 아침: twice nothing on the left, nothing there a third time, then the full net.
@@ -834,7 +834,7 @@ try {
     await press();
     await finished('shore');
     await shot('extra-shore', 3000);
-    if ((await sp.textContent('#road-count')) !== '20/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '20/24') fail('story count');
     console.log('PASS extra story: a net that must not tear, and breakfast on the shore');
 
     // 룻의 이삭: at the heels of the reapers nothing goes on; behind them the basket fills.
@@ -853,9 +853,139 @@ try {
     await press();
     await finished('ruth');
     await shot('extra-ruth', 3000);
-    if ((await sp.textContent('#road-count')) !== '21/21') fail('story count');
+    if ((await sp.textContent('#road-count')) !== '21/24') fail('story count');
     if ((await sp.evaluate(() => window.__world.roadLit())) <= lit) fail('the finished stories did not light the road');
     console.log('PASS extra story: gleaning behind the reapers');
+    await sp.close();
+  }
+
+  // The three stories after the lake, on top of all the others. The last one ends the road where it began.
+  const TO_SHORE = [
+    ...EIGHT, 'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david', 'ruth', 'dawn', 'emmaus', 'shore',
+  ];
+  if (part('acts-1')) {
+    const { sp, toTarget, step, finished, startAt, shot, press } = await storyPage(TO_SHORE);
+    if ((await sp.evaluate(() => window.__world.next())) !== 'pentecost') fail('whoever finished all 21 is not led on');
+    const hint = (re) => sp.waitForFunction((r) => new RegExp(r).test(document.getElementById('run-p')?.textContent ?? ''), re, { timeout: 60000 });
+
+    // 오순절 아침: the wind, the little lights, then five greetings at the right moment.
+    await startAt(62, 702, 'pentecost');
+    await toTarget();
+    await press();
+    await step('pentecost', 1);
+    await shot('acts-wind', 1800);
+    await shot('acts-flames', 2200);
+    await toTarget();
+    await sp.waitForSelector('#btn-act:not([hidden])', { state: 'attached', timeout: 60000 });
+    // E at the wrong word changes nothing.
+    await hint('기다려요');
+    await sp.evaluate(() => new Promise((done) => {
+      const go = () => {
+        if (/기다려요/.test(document.getElementById('run-p').textContent)) window.__world.act();
+        if (/아직 말이 달라요/.test(document.getElementById('toast').textContent)) return done();
+        requestAnimationFrame(go);
+      };
+      go();
+    }));
+    await shot('acts-words', 300);
+    for (let i = 0; i < 5; i++) {
+      await toTarget();
+      await sp.evaluate((n) => new Promise((done) => {
+        const go = () => {
+          const w = window.__world;
+          if (w.story()?.step !== 1 || !document.getElementById('run-p').textContent.includes(`${n}/5`)) return done();
+          if (/지금이에요/.test(document.getElementById('run-p').textContent)) w.act();
+          requestAnimationFrame(go);
+        };
+        go();
+      }), i);
+      if (i === 1) await shot('acts-greeted', 300);
+    }
+    await step('pentecost', 2);
+    await toTarget();
+    await press();
+    await finished('pentecost');
+    await shot('acts-table', 3000);
+    if ((await sp.textContent('#road-count')) !== '22/24') fail('story count');
+    console.log('PASS story: five neighbours understood');
+    await sp.close();
+  }
+  if (part('acts-2')) {
+    const { sp, toTarget, step, finished, startAt, shot, press } = await storyPage([...TO_SHORE, 'pentecost']);
+    const hint = (re) => sp.waitForFunction((r) => new RegExp(r).test(document.getElementById('run-p')?.textContent ?? ''), re, { timeout: 60000 });
+
+    // 저절로 열린 문: a step in the quiet brings the walker back; walking only while they snore gets him out.
+    await startAt(124, 677, 'freed');
+    if ((await sp.evaluate(() => window.__world.player().x)) < 148) fail('the story does not begin in the cell');
+    await shot('acts-cell', 1500);
+    await toTarget();
+    await press();
+    await step('freed', 1);
+    await shot('acts-sneak', 1500);
+    // The snoring counts frames, and a small picture is drawn faster.
+    await sp.setViewportSize({ width: 640, height: 400 });
+    await hint('가만히 서요');
+    await sp.keyboard.down('KeyW');
+    await sp.waitForFunction(() => /뒤척여요/.test(document.getElementById('toast').textContent), null, { timeout: 60000 });
+    await sp.keyboard.up('KeyW');
+    if ((await sp.evaluate(() => window.__world.story().step)) !== 1) fail('the story moved on after a noise');
+    await sp.evaluate(() => new Promise((done, late) => {
+      setTimeout(() => late(new Error('still in the yard after 150 s')), 150000);
+      const press = (type) => document.body.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', key: 'w', bubbles: true }));
+      let down = false;
+      const go = () => {
+        const w = window.__world;
+        const walk = w.story()?.step === 1 && /지금 살금살금/.test(document.getElementById('run-p').textContent);
+        if (walk !== down) press((down = walk) ? 'keydown' : 'keyup');
+        if (w.story()?.step !== 1) return done();
+        requestAnimationFrame(go);
+      };
+      go();
+    }));
+    await step('freed', 2);
+    await sp.setViewportSize({ width: 1280, height: 800 });
+    await shot('acts-gate', 1600);
+    await toTarget();
+    await step('freed', 3);
+    await toTarget();
+    await press();
+    await press();
+    await shot('acts-knock', 900);
+    await press();
+    await finished('freed');
+    await shot('acts-home', 2600);
+    if ((await sp.textContent('#road-count')) !== '23/24') fail('story count');
+    console.log('PASS story: past the sleepers and home');
+    await sp.close();
+  }
+  if (part('acts-3')) {
+    const { sp, sw, at, toTarget, step, finished, startAt, shot, press } = await storyPage([...TO_SHORE, 'pentecost', 'freed']);
+    // 새 하늘과 새 땅: round the twelve gates, the water, three leaves, and the night is over.
+    await startAt(-9, 11, 'newcity');
+    await shot('acts-gates', 3500);
+    for (let i = 0; i < 12; i++) {
+      await toTarget();
+      await sp.waitForFunction((n) => window.__world.story()?.step === 1 || document.getElementById('run-p').textContent.includes(`${n}/12`), i + 1, { timeout: 30000 });
+    }
+    await step('newcity', 1);
+    await toTarget();
+    await shot('acts-city', 1500);
+    await press();
+    await step('newcity', 2);
+    await shot('acts-river', 3500);
+    for (let i = 0; i < 3; i++) {
+      await toTarget();
+      await press();
+    }
+    await finished('newcity');
+    await at(0, 10);
+    await sp.evaluate(() => window.__world.lookAt(0, 0));
+    await sp.waitForFunction(() => window.__world.night() < 0.05, null, { timeout: 60000 });
+    await shot('acts-day', 3000);
+    if ((await sp.textContent('#road-count')) !== '24/24') fail('story count');
+    await sp.waitForFunction(() => /새 하늘과 새 땅까지 모두 걸었어요/.test(document.getElementById('toast').textContent), null, { timeout: 60000 });
+    await sw(0);
+    console.log('PASS story: a city without night, and the road is walked');
     await sp.close();
   }
 

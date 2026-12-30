@@ -34,7 +34,9 @@ import { dawnView } from './story-dawn';
 import { tracesView } from './story-traces';
 import { wallView } from './story-wall';
 import { harpMesh, harpView } from './story-harp';
-import { springStories } from './spring';
+import { springStories, together, type SpringHooks } from './spring';
+import { actsStories } from './acts';
+import { ACT_KEYS } from './story-acts';
 import { storySound } from './story-sound';
 import { createHarp } from './harp';
 import {
@@ -380,8 +382,8 @@ function start(): void {
       canvas.focus();
     },
   });
-  /** The three spring stories keep what happens in them to themselves. */
-  const spring = springStories({
+  /** The three spring stories and the three after the lake keep what happens in them to themselves. */
+  const hooks: SpringHooks = {
     carry,
     sound,
     calm: reduceMotion,
@@ -392,7 +394,11 @@ function start(): void {
     busy: (seconds) => (craneReady = playTime + seconds),
     wave: () => setEmote(1),
     look: (at) => (yaw = yawToward([player.x, player.z], at)),
-  });
+    place: (at, toward) => placeAt(...at, toward),
+  };
+  const spring = together([springStories(hooks), actsStories(hooks)]);
+  /** The visit counter only knows the first 21 by name. */
+  const counted = (key: ChapterKey) => key !== 'dawn' && !ACT_KEYS.includes(key);
   /** Looking for the stable by the star alone. */
   let search: Search | null = null;
   const roadV = roadView(village.lanes);
@@ -528,6 +534,14 @@ function start(): void {
   });
   /** What the builders at the tower call out. */
   const speech = GROUPS.map(() => {
+    const el = document.createElement('div');
+    el.className = 'lm-label npc say';
+    el.style.display = 'none';
+    $('labels').appendChild(el);
+    return el;
+  });
+  /** And what people say in the stories that keep to themselves. */
+  const spoken = Array.from({ length: 7 }, () => {
     const el = document.createElement('div');
     el.className = 'lm-label npc say';
     el.style.display = 'none';
@@ -1642,7 +1656,7 @@ function start(): void {
     bleatAt = playTime + 1.5;
     banner('story', `${partName(key)} · ${chapterLabel(c)}`, `${c.emoji} ${c.title}`, c.intro, 4200);
     window.portalBeacon?.trackAction();
-    if (key !== 'dawn') track('world_story_started', key);
+    if (counted(key)) track('world_story_started', key);
     renderQuest();
     renderRun();
   }
@@ -1650,7 +1664,7 @@ function start(): void {
     if (!story) return;
     const key = story.key;
     story = null;
-    if (finished && key !== 'dawn') track('world_story_completed', key);
+    if (finished && counted(key)) track('world_story_completed', key);
     dropCarry();
     enterZone(chapterDef(key), null);
     if (!finished || key === 'water') resetScene(key);
@@ -2315,7 +2329,7 @@ function start(): void {
       window.portalBeacon?.trackAction();
       const wait = ev.key === 'star' ? 10400 : 5400;
       pointToNext();
-      if (SCENES.every((s) => storyDone.includes(s.key))) window.setTimeout(() => toast(tr('📖 처음 이레부터 물가의 아침까지 모두 걸었어요. 함께 걸어 줘서 고마워요!'), 6000), wait);
+      if (SCENES.every((s) => storyDone.includes(s.key))) window.setTimeout(() => toast(tr('📖 처음 이레부터 새 하늘과 새 땅까지 모두 걸었어요. 함께 걸어 줘서 고마워요!'), 6000), wait);
       else if (next?.kind === 'project') {
         const { key, link } = next;
         window.setTimeout(() => {
@@ -2396,6 +2410,15 @@ function start(): void {
   const SHOUTS = [tr('벽돌 좀 주세요!'), tr('더 높이 올려요!'), tr('여기로 가져와요!')];
   function renderSpeech(): void {
     const key = story?.key ?? linger?.key;
+    const said = key ? spring.says(key) : [];
+    spoken.forEach((el, i) => {
+      const s = said[i];
+      const p = s ? project(...s.at, 45) : null;
+      el.style.display = p ? '' : 'none';
+      if (!p) return;
+      if (el.textContent !== s.text) el.textContent = s.text;
+      el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`;
+    });
     speech.forEach((el, i) => {
       const h = babelV.speakers[i];
       const p = key === 'babel' ? project(h.x, h.y, h.z, 60) : null;
@@ -3140,7 +3163,7 @@ function start(): void {
         if (v) [vx, vz] = v;
         else target = route.shift() ?? null;
       }
-      const stride = story && !run ? spring.stride(story) : null;
+      const stride = story ? spring.stride(story, run) : null;
       if (stride !== null && Math.hypot(vx, vz) > stride) {
         const k = stride / Math.hypot(vx, vz);
         vx *= k;
